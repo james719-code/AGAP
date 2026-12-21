@@ -27,9 +27,9 @@ The current Android implementation differs in an important way from the original
 | Packet codec | `BleMeshPacketCodec.kt`: 21-byte emergency frames, 13-byte response frames, optional v3 extended origin identity. | Fits in a single typical LoRa packet, including reasonable transport overhead. |
 | Receive and relay processing | `BlePacketProcessor.kt`, `BleRelayScheduler.kt`: shared processing, deduplication, hop limits, expiry, role-based visibility and relay queue. | Replicate the necessary routing invariants in bridge firmware; reuse the Android processing path. |
 | Acknowledgements | `BleMeshManager.kt` and transfer review: receipt requires remote application persistence or previously held duplicate. | A bridge must acknowledge custody only after storing validated data; radio transmission is not equivalent to delivery. |
-| Backend | `docs/data-sync.md`: token-based minimal uplink and full-detail enrichment. | Existing Android gateway can upload a packet received from a LoRa bridge without a new public LoRaWAN service. |
+| Backend | `docs/protocols/data-sync.md`: token-based minimal uplink and full-detail enrichment. | Existing Android gateway can upload a packet received from a LoRa bridge without a new public LoRaWAN service. |
 
-Repository references: [BLE v2 specification](ble-protocol-v2.md), [test vectors](ble-protocol-v2-test-vectors.json), [data synchronization](data-sync.md), [Bluetooth transfer review](../android/docs/bluetooth-transfer-review-2026-10-28.md), and [Bluetooth optimization](../android/docs/bluetooth-optimization-2026-10-31.md). Android source: [`core/bluetooth`](../android/app/src/main/java/com/travelingsalesman/agap/core/bluetooth/).
+Repository references: [BLE v2 specification](../protocols/ble-protocol-v2.md), [test vectors](../protocols/ble-protocol-v2-test-vectors.json), [data synchronization](../protocols/data-sync.md), [Bluetooth transfer review](../../android/docs/archive/bluetooth-transfer-review-2026-10-28.md), and [Bluetooth optimization](../../android/docs/archive/bluetooth-optimization-2026-10-31.md). Android source: [`core/bluetooth`](../../android/app/src/main/java/com/travelingsalesman/agap/core/bluetooth/).
 
 ### Packet compatibility
 

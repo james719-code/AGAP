@@ -6,12 +6,12 @@ The AGAP backend is a high-performance Go ingestion engine designed to process e
 
 ## Technical Documentation & Protocol Specs
 
-- [Deployment & API Explorer Guide](file:///docs/backend-deployment-and-api-explorer.md)
-- [BLE Protocol v2 Specification](file:///docs/ble-protocol-v2.md)
-- [BLE v2 Test Vectors JSON](file:///docs/ble-protocol-v2-test-vectors.json)
-- [Offline Mapping & OSMDroid Packaging](file:///docs/offline-map.md)
-- [Data Synchronization & Gateway Enrichment](file:///docs/data-sync.md)
-- [Location Sources & E7 Encoding Rules](file:///docs/location-sources.md)
+- [Deployment & API Explorer Guide](../docs/deployment/backend-deployment-and-api-explorer.md)
+- [BLE Protocol v2 Specification](../docs/protocols/ble-protocol-v2.md)
+- [BLE v2 Test Vectors JSON](../docs/protocols/ble-protocol-v2-test-vectors.json)
+- [Offline Mapping & OSMDroid Packaging](../docs/features/offline-map.md)
+- [Data Synchronization & Gateway Enrichment](../docs/protocols/data-sync.md)
+- [Location Sources & E7 Encoding Rules](../docs/protocols/location-sources.md)
 
 ---
 
@@ -69,7 +69,7 @@ The Go backend embeds a self-contained, high-performance HTML/CSS/JS dashboard f
 ## 🚀 Local Windows Device Deployment Guide
 
 ### 1. Configure Local Windows Defender Firewall Rules
-Run [setup-firewall.ps1](file:///deploy/setup-firewall.ps1) in PowerShell (as Administrator) to allow inbound connections:
+Run [setup-firewall.ps1](../deploy/setup-firewall.ps1) in PowerShell (as Administrator) to allow inbound connections:
 ```powershell
 .\deploy\setup-firewall.ps1
 ```
@@ -92,7 +92,7 @@ Build `agap-server.exe` and stage frontend static files into `./build`:
 - Refresh tokens are random opaque values and are stored as SHA-256 digests; suspended/rejected accounts lose active server-side sessions.
 - `ENV=production` rejects the shipped JWT/AES secrets and wildcard CORS, disables the DB explorer by default, hides database row-count statistics, and suspends any untouched migration demo account that still has the shipped password hash.
 - Telemetry HMAC enforcement is controlled by `REQUIRE_TELEMETRY_HMAC`. It defaults to `false` to preserve current Android compatibility. Enable it only after every telemetry client sends `X-AGAP-Signature`.
-- See [`../BACKEND_FREEZE.md`](../BACKEND_FREEZE.md) for the frontend contract and final verification gate.
+- See [the self-hosted deployment guide](../docs/deployment/backend-deployment-and-api-explorer.md) for deployment setup and embedded `/info` explorer notes.
 
 ---
 

@@ -1,76 +1,94 @@
 # AGAP: Accelerated Geolocation-based Assistance and Protection
 
-> **Help is within reach.** AGAP is a community-powered emergency assistance platform that can route SOS alerts through standard mobile networks or participating peer-to-peer Bluetooth Low Energy (BLE) devices when internet access is unavailable.
->
-> Built to help residents and response teams stay connected during emergencies.
+> **Help is within reach.** AGAP is a community-powered emergency assistance platform that routes SOS alerts over standard mobile networks when online, and across a compact 21-byte Bluetooth Low Energy (BLE) store-and-forward mesh when internet access is unavailable.
 
 **Media & identity:** [AGAP brand kit](branding/) · [Music-only visual explainer (Remotion)](remotion/)
 
 ---
 
 ## The Fellowship
-* **James Ryan Sentelices Gallego** (Team Leader)
-* **Diomar Balasta Molina** (Team Member)
-* **Jay Virgil Alto Romero** (Team Member)
-* **Gil IV Miguel Salvador I. Cea** (Team Member)
+
+- **James Ryan Sentelices Gallego** (Team Leader)
+- **Diomar Balasta Molina** (Team Member)
+- **Jay Virgil Alto Romero** (Team Member)
+- **Gil IV Miguel Salvador I. Cea** (Team Member)
 
 ---
 
-## Executive Summary & Problem Context
+## Problem Context & Dual-Channel Architecture
 
-In emergency situations—such as sudden late-night crimes, acute medical crises, traffic collisions, or severe typhoon blackouts in Legazpi City—traditional emergency channels collapse due to:
-1. **Connectivity Dead Spots**: Remote areas, concrete structures, or mountainous topography lacking cellular coverage.
-2. **Mobile Load Depletion**: Citizens unable to initiate voice calls or send cellular SMS due to zero prepaid load.
-3. **Infrastructure Collapse**: Power outages or physical fiber destruction during major disasters knocking out local towers.
+In emergencies—late-night crimes, acute medical crises, traffic collisions, or typhoon blackouts in Legazpi City—traditional channels fail due to:
 
-**AGAP** solves this through a resilient **Dual-Channel Architecture**:
-- **Primary Lane (Online Mode)**: Standard cellular data (4G/5G) or Wi-Fi for instant direct reporting to response centers.
-- **Fail-Safe Fallback (Offline Mode)**: Automatic transition to an offline BLE store-and-forward mesh network. Compact 21-byte distress packets containing binary E7-encoded GPS/map coordinates, emergency classification, and location source indicators hop phone-to-phone across citizens and responders with CRC-16 error detection until reaching a responder device or internet gateway.
+1. **Connectivity Dead Spots** — remote areas, concrete structures, or mountainous terrain lacking cellular coverage.
+2. **Mobile Load Depletion** — citizens unable to place voice calls or send SMS with zero prepaid load.
+3. **Infrastructure Collapse** — power outages or fiber cuts taking down local cell towers.
+
+AGAP handles this with two communication lanes and two supported backend deployment modes:
+
+- **Primary Lane (Online Mode):** Direct HTTP/WebSocket reporting over cellular data or Wi-Fi.
+- **Fallback Lane (Offline Mode):** Compact 21-byte BLE Protocol v2 distress frames (binary E7 coordinates, emergency classification, location source, CRC-16) hop phone-to-phone with TTL expiration, hop caps, and persistent deduplication until reaching a responder or internet gateway.
+- **Primary Hosted Backend:** **Vercel** serves the React Command Center, **Cloudflare Workers** provides the public API gateway, and **Supabase Postgres** runs the primary API and database (with an optional **Netlify + Firebase Firestore** standby). See [Hosted Deployment Runbook](docs/deployment/hosted-deployment.md).
+- **Optional Self-Hosted Backend:** A standalone **Go + SQLite** server (`backend/`) with WebSocket live updates and an embedded dev-only `/info` API & DB explorer. See [Backend README](backend/README.md) and [Self-Hosted Deployment Guide](docs/deployment/backend-deployment-and-api-explorer.md).
+
+---
+
+## Repository Layout
+
+| Path | Description |
+| :--- | :--- |
+| `android/` | Kotlin + Jetpack Compose mobile app (`CITIZEN`, `RESPONDER`, `ADMIN`), BLE v2 mesh, Room offline DB, OSMDroid map. See [android/README.md](android/README.md). |
+| `frontend/` | React 19 + TypeScript + Vite Command Center dashboard (Leaflet map, incidents, dispatch, chat, admin). See [frontend/README.md](frontend/README.md). |
+| `functions/` | Canonical hosted API handlers (`functions/shared/`) with wrappers for Cloudflare, Supabase, Firebase, and Netlify. See [functions/README.md](functions/README.md). |
+| `backend/` | Optional self-hosted Go 1.25 + Chi + pure-Go SQLite API server and WebSocket hub. See [backend/README.md](backend/README.md). |
+| `docs/` | Organized protocol specs, deployment runbooks, feature guides, research, and archive. See [docs/README.md](docs/README.md). |
+| `scripts/` | Local dev/stop scripts, CI change-routing/release scripts, and BLE log analyzer. See [scripts/README.md](scripts/README.md). |
+| `deploy/` | Optional self-hosted systemd, nginx, and deployment helper configs. |
+| `branding/` | Logos, illustrations, and visual identity assets. See [branding/README.md](branding/README.md). |
+| `remotion/` | Remotion promo/explainer video compositions. See [remotion/README.md](remotion/README.md). |
 
 ---
 
 ## Core Platform Features
 
-### 1. Compact 21-Byte BLE Mesh Protocol v2 & Predefined Messages Catalog
-- **Upward Distress SOS (Type 00 & 01)**: Compact 21-byte advertising frame containing Header, Metadata (Hop Count, Subject, Location Source), 6-byte Transport Token, Signed Int32 Lat/Lon E7 coordinates, Accuracy Byte, Creation Time Slot, and CRC-16 checksum.
-- **Downward Ack & Status Response (Type 10 & 11)**: Transmits 13-byte coded status updates containing Header, Hop Count, Target Report Token, Status Code (`1`=SOS_RECEIVED, `2`=HELP_EN_ROUTE, `3`=RESOLVED, etc.), Creation Slot, and CRC-16 checksum.
-- **Predefined Messages Catalog**: Pre-populated database table resolving numeric message codes to full localized text strings offline without requiring network connectivity.
+### 1. Compact 21-Byte BLE Mesh Protocol v2
+- **Upward Distress SOS (Type `00` & `01`):** 21-byte advertising frame containing Header, Metadata (Subject, Hop Count, Location Source), 6-byte Transport Token, signed Int32 Lat/Lon E7 coordinates, Accuracy Byte, Creation Time Slot, and CRC-16 checksum.
+- **Downward ACK & Status (Type `10` & `11`):** 13-byte coded status updates (`SOS_RECEIVED`, `HELP_EN_ROUTE`, `RESOLVED`, etc.) with CRC-16 checking.
+- **Offline Predefined Messages:** Pre-populated catalog resolves numeric codes to localized text without network access.
 
-### 2. Normalized Relational Data Model & Location Hierarchy
-- **Users & Multi-Attribute Tables**: Unified `users` with normalized `user_devices` (hardware UUID tracking) and `user_emergency_contacts`.
-- **Geographic Division Hierarchy**: Normalized `provinces` → `municipalities` → `barangays` → `addresses` with Albay PSGC seed data.
-- **Rescue Units**: `rescue_units` linked to agencies and responders with unit types (`AMBULANCE`, `FIRE_TRUCK`, `PATROL_CAR`, `RESCUE_BOAT`, `FOOT_PATROL`).
+### 2. Normalized Data Model & Geographic Hierarchy
+- Unified `users` with `user_devices` and `user_emergency_contacts`.
+- Normalized Albay PSGC hierarchy: `provinces` → `municipalities` → `barangays` → `addresses`.
+- `rescue_units` linked to agencies and responders (`AMBULANCE`, `FIRE_TRUCK`, `PATROL_CAR`, `RESCUE_BOAT`, `FOOT_PATROL`).
 
-### 3. User Account Admin Verification Gateway
-- **Account Verification System**: Newly registered users (`CITIZEN`, `RESPONDER`) start as `is_verified = 0` (unverified).
-- **Security Access Control**: Unverified users cannot enter or log into the application until an Admin approves their account via `PUT /api/v1/admin/users/verify`. Default Admin account is auto-verified.
+### 3. Admin Account Verification Gateway
+- Newly registered `CITIZEN` and `RESPONDER` accounts start unverified (`is_verified = 0`) and cannot sign in until an `ADMIN` approves them.
 
 ### 4. Consolidated 3-Role Architecture
-- **`CITIZEN`**: Triggers emergency SOS, views personal sent telemetry, manages emergency contacts.
-- **`RESPONDER`**: Receives live mesh telemetry, views GIS map, dispatches rescue units, broadcasts downward acknowledgments.
-- **`ADMIN`**: Full system administration, DB schema inspector, user account verification approval.
+- **`CITIZEN`:** Triggers SOS, views personal sent telemetry, manages emergency contacts.
+- **`RESPONDER`:** Receives live telemetry, views GIS map, dispatches rescue units, broadcasts downward acknowledgments.
+- **`ADMIN`:** Full system administration, incident oversight, and user account verification.
 
-### 5. Time-Bounded Store-and-Forward Mesh Relaying & Privacy
-- **Time-Bounded Relaying**: Packets hop phone-to-phone with strict TTL expiration (2-hour SOS TTL, 1-hour ACK/STATUS TTL) and a maximum 15-hop limit. Persistent deduplication prevents duplicate packet relaying.
-- **Silent Background Relay**: Relay citizen devices forward packets silently in the background without exposing private victim telemetry or displaying another citizen's emergency UI.
-- **Terminal Suppression**: Incident resolution (`RESOLVED` / `CANCELLED`) propagates terminal tombstones across the mesh to quench stale emergency packets.
+### 5. Time-Bounded Mesh Relaying & Privacy
+- Strict TTL expiration (2-hour SOS TTL, 1-hour ACK/STATUS TTL), max 15-hop limit, and persistent deduplication.
+- Silent background relaying forwards packets without exposing victim PII or displaying another citizen's emergency UI.
+- Terminal states (`RESOLVED` / `CANCELLED`) propagate tombstones to suppress stale relays.
 
 ---
 
-## Architecture & Database Diagrams
+## Architecture Diagrams
 
-### 1. Database Entity-Relationship (ER) Diagram
+### Database Entity-Relationship (ER) Diagram
 
 ```mermaid
 erDiagram
     USERS ||--o{ USER_DEVICES : "owns"
     USERS ||--o{ USER_EMERGENCY_CONTACTS : "has"
     USERS ||--o{ REPORTS : "files / handles"
-    
+
     PROVINCES ||--o{ MUNICIPALITIES : "contains"
     MUNICIPALITIES ||--o{ BARANGAYS : "contains"
     BARANGAYS ||--o{ ADDRESSES : "locates"
-    
+
     ADDRESSES ||--o{ REPORTS : "location of"
     ACCIDENT_TYPES ||--o{ REPORTS : "categorizes"
     AGENCIES ||--o{ RESPONDER_UNITS : "manages"
@@ -140,19 +158,7 @@ erDiagram
     }
 ```
 
----
-
-## Technical Documentation & Protocol Specs
-
-- [BLE Protocol v2 Specification](file:///docs/ble-protocol-v2.md)
-- [BLE v2 Test Vectors JSON](file:///docs/ble-protocol-v2-test-vectors.json)
-- [Offline Mapping & OSMDroid Packaging](file:///docs/offline-map.md)
-- [Data Synchronization & Gateway Enrichment](file:///docs/data-sync.md)
-- [Location Sources & E7 Encoding Rules](file:///docs/location-sources.md)
-
----
-
-### 2. Compact BLE Mesh Protocol Specifications (v2)
+### Compact BLE Mesh Frame (v2)
 
 ```mermaid
 packet-beta
@@ -166,120 +172,57 @@ packet-beta
 152-167: "Bytes 19-20: CRC-16 CCITT-FALSE (Uint16)"
 ```
 
----
-
-### 3. User Account Verification Sequence
+### User Account Verification Sequence
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor User as Citizen / Responder User
     actor Admin as Admin Operator
-    participant Backend as Go Backend Server
-    participant DB as SQLite Database
+    participant API as AGAP API (Hosted / Go)
+    participant DB as Database (Postgres / SQLite)
 
-    User->>Backend: POST /api/v1/auth/register (Credentials & Details)
-    Backend->>DB: INSERT INTO users (is_verified = 0)
-    Backend-->>User: 201 Created (Pending Verification)
-    
-    User->>Backend: POST /api/v1/auth/login
-    Backend-->>User: 403 Forbidden ("account is pending admin verification")
-    
-    Admin->>Backend: PUT /api/v1/admin/users/verify (user_id)
-    Backend->>DB: UPDATE users SET is_verified = 1
-    Backend-->>Admin: 200 OK ("user account verified successfully")
-    
-    User->>Backend: POST /api/v1/auth/login
-    Backend-->>User: 200 OK + Signed JWT Token
+    User->>API: POST /api/v1/auth/register
+    API->>DB: INSERT INTO users (is_verified = 0)
+    API-->>User: 201 Created (Pending Verification)
+
+    User->>API: POST /api/v1/auth/login
+    API-->>User: 403 Forbidden (pending admin verification)
+
+    Admin->>API: PUT /api/v1/admin/users/verify
+    API->>DB: UPDATE users SET is_verified = 1
+    API-->>Admin: 200 OK
+
+    User->>API: POST /api/v1/auth/login
+    API-->>User: 200 OK + Session / JWT Token
 ```
 
 ---
 
-## REST API Endpoint Summary
+## Documentation
 
-| Method | Path | Auth Required | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/health` | Public | System health check & DB ping |
-| `GET` | `/ws` | Public / Token | WebSocket real-time telemetry stream |
-| `POST` | `/api/v1/auth/register` | Public | Register new user account (`is_verified` = `0`) |
-| `POST` | `/api/v1/auth/login` | Public | Authenticate credentials, returns JWT token |
-| `POST` | `/api/v1/auth/refresh` | Public | Refresh JWT token |
-| `PUT` | `/api/v1/admin/users/verify` | Admin JWT | Verify registered user account |
-| `GET` | `/api/v1/admin/db` | Admin JWT | **Live SQLite DB Explorer web UI** (see below) |
-| `GET` | `/api/v1/admin/db/tables` | Admin JWT | JSON list of all tables, schemas & row counts |
-| `POST` | `/api/v1/admin/db/row/insert` | Admin JWT | Insert row into any table |
-| `POST` | `/api/v1/admin/db/row/update` | Admin JWT | Update row by primary key |
-| `POST` | `/api/v1/admin/db/row/delete` | Admin JWT | Delete row by primary key |
-| `POST` | `/api/v1/telemetry/uplink` | JWT + HMAC | Uplink distress telemetry packet |
-| `GET` | `/api/v1/incidents` | JWT | List emergency incidents |
-| `PUT` | `/api/v1/incidents/{id}/status` | JWT | Update incident status |
-| `GET` | `/api/v1/agencies` | JWT | List emergency dispatch agencies |
-| `GET` | `/api/v1/responders` | JWT | List responder units & live GPS |
-| `GET` | `/api/v1/geo/provinces` | Public | List provinces (geo hierarchy) |
+Browse the full documentation index at [docs/README.md](docs/README.md).
+
+- **Protocols & Sync:** [BLE Protocol v2](docs/protocols/ble-protocol-v2.md) · [Test Vectors](docs/protocols/ble-protocol-v2-test-vectors.json) · [Data Sync](docs/protocols/data-sync.md) · [Location Sources](docs/protocols/location-sources.md)
+- **Deployment & CI/CD:** [Hosted Deployment Runbook](docs/deployment/hosted-deployment.md) · [CI/CD Pipeline](docs/deployment/ci-cd.md) · [Self-Hosted Go Backend](docs/deployment/backend-deployment-and-api-explorer.md)
+- **Features:** [Offline Map](docs/features/offline-map.md) · [Website Map](docs/features/map.md) · [Incident Chat](docs/features/chat.md)
+- **Research:** [LoRa + BLE Mesh Feasibility](docs/research/lora-bluetooth-mesh-research.md) · [LoRa Procurement (PH)](docs/research/lora-hardware-procurement-ph.md)
+- **Android:** [Design System](android/docs/design-system.md) · [Navigation](android/docs/navigation.md) · [Offline Test Accounts](android/docs/offline-test-accounts.md)
+- **Archive:** [Historical Plans & Checklists](docs/archive/README.md)
 
 ---
 
-## 🗄️ Live Database Explorer — How to Access
+## Developer Setup & Quick Start
 
-The backend includes a built-in **SQLite DB Explorer** web UI for viewing tables, inserting, editing, and deleting records directly from your browser.
-
-### Step 1 — Get a JWT Token
-
-**Linux / macOS / Git Bash:**
-```bash
-curl -s -X POST http://localhost:8080/api/v1/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"admin123"}'
-```
-
-**Windows CMD** *(must be one line, use `\"` for quotes inside JSON)*:
-```cmd
-curl -s -X POST http://localhost:8080/api/v1/auth/login -H "Content-Type: application/json" -d "{\"username\":\"admin\",\"password\":\"admin123\"}"
-```
-
-**Windows PowerShell:**
-```powershell
-$resp = Invoke-RestMethod -Method POST -Uri "http://localhost:8080/api/v1/auth/login" -ContentType "application/json" -Body '{"username":"admin","password":"admin123"}'
-$token = $resp.token
-Write-Host "Token: $token"
-```
-
-Copy the `token` value from the JSON response.
-
-### Step 2 — Open the DB Explorer in Your Browser
-
-Paste your token into this URL and open it directly in any browser:
-
-```
-http://localhost:8080/api/v1/admin/db?token=PASTE_TOKEN_HERE
-```
-
-All navigation links, table switching, CRUD forms, and schema operations will **automatically carry the token** — no re-authentication needed while browsing.
-
-### Default Seed Credentials
-
-| Username | Password | Role |
-| :--- | :--- | :--- |
-| `admin` | `admin123` | ADMIN (auto-verified) |
-| `responder` | `responder123` | RESPONDER |
-| `citizen` | `citizen123` | CITIZEN |
-
-> **Note**: JWT tokens expire. If you get `invalid or expired token`, repeat Step 1 to get a fresh token.
-
----
-
-## Developer Setup & Execution Guide
-
-GitHub Actions publishes tested Android APKs and selectively deploys Vercel, Supabase, and Cloudflare.
-See the [CI/CD setup guide](docs/ci-cd.md) for release settings and tests, and the
-[free-tier deployment runbook](docs/hosted-deployment.md) for the hosted API and Firestore standby.
+GitHub Actions tests and publishes Android APKs and selectively deploys Vercel, Supabase, and Cloudflare. See [docs/deployment/ci-cd.md](docs/deployment/ci-cd.md) and [docs/deployment/hosted-deployment.md](docs/deployment/hosted-deployment.md) for hosted setup.
 
 ### Prerequisites
-- **Go**: `v1.22+`
-- **Node.js**: `v20+` & `npm`
-- **Android Studio**: Ladybug / Jellyfish (JDK 17+)
 
-### One-Command Concurrent Launch & Stopping
+- **Node.js:** `22` (matches CI for `frontend/`, `functions/`, `remotion/`)
+- **Go:** `1.25.0` (only needed for the optional self-hosted `backend/`)
+- **Android Studio / JDK:** `JDK 21` (`compileSdk`/`targetSdk` `36`, `minSdk` `24`)
+
+### Local Launch (Optional Go Backend + Web Dashboard)
 
 **PowerShell (Windows):**
 ```powershell
@@ -290,13 +233,14 @@ See the [CI/CD setup guide](docs/ci-cd.md) for release settings and tests, and t
 **Bash (Linux / macOS):**
 ```bash
 chmod +x scripts/dev.sh scripts/stop.sh
-./scripts/dev.sh   # Start backend + frontend
-./scripts/stop.sh  # Stop running backend + frontend
+./scripts/dev.sh    # Start backend + frontend
+./scripts/stop.sh   # Stop running backend + frontend
 ```
 
 ### Environment Configuration
 
-Copy and fill in the example env files before running:
+Copy the example files before running locally:
+
 ```bash
 cp .env.example .env
 cp frontend/.env.example frontend/.env
@@ -304,16 +248,20 @@ cp android/.env.example android/local.properties
 ```
 
 Key variables:
+
 | Variable | Description |
 | :--- | :--- |
-| `VITE_API_BASE_URL` | Backend API URL (e.g. `http://localhost:8080/api/v1`) |
-| `VITE_WS_URL` | WebSocket URL (e.g. `ws://localhost:8080/ws`) |
-| `AGAP_API_URL` | Android API base URL |
-| `JWT_SECRET` | Backend JWT signing secret (keep private!) |
-| `PORT` | Backend HTTP port (default: `8081`) |
+| `VITE_API_BASE_URL` | API base URL (e.g. `http://localhost:8080/api/v1` or hosted Cloudflare Worker URL) |
+| `VITE_WS_URL` | WebSocket URL for Go backend (e.g. `ws://localhost:8080/ws`) |
+| `AGAP_API_PROVIDER` | Android API provider (`go`, `cloudflare`, `supabase`, or `firebase`) |
+| `AGAP_API_URL` | Android HTTPS API base URL ending in `/api/v1` |
+| `JWT_SECRET` | Go backend JWT signing secret (keep private) |
+| `PORT` | Go backend HTTP port (default: `8080` in `backend/internal/config/config.go`; note `scripts/` reference `8088` unless `PORT` is set) |
+
+For the complete Go API route registry, seed credentials, and embedded dev-only `/info` Database & API Explorer, see [backend/README.md](backend/README.md).
 
 ---
 
 ## License & Acknowledgments
 
-Developed by **The Fellowship (Traveling Salesman)**. AGAP is presented as an independent emergency assistance project dedicated to ensuring no cry for help goes unheard.
+Developed by **The Fellowship (Traveling Salesman)**. AGAP is an independent emergency assistance project dedicated to ensuring no cry for help goes unheard.

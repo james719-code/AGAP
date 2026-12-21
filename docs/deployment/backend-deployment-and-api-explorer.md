@@ -8,14 +8,14 @@ This is the optional **self-hosted Go/SQLite** deployment. For the primary hoste
 
 ## 1. Quick Links
 
-- [Backend Root Directory](file:///backend/)
-- [Main Entry Point (`cmd/server/main.go`)](file:///backend/cmd/server/main.go)
-- [HTTP Handlers & HTML UI (`internal/handler`)](file:///backend/internal/handler/)
-- [Deployment Automations (`deploy/deploy.sh`)](file:///deploy/deploy.sh)
-- [Server Setup Script (`deploy/setup-server.sh`)](file:///deploy/setup-server.sh)
-- [Systemd Service Unit (`deploy/agap-backend.service`)](file:///deploy/agap-backend.service)
-- [Nginx Reverse Proxy Config (`deploy/nginx.conf`)](file:///deploy/nginx.conf)
-- [Production Environment Template (`deploy/config.env`)](file:///deploy/config.env)
+- [Backend Root Directory](../../backend/)
+- [Main Entry Point (`cmd/server/main.go`)](../../backend/cmd/server/main.go)
+- [HTTP Handlers & HTML UI (`internal/handler`)](../../backend/internal/handler/)
+- [Deployment Automations (`deploy/deploy.sh`)](../../deploy/deploy.sh)
+- [Server Setup Script (`deploy/setup-server.sh`)](../../deploy/setup-server.sh)
+- [Systemd Service Unit (`deploy/agap-backend.service`)](../../deploy/agap-backend.service)
+- [Nginx Reverse Proxy Config (`deploy/nginx.conf`)](../../deploy/nginx.conf)
+- [Production Environment Template (`deploy/config.env`)](../../deploy/config.env)
 
 ---
 
@@ -43,7 +43,7 @@ The Go backend embeds a web-based dashboard accessible directly in any web brows
 ## 3. Production Deployment Step-by-Step
 
 ### Step 1: Copy Deployment Configuration
-Copy the configuration template to [deploy/deploy.conf](file:///deploy/deploy.conf):
+Copy the configuration template to `deploy/deploy.conf` (gitignored; copy from [deploy/deploy.conf.example](../../deploy/deploy.conf.example)):
 
 ```bash
 cp deploy/deploy.conf.example deploy/deploy.conf
