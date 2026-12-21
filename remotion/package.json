@@ -5,7 +5,10 @@
   "scripts": {
     "dev": "remotion studio src/index.tsx",
     "render": "remotion render src/index.tsx AGAPExplainer out/agap-explainer.mp4 --codec=h264 --crf=19",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "soundtrack:fast": "node scripts/soundtrack-fast.mjs",
+    "preview:fast": "node scripts/preview-fast.mjs",
+    "render:fast": "remotion render src/index.tsx FastPromo out/fast-promo.mp4 --codec=h264 --crf=18"
   },
   "dependencies": {
     "@remotion/cli": "4.0.544",
