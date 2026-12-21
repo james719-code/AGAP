@@ -18,7 +18,12 @@ Thumbs.db
 !.vscode/extensions.json
 !.vscode/tasks.json
 !.vscode/launch.json
-.gemini/
+.gemini/*
+!.gemini/settings.json
+.agents/skills/*
+!.agents/skills/add-db-migration/
+!.agents/skills/hosted-api-change/
+!.agents/skills/ble-protocol-change/
 .kotlin/
 .vs/
 .zed/
@@ -147,6 +152,7 @@ android/app/keystore/
 # Temporary Files, PDF Outputs & Caches
 /artifacts/
 /branding/exports/
+/budget/
 tmp/
 .tmp/
 logs/
