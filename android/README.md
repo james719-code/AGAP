@@ -7,9 +7,9 @@ The AGAP Android application is the mobile victim & field responder client built
 ## Prerequisites & Tooling Requirements
 
 * **Android Studio**: Ladybug / Jellyfish or newer — [Download Android Studio](https://developer.android.com/studio)
-* **JDK**: `17` or higher
-* **Android SDK Target**: `API 34` (Android 14)
-* **Minimum SDK**: `API 26` (Android 8.0 Oreo - required for BLE Advertising & Wi-Fi Direct)
+* **JDK**: `21`
+* **Android SDK Target**: `API 36` (`compileSdk` / `targetSdk` `36`)
+* **Minimum SDK**: `API 24`
 * **Physical Android Device**: Recommended for testing Bluetooth Low Energy (BLE 5.0) advertising and Wi-Fi Direct P2P app sharing (emulators have limited BLE advertising support).
 
 ---
@@ -42,7 +42,7 @@ GPS_HIGH_ACCURACY_ENABLED=true
 
 ### Hosted API
 
-For the free-tier deployment, follow the [hosted deployment runbook](../docs/hosted-deployment.md). Set `AGAP_API_PROVIDER=cloudflare` and `AGAP_API_URL` to the public Worker URL ending in `/api/v1` in `android/local.properties`. Use the same values in GitHub Actions for public APK releases.
+For the free-tier deployment, follow the [hosted deployment runbook](../docs/deployment/hosted-deployment.md). Set `AGAP_API_PROVIDER=cloudflare` and `AGAP_API_URL` to the public Worker URL ending in `/api/v1` in `android/local.properties`. Use the same values in GitHub Actions for public APK releases.
 
 ```properties
 AGAP_API_PROVIDER=cloudflare
@@ -70,11 +70,12 @@ Rebuild the app and sign in with an approved AGAP account. Hosted builds use HTT
 
 ## Technical Specifications & Guides
 
-- [BLE Protocol v2 Specification](file:///docs/ble-protocol-v2.md)
-- [BLE v2 Test Vectors JSON](file:///docs/ble-protocol-v2-test-vectors.json)
-- [Offline Mapping & OSMDroid Packaging](file:///docs/offline-map.md)
-- [Data Synchronization & Gateway Enrichment](file:///docs/data-sync.md)
-- [Location Sources & E7 Encoding Rules](file:///docs/location-sources.md)
+- [Android Documentation Index](docs/README.md)
+- [BLE Protocol v2 Specification](../docs/protocols/ble-protocol-v2.md)
+- [BLE v2 Test Vectors JSON](../docs/protocols/ble-protocol-v2-test-vectors.json)
+- [Offline Mapping & OSMDroid Packaging](../docs/features/offline-map.md)
+- [Data Synchronization & Gateway Enrichment](../docs/protocols/data-sync.md)
+- [Location Sources & E7 Encoding Rules](../docs/protocols/location-sources.md)
 
 ---
 
@@ -124,7 +125,7 @@ the authenticated realtime channel. Map tiles may download while browsing.
 Guest startup also defers Bluetooth dependency creation and application sync
 observers until sign-in. The custom splash has a 600 ms minimum display, while
 still awaiting saved session/theme loading. See the
-[startup optimization report](docs/startup-optimization-2026-10-28.md) for tests,
+[startup optimization report](docs/archive/startup-optimization-2026-10-28.md) for tests,
 phone measurements, and the remaining first-frame stutter.
 
 ### Running from Command Line (Gradle Wrapper)

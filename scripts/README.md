@@ -60,6 +60,6 @@ that do not overlap when passing multiple files, since events are counted as
 recorded. Keep normal AGAP and Offline Test captures separate. A guest session or
 the Offline Test build cannot supply a real peer-transfer speed measurement.
 
-See [the Bluetooth review](../android/docs/bluetooth-transfer-review-2026-10-28.md)
+See [the Bluetooth review](../android/docs/archive/bluetooth-transfer-review-2026-10-28.md)
 for evidence, changes, and the remaining two-phone check.
 

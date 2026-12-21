@@ -19,4 +19,4 @@ callback after a completed gesture. Review used local test fixtures.
 | Home with 200% text | [Open screenshot](component-checks/home-double-text.png) |
 
 [Build log](build.txt) · [Emulator test results](ui-tests.txt) ·
-[Change notes](../../android/docs/ui-redesign-2026-11-03.md)
+[Change notes](../../android/docs/archive/ui-redesign-2026-11-03.md)

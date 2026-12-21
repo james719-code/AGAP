@@ -1,3 +1,0 @@
-- [ ] Update `NotificationsScreen.kt`: Filter tabs for Citizens and adjust title
-- [ ] Update `NotificationsViewModel.kt`: Verify SOS history observation
-- [ ] Verify build via `./gradlew :app:compileDebugKotlin`

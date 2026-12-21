@@ -50,7 +50,7 @@ sources compiled successfully. The release implementation has no fixture account
 Evidence is in `artifacts/offline-accounts-2026-10-28/`, including screenshots,
 app logs, build output, and `offline-account-tests.log`.
 
-The later [Bluetooth review](bluetooth-transfer-review-2026-10-28.md) reran these
+The later [Bluetooth review](archive/bluetooth-transfer-review-2026-10-28.md) reran these
 seven tests successfully and installed the updated APK. The connected test runner
 removed this test app at completion, so it was reinstalled with fresh local sample
 data and left on the account chooser. The normal debug app retained its guest
