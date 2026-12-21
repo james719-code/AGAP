@@ -10,8 +10,8 @@ Keep the wire format identical across the Go backend, Android client, specificat
 ## 1. Check the Canonical Spec & Vectors First
 
 Read before editing any codec:
-- `docs/ble-protocol-v2.md` — byte/bit layout (21-byte emergency packets, 13-byte ACK/STATUS packets, CRC-16/CCITT-FALSE, E7 coordinates, location sources, accuracy byte).
-- `docs/ble-protocol-v2-test-vectors.json` — shared golden test vectors.
+- `docs/protocols/ble-protocol-v2.md` — byte/bit layout (21-byte emergency packets, 13-byte ACK/STATUS packets, CRC-16/CCITT-FALSE, E7 coordinates, location sources, accuracy byte).
+- `docs/protocols/ble-protocol-v2-test-vectors.json` — shared golden test vectors.
 
 Note: BLE v2 transport packets use CRC-16/CCITT-FALSE for corruption detection only; **do not claim over-the-air BLE encryption** in docs or comments.
 
@@ -24,7 +24,7 @@ Note: BLE v2 transport packets use CRC-16/CCITT-FALSE for corruption detection o
 - **Android (`android/app/src/main/java/com/travelingsalesman/agap/core/bluetooth/`):**
   - `BleMeshPacketCodec.kt`, `BlePeerBeaconCodec.kt`, `NearbyMeshFrameCodec.kt`, `BlePacketProcessor.kt`, `BleMeshManager.kt`, `BleRelayScheduler.kt`, `BleVisibilityPolicy.kt`, `MeshHex.kt` (whichever are affected)
   - Corresponding tests under `android/app/src/test/java/com/travelingsalesman/agap/core/bluetooth/`
-- **Docs & vectors:** Update `docs/ble-protocol-v2.md` and `docs/ble-protocol-v2-test-vectors.json` when any byte/bit definition or expected encoding changes.
+- **Docs & vectors:** Update `docs/protocols/ble-protocol-v2.md` and `docs/protocols/ble-protocol-v2-test-vectors.json` when any byte/bit definition or expected encoding changes.
 - Keep `src/offlineDebug` free of real BLE transmission changes (that variant disables Bluetooth permissions by design).
 
 ## 3. Verify

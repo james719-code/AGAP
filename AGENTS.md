@@ -76,7 +76,7 @@ Run from repository root unless noted. On Linux/macOS/CI in `android/`, replace 
 - `functions/shared/` — **Canonical** hosted API handlers/SQL schema shared across providers.
 - `functions/cloudflare/`, `functions/supabase/`, `functions/firebase/`, `functions/netlify/` — Provider wrappers and deploy configs.
 - `scripts/ci/` — CI change detection (`detect-changes.mjs`), deploy config (`deploy-config.mjs`), and GitHub Release publisher (`publish-android-release.mjs`).
-- `docs/` — Protocol specs (`ble-protocol-v2.md`, `ble-protocol-v2-test-vectors.json`), `ci-cd.md`, `hosted-deployment.md`.
+- `docs/` — Index at `docs/README.md`: `protocols/` (`ble-protocol-v2.md`, `ble-protocol-v2-test-vectors.json`, `data-sync.md`, `location-sources.md`), `deployment/` (`hosted-deployment.md`, `ci-cd.md`, `backend-deployment-and-api-explorer.md`), `features/` (`chat.md`, `map.md`, `offline-map.md`), `research/` (LoRa notes), and `archive/` (historical plans/checklists).
 - `android/docs/design-system.md` — Android UI token rules enforced by `verifyDesignSystem`.
 - `.github/workflows/` — `ci.yml` (change-routed build/test/deploy) and `hosted.yml` (reusable hosted contract workflow).
 
@@ -87,10 +87,10 @@ Run from repository root unless noted. On Linux/macOS/CI in `android/`, replace 
 - **Android design-system guard:** `:app:verifyDesignSystem` rejects raw `Color(0x...)`, exact spacing (`4/8/12/16/20/24.dp`), and exact `RoundedCornerShape` (`8/10/12/16/20/24.dp`) inside `ui/screens/**/*.kt`. Use `MaterialTheme.colorScheme`, `AgapSpacing`, `AgapShape`, `EmergencyType`, and `Modifier.glassCard()`.
 - **Android hosted URL validation:** When `AGAP_API_PROVIDER` is not `go`, `android/app/build.gradle.kts` fails the build unless `AGAP_API_URL` is an `https://` URL ending in `/api/v1` with no userinfo, query, or fragment.
 - **Android `offlineDebug` isolation:** Fixtures and test credentials (`test.citizen` / `test.responder` / `test.admin`) belong exclusively in `src/offlineDebug`. Never leak them into `debug` or `release`.
-- **Backend port mismatch:** `backend/internal/config/config.go` defaults `PORT` to `8080`, `scripts/dev.ps1` / `scripts/dev.sh` / `scripts/run.ps1` / `scripts/stop.*` reference `8088` (without setting `PORT`), and root `README.md` env table mentions `8081`. Rely on `config.go` (`8080`) or explicit `PORT`.
+- **Backend port mismatch:** `backend/internal/config/config.go` defaults `PORT` to `8080`, while `scripts/dev.ps1` / `scripts/dev.sh` / `scripts/run.ps1` / `scripts/stop.*` reference `8088` (without setting `PORT`). Rely on `config.go` (`8080`) or explicit `PORT`.
 - **Frontend Vite base path:** `frontend/vite.config.ts` defaults to `base: '/agap/'`, while Vercel/Netlify/CI build with `--base=/`. Preserve SPA fallback behavior for both root and `/agap/` deployments.
 - **CI path routing gaps:** `scripts/ci/detect-changes.mjs` skips `backend/` Go changes (except `backend/internal/repository/sqlite/migrations/`, which triggers `hosted`), does not run `frontend` ESLint, and triggers both `android` and `web` on `.github/workflows/` or `scripts/ci/` edits.
-- **BLE Protocol v2 parity:** Changes to packet encoding/decoding must stay consistent with `docs/ble-protocol-v2.md` and `docs/ble-protocol-v2-test-vectors.json` across `backend/internal/domain/` and `android/.../core/bluetooth/`.
+- **BLE Protocol v2 parity:** Changes to packet encoding/decoding must stay consistent with `docs/protocols/ble-protocol-v2.md` and `docs/protocols/ble-protocol-v2-test-vectors.json` across `backend/internal/domain/` and `android/.../core/bluetooth/`.
 - **Production backend guards:** `ENV=production` rejects default JWT/AES secrets and wildcard CORS (`*`), and disables `/info` explorer by default. Keep `REQUIRE_TELEMETRY_HMAC` default `false` unless all clients send `X-AGAP-Signature`.
 - **Duplicate migration prefix:** `backend/internal/repository/sqlite/migrations/` already contains two `026_*` files (`026_mark_demo_incidents.sql`, `026_responder_dispatch_availability.sql`); use the next unique sequential prefix for new SQLite migrations.
 - **Commits:** When asked to commit, group changes into separate logical commits by area/concern, write clear descriptive commit messages, and never add `Co-Authored-By` trailers.
