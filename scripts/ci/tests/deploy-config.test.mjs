@@ -46,7 +46,7 @@ test('website is only published at an address the API accepts', () => {
 });
 
 test('the workflow publishes to the project whose address is checked', () => {
-  const workflow = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const workflow = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
   const projects = [...workflow.matchAll(/--project-name (\S+)/g)].map((match) => match[1]);
   assert.ok(projects.length);
   assert.deepEqual([...new Set(projects)], [webProject]);
