@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -38,18 +38,17 @@ export function validate(env) {
     }
     if (!env.AGAP_POSTGRES_CA_PEM.includes('-----BEGIN CERTIFICATE-----')) throw new Error('Invalid AGAP_POSTGRES_CA_PEM');
   }
-  if (env.DEPLOY_CLOUDFLARE === 'true') {
-    for (const key of ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'AGAP_GATEWAY_SECRET']) requireSetting(env, key);
+  if (env.DEPLOY_CLOUDFLARE === 'true' || env.DEPLOY_WEB === 'true') {
+    for (const key of ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID']) requireSetting(env, key);
     if (!/^[a-f0-9]{32}$/i.test(env.CLOUDFLARE_ACCOUNT_ID)) throw new Error('Invalid CLOUDFLARE_ACCOUNT_ID');
   }
+  if (env.DEPLOY_CLOUDFLARE === 'true') requireSetting(env, 'AGAP_GATEWAY_SECRET');
   if ((env.DEPLOY_SUPABASE === 'true' || env.DEPLOY_CLOUDFLARE === 'true') && env.AGAP_GATEWAY_SECRET.length < 32) {
     throw new Error('AGAP_GATEWAY_SECRET must be at least 32 characters');
   }
   if (env.DEPLOY_WEB === 'true') {
-    for (const key of ['VERCEL_TOKEN', 'VERCEL_ORG_ID']) requireSetting(env, key);
     if (env.AGAP_API_PROVIDER && env.AGAP_API_PROVIDER !== 'cloudflare') throw new Error('Production web must use Cloudflare');
-    vercelName(env, config);
-    vercelProjectId(env);
+    webOrigin(config);
   }
   return config;
 }
@@ -73,45 +72,21 @@ export function supabaseSecrets(env) {
   writeFileSync(join(requireSetting(env, 'RUNNER_TEMP'), 'agap-supabase.env'), data, { mode: 0o600 });
 }
 
-export function vercelName(env, config = productionConfig(env)) {
-  const origin = config.origins.find(s => s.endsWith('.vercel.app'));
-  const name = env.VERCEL_PROJECT_NAME?.trim() || (origin && new URL(origin).hostname.replace(/\.vercel\.app$/, ''));
-  if (!name || !/^[a-z0-9][a-z0-9-]{0,99}$/.test(name)) throw new Error('Set VERCEL_PROJECT_NAME or a valid Vercel origin');
-  return name;
-}
-
-function vercelProjectId(env) {
-  const id = env.VERCEL_PROJECT_ID?.trim() || '';
-  if (id && !/^prj_[a-zA-Z0-9]+$/.test(id)) {
-    throw new Error('VERCEL_PROJECT_ID must be a Vercel project ID (prj_...) or unset for first deployment');
+/**
+ * The website address: the first allowed origin. Checked before release, so the site is
+ * never published at an address the API would refuse.
+ */
+export function webOrigin(config, name = webWorkerName()) {
+  const { origin, hostname } = new URL(config.origins[0]);
+  if (hostname.endsWith('.vercel.app') || (hostname.endsWith('.workers.dev') && hostname.split('.')[0] !== name)) {
+    throw new Error(`The first AGAP_ALLOWED_ORIGINS entry must be the Cloudflare website, such as https://${name}.YOUR-SUBDOMAIN.workers.dev`);
   }
-  return id;
+  return origin;
 }
 
-export async function resolveVercelProject(env, request = fetch) {
-  const name = vercelName(env);
-  const org = requireSetting(env, 'VERCEL_ORG_ID').trim();
-  const headers = { Authorization: `Bearer ${requireSetting(env, 'VERCEL_TOKEN')}`, 'Content-Type': 'application/json' };
-  const endpoint = (path) => `https://api.vercel.com${path}?teamId=${encodeURIComponent(org)}`;
-  const id = vercelProjectId(env);
-  const idOrName = id || name;
-  let response = await request(endpoint(`/v9/projects/${encodeURIComponent(idOrName)}`), { headers });
-  if (response.status === 404 && !id) {
-    response = await request(endpoint('/v11/projects'), { method: 'POST', headers, body: JSON.stringify({ name, framework: 'vite' }) });
-    if (!response.ok) throw new Error(`Vercel project creation failed (HTTP ${response.status}); verify the Vercel team ID and token scope`);
-  }
-  if (!response.ok) throw new Error(`Vercel project lookup failed (HTTP ${response.status}); verify the Vercel project ID and token scope`);
-  const project = await response.json();
-  if (!/^prj_[a-zA-Z0-9]+$/.test(project.id) || project.name !== name) throw new Error('Vercel project does not match expected project');
-  return project;
-}
-
-export async function packageVercel(env) {
-  const project = await resolveVercelProject(env);
-  mkdirSync('.vercel/output', { recursive: true });
-  writeFileSync('.vercel/project.json', JSON.stringify({ projectId: project.id, orgId: env.VERCEL_ORG_ID.trim(), projectName: project.name }));
-  writeFileSync('.vercel/output/config.json', JSON.stringify({ version: 3, routes: [{ handle: 'filesystem' }, { src: '/(.*)', dest: '/index.html' }] }));
-  if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `### Vercel project\n\nProject ID: \`${project.id}\`\n\nExpected frontend: https://${project.name}.vercel.app\n`);
+function webWorkerName() {
+  const config = readFileSync(new URL('../../functions/cloudflare/wrangler.web.toml', import.meta.url), 'utf8');
+  return config.match(/^name = "([^"]+)"/m)[1];
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -120,7 +95,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       case 'validate': validate(process.env); break;
       case 'gateway': gatewayConfig(process.env); break;
       case 'supabase': supabaseSecrets(process.env); break;
-      case 'vercel': await packageVercel(process.env); break;
       default: throw new Error('Unknown deployment configuration command');
     }
   } catch (error) {
