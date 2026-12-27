@@ -20,3 +20,9 @@ The eight story scenes, sprite crop bounds, walk/run cycles, and acting cues are
 To regenerate the instrumental score, run `node scripts/build-audio.mjs` with FFmpeg on your PATH. The story uses only `../branding/audio/agap-story-instrumental.mp3`.
 
 The previous motion-graphics edition remains editable as the `AGAPMotionExplainer` composition; its audio can be regenerated with `node scripts/build-audio.mjs --kinetic`. Earlier rendered editions are retained as export backups. Legacy campaign artwork is not used by the current composition.
+
+## Marketing videos
+
+Five vertical videos, one per stage of audience awareness, live in `src/marketing/` and appear in the studio's `Marketing` folder. `npm run render:marketing` renders them into the repository's [marketing folder](../marketing/README.md), which also holds the storyboards.
+
+Their sound effects come from `node scripts/marketing-sfx.mjs`. They use renamed copies of LT Superior made by `scripts/repair-marketing-fonts.py`, because Chrome rejects the supplied font files.

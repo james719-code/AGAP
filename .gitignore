@@ -161,3 +161,7 @@ logs/
 *.bak
 *.pdf
 AGAP_Codex_Master_Implementation_Plan.md
+
+# Marketing renders and generated sound effects stay local
+/marketing/*.mp4
+/branding/audio/sfx/

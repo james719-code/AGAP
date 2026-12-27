@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "soundtrack:fast": "node scripts/soundtrack-fast.mjs",
     "preview:fast": "node scripts/preview-fast.mjs",
-    "render:fast": "remotion render src/index.tsx FastPromo out/fast-promo.mp4 --codec=h264 --crf=18"
+    "render:fast": "remotion render src/index.tsx FastPromo out/fast-promo.mp4 --codec=h264 --crf=18",
+    "render:marketing": "node scripts/render-marketing.mjs"
   },
   "dependencies": {
     "@remotion/cli": "4.0.544",
