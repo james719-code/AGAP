@@ -48,6 +48,10 @@ data class CheckInTimer(
     val isServerProtected: Boolean
         get() = serverRunning && serverDueAtMs == dueAtMs
 
+    /** The phone still has something to do for this timer: remind, or send the SOS. */
+    val isRunning: Boolean
+        get() = status == CheckInStatus.ARMED || status == CheckInStatus.RAISING
+
     fun nextAlarmAt(nowMs: Long): Long =
         listOf(dueAtMs - REMINDER_MS, dueAtMs, raiseAtMs).firstOrNull { it > nowMs } ?: raiseAtMs
 

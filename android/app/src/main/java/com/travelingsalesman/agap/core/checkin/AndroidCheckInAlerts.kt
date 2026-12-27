@@ -37,6 +37,8 @@ class AndroidCheckInAlerts @Inject constructor(
     }
 
     override fun setAlarm(atMs: Long) {
+        // Some phones block alarms for an app that is not running, so it must stay running.
+        CheckInTimerService.start(context)
         val intent = alarmIntent()
         try {
             if (canBeExact()) {
