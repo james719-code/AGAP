@@ -2,6 +2,7 @@
 
 package com.travelingsalesman.agap.ui.screens.admin
 
+import com.travelingsalesman.agap.ui.components.BottomBarRise
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -284,7 +285,7 @@ internal fun AgencyDetailsContent(
             start = AgapSpacing.lg,
             end = AgapSpacing.lg,
             top = AgapSpacing.lg,
-            bottom = 28.dp
+            bottom = AgapSpacing.section + BottomBarRise
         ),
         verticalArrangement = Arrangement.spacedBy(AgapSpacing.md)
     ) {

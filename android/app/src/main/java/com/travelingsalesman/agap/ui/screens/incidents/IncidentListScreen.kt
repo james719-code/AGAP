@@ -2,6 +2,7 @@
 
 package com.travelingsalesman.agap.ui.screens.incidents
 
+import com.travelingsalesman.agap.ui.components.BottomBarRise
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -132,7 +133,7 @@ fun IncidentListScreen(
                 onMessageClick = onNavigateToMessages
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(snackbarHostState, Modifier.padding(bottom = BottomBarRise)) },
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
@@ -191,7 +192,7 @@ fun IncidentListScreen(
                         start = AgapSpacing.lg,
                         end = AgapSpacing.lg,
                         top = AgapSpacing.md,
-                        bottom = AgapSpacing.md
+                        bottom = AgapSpacing.md + BottomBarRise
                     ),
                     verticalArrangement = Arrangement.spacedBy(AgapSpacing.md)
                 ) {

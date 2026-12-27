@@ -1,5 +1,6 @@
 package com.travelingsalesman.agap.ui.screens.admin
 
+import com.travelingsalesman.agap.ui.components.BottomBarRise
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -143,7 +144,7 @@ fun AdminManagementScreen(
                 onMessageClick = onNavigateToMessages
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(snackbarHostState, Modifier.padding(bottom = BottomBarRise)) },
         floatingActionButton = {
             if (selectedUser == null && selectedAgency == null && uiState.selectedTab == 1) {
                 FloatingActionButton(

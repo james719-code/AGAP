@@ -2,6 +2,7 @@
 
 package com.travelingsalesman.agap.ui.screens.admin
 
+import com.travelingsalesman.agap.ui.components.BottomBarRise
 import android.location.Location
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -233,7 +234,7 @@ fun AdminMobileScreen(
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.padding(horizontal = AgapSpacing.lg)
+                modifier = Modifier.padding(horizontal = AgapSpacing.lg).padding(bottom = BottomBarRise)
             )
         }
     ) { innerPadding ->
@@ -250,7 +251,7 @@ fun AdminMobileScreen(
                     start = AgapSpacing.lg,
                     end = AgapSpacing.lg,
                     top = AgapSpacing.md,
-                    bottom = AgapSpacing.md
+                    bottom = AgapSpacing.md + BottomBarRise
                 ),
                 verticalArrangement = Arrangement.spacedBy(AgapSpacing.lg)
             ) {
