@@ -11,6 +11,7 @@ import com.travelingsalesman.agap.data.local.entity.RelayQueueEntity
 import com.travelingsalesman.agap.domain.model.LocationSource
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.reflect.Proxy
@@ -49,6 +50,19 @@ class BlePacketProcessorTest {
         assertEquals("UNKNOWN", uploads.values.single().emergencyType)
         assertEquals("UNKNOWN", incidents.single().emergencyType)
         assertEquals("UNKNOWN", decode(relayed.single()).emergencyType)
+    }
+
+    @Test
+    fun `refused SOS gets its place in the queue back when its position changes`() = runBlocking {
+        receive(sos())
+        uploads.replaceAll { _, upload -> upload.copy(priority = -2) }
+
+        receive(sos(latitude = 200.0, minutesLater = 1))
+        assertTrue("There is nothing new to send yet", uploads.values.single().isRefused)
+
+        receive(sos(latitude = 13.15, minutesLater = 2))
+        assertFalse(uploads.values.single().isRefused)
+        assertEquals(13.15, uploads.values.single().latitude, 1e-6)
     }
 
     private val start = System.currentTimeMillis() - 10 * 60_000L

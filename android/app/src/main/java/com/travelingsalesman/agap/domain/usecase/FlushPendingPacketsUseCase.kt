@@ -16,10 +16,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import retrofit2.HttpException
+import java.net.HttpURLConnection.HTTP_BAD_REQUEST
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.random.Random
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 @Singleton
 class FlushPendingPacketsUseCase @Inject constructor(
@@ -30,6 +34,7 @@ class FlushPendingPacketsUseCase @Inject constructor(
     private val uploadRateLimiter: QueuedUploadRateLimiter
 ) {
     private val flushMutex = Mutex()
+    private var lastRefusal: TimeMark? = null
 
     suspend fun hasPendingPackets(): Boolean =
         telemetryRepository.hasPendingPackets()
@@ -48,17 +53,22 @@ class FlushPendingPacketsUseCase @Inject constructor(
      * Important guarantees:
      *  - FORCE_BLE_MESH never touches the network.
      *  - packets are deleted only after a confirmed server success.
+     *  - a packet the server refuses (HTTP 400) is kept, but moves behind all others, so it
+     *    never blocks an SOS. Any other failure would hit the next packet too, so it stops the run.
      *  - consecutive queued uploads are separated by 30 seconds.
      *  - only one flush can run in-process at a time.
      *  - the queue is re-read after every upload so packets arriving while the
      *    worker is active are picked up in the same run when capacity remains.
      *
-     * @return uploaded count, or -1 when a packet exhausted its retries and the
-     * caller should schedule/retry later.
+     * @param retryRefused also sends refused packets again once all others are out, because
+     * the server may have been updated. Has no effect soon after a refusal.
+     * @return how many packets the server accepted or refused, or -1 when a packet exhausted
+     * its retries and the caller should schedule/retry later.
      */
     suspend operator fun invoke(
         jitterOnStart: Boolean = false,
-        maxItems: Int = ThrottleConfig.BATCH_SIZE
+        maxItems: Int = ThrottleConfig.BATCH_SIZE,
+        retryRefused: Boolean = false
     ): Int = flushMutex.withLock {
         if (serverConfigManager.getTransmissionMode() == TransmissionMode.FORCE_BLE_MESH) {
             BleMeshLog.i("UPLINK_FLUSH_SKIPPED_BLE_ONLY")
@@ -74,8 +84,9 @@ class FlushPendingPacketsUseCase @Inject constructor(
         }
 
         var flushedCount = 0
+        var refusedCount = 0
 
-        while (flushedCount < maxItems.coerceAtLeast(1)) {
+        while (flushedCount + refusedCount < maxItems.coerceAtLeast(1)) {
             if (serverConfigManager.getTransmissionMode() == TransmissionMode.FORCE_BLE_MESH) {
                 BleMeshLog.i(
                     "UPLINK_FLUSH_PAUSED_MODE_CHANGED",
@@ -85,11 +96,12 @@ class FlushPendingPacketsUseCase @Inject constructor(
             }
 
             val packet = telemetryRepository.getNextPendingPacket() ?: break
+            if (packet.isRefused && !(retryRefused && isRefusedRetryDue())) break
             BleMeshLog.i(
                 "UPLINK_PACKET_START",
                 "token" to BleMeshLog.token(packet.packetHash),
                 "hop" to packet.hopCount,
-                "position" to (flushedCount + 1)
+                "position" to (flushedCount + refusedCount + 1)
             )
 
             val cameFromBle = packet.targetId.startsWith("BLE-")
@@ -117,14 +129,15 @@ class FlushPendingPacketsUseCase @Inject constructor(
 
             var attempts = 0
             var uploaded = false
+            var refused = false
 
-            while (attempts < ThrottleConfig.MAX_RETRY_ATTEMPTS && !uploaded) {
+            while (attempts < ThrottleConfig.MAX_RETRY_ATTEMPTS && !uploaded && !refused) {
                 if (serverConfigManager.getTransmissionMode() == TransmissionMode.FORCE_BLE_MESH) {
                     BleMeshLog.i(
                         "UPLINK_PACKET_ABORTED_BLE_ONLY",
                         "token" to BleMeshLog.token(packet.packetHash)
                     )
-                    return@withLock flushedCount
+                    return@withLock flushedCount + refusedCount
                 }
 
                 attempts++
@@ -166,13 +179,14 @@ class FlushPendingPacketsUseCase @Inject constructor(
                     }
 
                     is Result.Error -> {
+                        refused = (result.exception as? HttpException)?.code() == HTTP_BAD_REQUEST
                         BleMeshLog.w(
-                            "UPLINK_PACKET_ATTEMPT_FAILED",
+                            if (refused) "UPLINK_PACKET_REFUSED" else "UPLINK_PACKET_ATTEMPT_FAILED",
                             "token" to BleMeshLog.token(packet.packetHash),
                             "attempt" to attempts,
                             "message" to result.message
                         )
-                        if (attempts < ThrottleConfig.MAX_RETRY_ATTEMPTS) {
+                        if (!refused && attempts < ThrottleConfig.MAX_RETRY_ATTEMPTS) {
                             val backoff = ThrottleConfig.RETRY_BASE_DELAY_MS * (1 shl (attempts - 1))
                             delay(backoff)
                         }
@@ -182,7 +196,11 @@ class FlushPendingPacketsUseCase @Inject constructor(
                 }
             }
 
-            if (!uploaded) {
+            if (refused) {
+                telemetryRepository.moveRefusedPacketBack(packet)
+                lastRefusal = TimeSource.Monotonic.markNow()
+                refusedCount++
+            } else if (!uploaded) {
                 BleMeshLog.w(
                     "UPLINK_PACKET_RETRY_LATER",
                     "token" to BleMeshLog.token(packet.packetHash),
@@ -193,11 +211,14 @@ class FlushPendingPacketsUseCase @Inject constructor(
 
         }
 
-        if (flushedCount == 0) {
+        if (flushedCount + refusedCount == 0) {
             BleMeshLog.d("UPLINK_QUEUE_EMPTY")
         } else {
-            BleMeshLog.i("UPLINK_FLUSH_DONE", "flushed" to flushedCount)
+            BleMeshLog.i("UPLINK_FLUSH_DONE", "flushed" to flushedCount, "refused" to refusedCount)
         }
-        flushedCount
+        flushedCount + refusedCount
     }
+
+    private fun isRefusedRetryDue(): Boolean =
+        lastRefusal?.let { it.elapsedNow() >= ThrottleConfig.REFUSED_RETRY_INTERVAL } ?: true
 }

@@ -16,11 +16,13 @@ import com.travelingsalesman.agap.data.remote.dto.SyncChangesDto
 import com.travelingsalesman.agap.data.remote.dto.SyncPushRequestDto
 import com.travelingsalesman.agap.data.remote.dto.SyncPushResultDto
 import kotlinx.coroutines.flow.Flow
+import retrofit2.HttpException
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
 interface TelemetryRepository {
+    /** The error is an [HttpException] when the server answered. */
     suspend fun sendUplink(request: TelemetryUplinkRequest): Result<TelemetryUplinkResponse>
     suspend fun savePendingPacket(packet: PendingPacketEntity)
     suspend fun getPendingPackets(): List<PendingPacketEntity>
@@ -33,6 +35,8 @@ interface TelemetryRepository {
     suspend fun deletePendingPacket(hash: String)
     /** False when a newer position replaced the packet while it was being uploaded. */
     suspend fun deleteUploadedPacket(packet: PendingPacketEntity): Boolean
+    /** Keeps a packet the server refused, but lets all others go first. */
+    suspend fun moveRefusedPacketBack(packet: PendingPacketEntity)
     suspend fun recordMeshDeliveryEvent(event: MeshDeliveryEventEntity)
     fun getMeshDeliveryEventsFlow(): Flow<List<MeshDeliveryEventEntity>>
     fun getRecentSuccessfullyRelayedPacketHashesFlow(limit: Int): Flow<List<String>>
@@ -58,7 +62,7 @@ class TelemetryRepositoryImpl @Inject constructor(
             if (response.isSuccessful && response.body() != null) {
                 Result.Success(response.body()!!)
             } else {
-                Result.Error(UserMessageResolver.http("upload the relay packet", response.code()))
+                Result.Error(HttpException(response), UserMessageResolver.http("upload the relay packet", response.code()))
             }
         } catch (e: Exception) {
             Result.Error(UserMessageResolver.network("Upload the relay packet", e))
@@ -110,6 +114,10 @@ class TelemetryRepositoryImpl @Inject constructor(
 
     override suspend fun deleteUploadedPacket(packet: PendingPacketEntity): Boolean =
         pendingPacketDao.deleteUploaded(packet.packetHash, packet.timestamp) > 0
+
+    override suspend fun moveRefusedPacketBack(packet: PendingPacketEntity) {
+        pendingPacketDao.moveBehindOthers(packet.packetHash, packet.timestamp)
+    }
 
     override suspend fun recordMeshDeliveryEvent(event: MeshDeliveryEventEntity) {
         meshDeliveryEventDao.insertEvent(event)

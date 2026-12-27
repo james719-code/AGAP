@@ -32,6 +32,7 @@ Admin / Dispatcher Dashboard
 4. **Minimal Uplink**: The gateway posts the raw packet metadata to `POST /api/v1/telemetry/uplink`.
 5. **Minimal Incident Creation**: The backend creates an incident with `data_level = MINIMAL`, linking it to the 6-byte `transport_token`.
 6. **Wrong Values**: The gateway did not write the packet and cannot correct it, so one wrong value must not cost an SOS. The hosted API leaves out a position or device ID that cannot be right, and lists an unknown type as an accident with a note for dispatchers. In `POST /api/v1/mesh/events/batch` it skips events with wrong values and records the rest.
+7. **Refused Packets**: When the server refuses a packet (HTTP 400), the gateway keeps it, but uploads all others first. It then tries the refused ones again. After each refusal it waits 15 minutes, or until the app restarts. After any other failure, the gateway stops and retries the same packet later.
 
 ---
 

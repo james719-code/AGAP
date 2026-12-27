@@ -27,7 +27,8 @@ interface PendingPacketDao {
     @Query("SELECT * FROM pending_packets ORDER BY priority DESC, created_at ASC LIMIT 1")
     suspend fun getNextPendingPacket(): PendingPacketEntity?
 
-    @Query("SELECT EXISTS(SELECT 1 FROM pending_packets LIMIT 1)")
+    /** Leaves out refused packets, which can wait. */
+    @Query("SELECT EXISTS(SELECT 1 FROM pending_packets WHERE priority >= 0)")
     suspend fun hasPendingPackets(): Boolean
 
     @Query("SELECT * FROM pending_packets ORDER BY priority DESC, created_at DESC")
@@ -56,13 +57,24 @@ interface PendingPacketDao {
     @Query("DELETE FROM pending_packets WHERE packet_hash = :hash AND timestamp = :uploadedTimestamp")
     suspend fun deleteUploaded(hash: String, uploadedTimestamp: Long): Int
 
+    /**
+     * Moves a refused packet behind all others, further each time so that every one gets its turn.
+     * Does nothing when a newer SOS position replaced it during the upload.
+     */
+    @Query("""
+        UPDATE pending_packets SET priority = MIN(priority, 0) - 1
+        WHERE packet_hash = :hash AND timestamp = :refusedTimestamp
+    """)
+    suspend fun moveBehindOthers(hash: String, refusedTimestamp: Long)
+
     @Query("SELECT * FROM pending_packets WHERE packet_hash = :hash LIMIT 1")
     suspend fun getPacketByHash(hash: String): PendingPacketEntity?
 
     @Query("DELETE FROM pending_packets")
     suspend fun clearAll()
 
-    @Query("SELECT COUNT(*) FROM pending_packets")
+    /** Leaves out refused packets, so that a new one still starts an upload. */
+    @Query("SELECT COUNT(*) FROM pending_packets WHERE priority >= 0")
     fun getPendingCountFlow(): Flow<Int>
 }
 

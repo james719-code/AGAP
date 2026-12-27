@@ -161,6 +161,15 @@ class UplinkFlushWorker @AssistedInject constructor(
                 }
             }
 
+            // Refused packets come last, so they never delay the owner's own SOS. A failure
+            // here can wait for the next run.
+            if (uploadedThisRun < ThrottleConfig.BATCH_SIZE) {
+                uploadedThisRun += flushPendingPacketsUseCase(
+                    maxItems = ThrottleConfig.BATCH_SIZE - uploadedThisRun,
+                    retryRefused = true
+                ).coerceAtLeast(0)
+            }
+
             val gatewayRemaining = flushPendingPacketsUseCase.hasPendingPackets()
             val reportsRemaining = reportDao.hasPendingReports()
 
