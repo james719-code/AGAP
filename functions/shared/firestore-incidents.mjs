@@ -1,5 +1,5 @@
 import { deny, isAdmin, isCitizen } from './access.mjs';
-import { agencyMatch, date, dispatchTransitions, incident, incidentInput, transitions, types } from './incidents.mjs';
+import { agencyMatch, date, dispatchTransitions, incident, incidentInput, newIncidentText, transitions, types } from './incidents.mjs';
 import { HttpError, id, json, noContent, now, number, oneOf, pageNumber, readBody, requireRow, string, withBooleans } from './http.mjs';
 import { eq } from './firestore-auth.mjs';
 import { activeStatuses, ordered } from './firestore-store.mjs';
@@ -57,12 +57,12 @@ export async function firestoreDispatches(db, where, order = newest('dispatched_
   }));
 }
 
-export async function createFirestoreIncident(tx, values, actor = null) {
+export async function createFirestoreIncident(tx, values, actor = null, note = null) {
   const row = await tx.insert('incidents', { ...values, visible_to: values.citizen_id ? [values.citizen_id] : [] });
-  await tx.insert('incident_status_history', { incident_id: row.id, status: 'RECEIVED', changed_by: actor });
+  await tx.insert('incident_status_history', { incident_id: row.id, status: 'RECEIVED', changed_by: actor, notes: note });
   const admins = await tx.list('users', { where: [eq('role', 'ADMIN'), eq('account_status', 'APPROVED')], limit: 100 });
   for (const admin of admins) await tx.insert('notifications', { user_id: admin.id, incident_id: row.id,
-    type: 'NEW_INCIDENT', payload: `New ${row.incident_type.toLowerCase()} incident received` });
+    type: 'NEW_INCIDENT', payload: newIncidentText(row.incident_type, note) });
   return row;
 }
 

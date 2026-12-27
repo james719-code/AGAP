@@ -1,6 +1,6 @@
 import { citizenIncidentScope, deny, isAdmin, isCitizen, ownUnit } from './access.mjs';
 import { hash } from './auth.mjs';
-import { date, dispatchSelect, incident, terminal, types } from './incidents.mjs';
+import { date, dispatchSelect, incident, newIncidentText, terminal, types } from './incidents.mjs';
 import {
   HttpError, boolean, first, id, json, marks, noContent, now, number, oneOf, pageNumber, query, readBody, rows,
   string, withBooleans,
@@ -17,7 +17,7 @@ const incidentByKey = 'SELECT id FROM incidents WHERE packet_hash = ? OR inciden
 
 function incidentWrites(packet, report = false) {
   const { uuid, key, target, type, channel, delivery, latitude, longitude, altitude, accuracy,
-    hops, ttl, device, observed, positionAt = null, owner, description, packetId } = packet;
+    hops, ttl, device, observed, positionAt = null, owner, description, note = null, packetId } = packet;
   const [spatial, suffix] = target.split('::');
   const [region = '', province = '', muni = '', barangay = '', zone = ''] = suffix ? spatial.split('-') : [];
   const fields = [uuid, key, target, region, province, muni, barangay, zone, type, channel, delivery,
@@ -32,12 +32,12 @@ function incidentWrites(packet, report = false) {
         UNION ALL SELECT 1 FROM mesh_packets WHERE packet_uuid = ? AND incident_id IS NOT NULL
         ${report ? 'UNION ALL SELECT 1 FROM incident_reports WHERE transport_token = ? OR report_uuid = ?' : ''}
       ) ON CONFLICT DO NOTHING`, args: [...fields, key, uuid, packetId, ...(report ? [key, uuid] : [])] },
-    { sql: `INSERT INTO incident_status_history (incident_id, status)
-      SELECT id, 'RECEIVED' FROM incidents WHERE id = last_insert_rowid() AND changes() = 1`, args: [] },
+    { sql: `INSERT INTO incident_status_history (incident_id, status, notes)
+      SELECT id, 'RECEIVED', ? FROM incidents WHERE id = last_insert_rowid() AND changes() = 1`, args: [note] },
     { sql: `INSERT INTO notifications (user_id, incident_id, type, payload)
       SELECT u.id, i.id, 'NEW_INCIDENT', ? FROM users u JOIN incidents i ON i.incident_uuid = ?
       WHERE changes() = 1 AND u.role = 'ADMIN' AND u.account_status = 'APPROVED'`,
-      args: [`New ${type.toLowerCase()} incident received`, uuid] },
+      args: [newIncidentText(type, note), uuid] },
     { sql: `INSERT INTO mesh_packets (packet_uuid, packet_type, incident_id, origin_user_id,
       origin_device_identifier, payload_hash, created_at, server_received_at)
       SELECT ?, 'SOS', id, ?, ?, ?, ?, ${sqliteNow} FROM incidents WHERE id = (${incidentByKey})
@@ -49,7 +49,14 @@ function incidentWrites(packet, report = false) {
 }
 
 const notFuture = (time) => Date.parse(time) <= Date.now() + 5 * 60_000;
+const within = (value, limit) => Number.isFinite(value) && Math.abs(value) <= limit;
+/** PostgreSQL cannot store a NUL character, so an ID with control characters counts as none. */
+const relayedDevice = (value) => typeof value === 'string' && /^\P{Cc}{1,128}$/u.test(value) ? value.trim() : '';
 
+/**
+ * A relayed SOS was written by another phone, so the phone that uploads it cannot correct it, and
+ * refusing it would lose the SOS. Anything in it that cannot be right is left out instead.
+ */
 export async function uplinkInput(body, user) {
   const packetId = reportKey(body.packet_uuid, 'packet_uuid');
   const uuid = reportKey(body.incident_uuid || packetId, 'incident_uuid');
@@ -59,17 +66,20 @@ export async function uplinkInput(body, user) {
   if (!/^(?:[\w]+-){3,4}[\w]+::[\w-]+$/.test(target)) throw new HttpError(400, 'Invalid target ID');
   const relay = channel === 'BLE_MESH';
   const owner = !relay && isCitizen(user) ? user.id : null;
-  const device = relay
-    ? (body.sender_device_id ? string(body.sender_device_id, 'sender_device_id', 128) : '')
-    : (user.device_id || '');
+  const device = relay ? relayedDevice(body.sender_device_id) : (user.device_id || '');
+  const located = !relay || (within(body.latitude, 90) && within(body.longitude, 180));
+  // Phones send UNKNOWN for a type the packet has no code for, such as one an administrator added.
+  // An accident is the type that the most kinds of agencies can respond to.
+  const unknownType = relay && body.incident_type === 'UNKNOWN';
   return {
     uuid, key, target, packetId, channel, owner, device,
-    type: oneOf(body.incident_type, types, 'incident_type'),
+    type: unknownType ? 'ACCIDENT' : oneOf(body.incident_type, types, 'incident_type'),
+    note: unknownType ? 'The type of emergency is not known, so it is listed as an accident. Check what help is needed.' : null,
     delivery: relay ? 'BLE_CLOUD_SHORTCUT' : 'DIRECT_UPLINK',
-    latitude: number(body.latitude, 'latitude', -90, 90),
-    longitude: number(body.longitude, 'longitude', -180, 180),
+    latitude: located ? number(body.latitude, 'latitude', -90, 90) : 0,
+    longitude: located ? number(body.longitude, 'longitude', -180, 180) : 0,
     altitude: number(body.altitude ?? 0, 'altitude', -12000, 100000),
-    accuracy: number(body.gps_accuracy ?? 0, 'gps_accuracy', 0, 100000),
+    accuracy: located ? number(body.gps_accuracy ?? 0, 'gps_accuracy', 0, 100000) : 0,
     hops: number(body.hop_count ?? 0, 'hop_count', 0, 255, true),
     ttl: number(body.ttl ?? 10, 'ttl', 0, 255, true),
     observed: body.timestamp ? date(body.timestamp, 'timestamp') : now(), description: '',
@@ -195,31 +205,46 @@ async function submitReport(db, body, user) {
 const meshEventTypes = ['CREATED', 'RECEIVED', 'RELAYED', 'TARGET_REACHED', 'UPLINKED', 'DUPLICATE_DROPPED'];
 const meshPacketTypes = ['SOS', 'ACK', 'STATUS'];
 
-/** Phones also send events the database has no type for. Those are skipped, so they never block the rest. */
+function meshEventInput(event) {
+  const key = reportKey(event.packet_uuid || event.packet_hash, 'packet identity');
+  const kind = oneOf(event.packet_type || 'SOS', meshPacketTypes, 'packet_type');
+  return { key, kind, packetId: kind === 'SOS' ? key : `${kind}:${key}`, values: {
+    event_type: oneOf(event.event_type, meshEventTypes, 'event_type'),
+    latitude: event.latitude == null ? null : number(event.latitude, 'latitude', -90, 90),
+    longitude: event.longitude == null ? null : number(event.longitude, 'longitude', -180, 180),
+    recorded_at: event.recorded_at ? date(event.recorded_at, 'recorded_at') : now(),
+  } };
+}
+
+/**
+ * The events that can be stored. Phones also send types the database does not have, and values that
+ * another phone got wrong. Those events are skipped, so they never block the rest.
+ */
 export function recordableMeshEvents(events) {
   if (!Array.isArray(events) || events.length > 200) throw new HttpError(400, 'Send at most 200 mesh events per request');
-  return events.filter((event) => event && meshEventTypes.includes(event.event_type)
-    && meshPacketTypes.includes(event.packet_type || 'SOS'));
+  return events.flatMap((event) => {
+    try {
+      return [meshEventInput(event ?? {})];
+    } catch (error) {
+      if (error instanceof HttpError) return [];
+      throw error;
+    }
+  });
 }
 
 async function meshEvents(db, events, user) {
+  const device = user.device_id || `account:${user.id}`;
   const statements = [];
-  for (const event of recordableMeshEvents(events)) {
-    const key = reportKey(event.packet_uuid || event.packet_hash, 'packet identity');
-    const packetType = event.packet_type || 'SOS';
-    const packetId = packetType === 'SOS' ? key : `${packetType}:${key}`;
-    const device = user.device_id || `account:${user.id}`;
-    const latitude = event.latitude == null ? null : number(event.latitude, 'latitude', -90, 90);
-    const longitude = event.longitude == null ? null : number(event.longitude, 'longitude', -180, 180);
-    const timestamp = event.recorded_at ? date(event.recorded_at, 'recorded_at') : now();
+  for (const { key, kind, packetId, values } of recordableMeshEvents(events)) {
+    const { event_type: type, latitude, longitude, recorded_at: timestamp } = values;
     statements.push(
       { sql: `INSERT INTO mesh_packets (packet_uuid, packet_type, payload_hash)
-        VALUES (?, ?, ?) ON CONFLICT(packet_uuid) DO NOTHING`, args: [packetId, packetType, key] },
+        VALUES (?, ?, ?) ON CONFLICT(packet_uuid) DO NOTHING`, args: [packetId, kind, key] },
       { sql: `INSERT INTO mesh_delivery_events (packet_id, device_identifier, event_type, latitude, longitude, recorded_at, synced_at)
         SELECT p.id, ?, ?, ?, ?, ?, ${sqliteNow} FROM mesh_packets p WHERE p.packet_uuid = ?
         AND NOT EXISTS (SELECT 1 FROM mesh_delivery_events e WHERE e.packet_id = p.id
           AND e.device_identifier = ? AND e.event_type = ? AND e.recorded_at = ?)`,
-        args: [device, event.event_type, latitude, longitude, timestamp, packetId, device, event.event_type, timestamp] },
+        args: [device, type, latitude, longitude, timestamp, packetId, device, type, timestamp] },
     );
   }
   if (!statements.length) return 0;

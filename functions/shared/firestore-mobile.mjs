@@ -3,15 +3,14 @@ import { eq } from './firestore-auth.mjs';
 import { createFirestoreIncident, firestoreDispatches, incidentView, openStatuses, ownFirestoreUnit, scope } from './firestore-incidents.mjs';
 import { date } from './incidents.mjs';
 import { carriesRelayedPosition, recordableMeshEvents, reportInput, reportKey, reportRow, uplinkInput } from './mobile.mjs';
-import { HttpError, boolean, id, json, noContent, now, number, oneOf, pageNumber, readBody, string, withBooleans } from './http.mjs';
+import { HttpError, boolean, id, json, noContent, now, oneOf, pageNumber, readBody, string, withBooleans } from './http.mjs';
 
 const byId = [['id', 'asc']];
 const newest = (field) => [[field, 'desc'], ['id', 'desc']];
-const num = (value, field, min, max) => value == null ? null : number(value, field, min, max);
 
 async function acceptPacket(tx, packet, create = true) {
   const { uuid, key, target, type, channel, delivery, latitude, longitude, altitude, accuracy,
-    hops, ttl, device, observed, positionAt = null, owner, description, packetId } = packet;
+    hops, ttl, device, observed, positionAt = null, owner, description, note = null, packetId } = packet;
   const prior = await tx.find('mesh_packets', [eq('packet_uuid', packetId)]);
   let current = prior?.incident_id ? await tx.get('incidents', prior.incident_id) : null;
   current ||= await tx.find('incidents', [eq('packet_hash', key)]) || await tx.find('incidents', [eq('incident_uuid', uuid)]);
@@ -22,7 +21,7 @@ async function acceptPacket(tx, packet, create = true) {
     current = await createFirestoreIncident(tx, { incident_uuid: uuid, packet_hash: key, target_id_raw: target,
       region_code: region, province_code: province, municipality_code: municipality, barangay_code: barangay, zone_code: zone,
       incident_type: type, channel, delivery_path: delivery, latitude, longitude, altitude, gps_accuracy: accuracy,
-      hop_count: hops, ttl, sender_device_id: device, event_timestamp: observed, location_observed_at: positionAt, citizen_id: owner, description, received_at: now() });
+      hop_count: hops, ttl, sender_device_id: device, event_timestamp: observed, location_observed_at: positionAt, citizen_id: owner, description, received_at: now() }, null, note);
   }
   if (current) {
     if (!prior) await tx.insert('mesh_packets', { packet_uuid: packetId, packet_type: 'SOS', incident_id: current.id,
@@ -95,14 +94,7 @@ async function submitReport(db, body, user) {
 
 async function meshEvents(db, events, user) {
   const device = user.device_id || `account:${user.id}`;
-  const inputs = recordableMeshEvents(events).map((event) => {
-    const key = reportKey(event.packet_uuid || event.packet_hash, 'packet identity');
-    const kind = event.packet_type || 'SOS';
-    return { key, kind, packetId: kind === 'SOS' ? key : `${kind}:${key}`, values: {
-      device_identifier: device, event_type: event.event_type, latitude: num(event.latitude, 'latitude', -90, 90),
-      longitude: num(event.longitude, 'longitude', -180, 180), recorded_at: event.recorded_at ? date(event.recorded_at, 'recorded_at') : now(),
-    } };
-  });
+  const inputs = recordableMeshEvents(events);
   let recorded = 0;
   for (let offset = 0; offset < inputs.length; offset += 25) {
     const chunk = inputs.slice(offset, offset + 25);
@@ -114,7 +106,7 @@ async function meshEvents(db, events, user) {
         const where = Object.entries({ packet_id: packet.id, device_identifier: device,
           event_type: values.event_type, recorded_at: values.recorded_at }).map(([field, value]) => eq(field, value));
         if (!await tx.find('mesh_delivery_events', where)) {
-          await tx.insert('mesh_delivery_events', { packet_id: packet.id, ...values, synced_at: now() });
+          await tx.insert('mesh_delivery_events', { packet_id: packet.id, device_identifier: device, ...values, synced_at: now() });
           count++;
         }
       }

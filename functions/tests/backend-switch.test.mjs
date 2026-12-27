@@ -82,6 +82,10 @@ async function scenario(call, database) {
     { ...events.events[0], packet_type, event_type: 'RECEIVED' })) };
   assert.equal((await api('/mesh/events/batch', 'POST', history, admin.token)).recorded, 3);
   assert.equal((await api('/mesh/events/batch', 'POST', history, admin.token)).recorded, 0);
+  // So are events with a value that cannot be right.
+  const damaged = [{}, { latitude: 200 }, { longitude: -200 }, { recorded_at: 'yesterday' }, { packet_hash: 'not an ID' }, { packet_hash: undefined },
+    { event_type: 'TARGET_REACHED' }].map((values) => ({ ...events.events[0], event_type: 'UPLINKED', ...values }));
+  assert.equal((await api('/mesh/events/batch', 'POST', { events: damaged }, admin.token)).recorded, 2);
   const attempts = await Promise.all(Array.from({ length: 2 }, () => api('/telemetry/uplink', 'POST', packet, admin.token)));
   assert.equal(attempts.filter((result) => !result.deduplicated).length, 1);
   const report = { report_uuid: 'test-report', transport_token: 'testpacket', emergency_type: 'MEDICAL',
@@ -113,6 +117,7 @@ async function scenario(call, database) {
   assert.equal(await relayed(1, { sender_device_id: '' }), 13);
   assert.equal(await relayed(1, { location_observed_at: undefined, timestamp: new Date().toISOString() }), 13, 'older gateway');
   assert.equal(await relayed(1, { latitude: 0, longitude: 0 }), 13);
+  assert.equal(await relayed(1, { latitude: 200 }), 13, 'no such place');
   assert.equal(await relayed(2), 13.2);
   assert.equal(await relayed(1, { latitude: 13.3 }), 13.2, 'arrived out of order');
   const relocated = await api(`/incidents/${key}`, 'GET', undefined, citizen.token);
@@ -126,6 +131,13 @@ async function scenario(call, database) {
     target_id: { raw: 'BLE-BLE-BLE-BLE::nolocation' }, incident_type: 'FIRE', latitude: 13.4, longitude: 123.4,
     location_observed_at: new Date(Date.now() + 60_000).toISOString() }, admin.token);
   assert.deepEqual([located.deduplicated, located.incident.id, located.incident.latitude], [true, unlocated.report.incident_id, 13.4]);
+  // A relayed SOS is kept without the values that cannot be right. The phone that passes it on cannot correct them.
+  const { incident: rescued } = await api('/telemetry/uplink', 'POST', { ...packet, packet_uuid: 'damaged', packet_hash: 'damaged',
+    target_id: { raw: 'BLE-BLE-BLE-BLE::damaged' }, incident_type: 'UNKNOWN', latitude: 200, sender_device_id: 'DEV\u0000X' }, admin.token);
+  assert.deepEqual([rescued.incident_type, rescued.latitude, rescued.longitude, rescued.sender_device_id], ['ACCIDENT', 0, 0, '']);
+  assert.match((await api(`/incidents/${rescued.id}/status-history`, 'GET', undefined, admin.token))[0].notes, /type of emergency is not known/);
+  assert.match((await api('/notifications', 'GET', undefined, admin.token)).find((item) => item.incident_id === rescued.id).payload,
+    /^New incident received\. The type of emergency is not known/);
   const agency = await api('/agencies', 'POST', { code: 'T-MED', name: 'Testing', type: 'MEDICAL', region_code: '05',
     province_code: '05', muni_code: '12', barangay_code: '01' }, admin.token, 201);
   const unit = await api('/rescue-units', 'POST', { agency_id: agency.id, target_id: 'test-unit', unit_callsign: 'T-01' }, admin.token, 201);
@@ -253,7 +265,7 @@ test('Firestore migration resumes, switches the gateway and supports the hosted 
   await live('/api/v1/users/me', 'GET', undefined, admin.token, 401);
   const { incidentId } = await scenario(live, 'firestore');
   const recovery = await exportFirestore(db);
-  assert.equal(recovery.tables.incidents.length, 2);
+  assert.equal(recovery.tables.incidents.length, 3);
   await importPostgres(pg, recovery, { replace: true });
   assert.equal((await exportPostgres(pg)).digest, recovery.digest);
   const relogin = await primary('/api/v1/auth/login', 'POST', { username: 'admin', password: 'test-password' });

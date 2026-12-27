@@ -193,6 +193,15 @@ test('Android reports, BLE retries and incremental sync respect account ownershi
   assert.equal((await expectJson(await api(responder.token, '/mesh/events/batch', 'POST', { events: history }), 200)).recorded, 3);
   assert.deepEqual(sqlite.prepare(`SELECT p.packet_type FROM mesh_delivery_events e JOIN mesh_packets p ON p.id = e.packet_id
     WHERE e.event_type = 'RECEIVED' ORDER BY e.id`).all().map((row) => row.packet_type), ['ACK', 'STATUS', 'SOS']);
+  // The same goes for an event with a value that cannot be right.
+  const good = { ...events[0], event_type: 'UPLINKED' };
+  const damaged = [{ latitude: 200 }, { longitude: -200 }, { latitude: '13' }, { recorded_at: 'yesterday' },
+    { packet_hash: 'not an ID' }, { packet_hash: undefined }].map((values) => ({ ...good, ...values }));
+  assert.equal((await expectJson(await api(responder.token, '/mesh/events/batch', 'POST',
+    { events: [good, ...damaged, null, { ...good, event_type: 'TARGET_REACHED' }] }), 200)).recorded, 2);
+  for (const batch of [undefined, 'none', Array(201).fill(good)]) {
+    assert.equal((await api(responder.token, '/mesh/events/batch', 'POST', { events: batch })).status, 400);
+  }
   const upload = () => api(responder.token, '/telemetry/uplink', 'POST', packet);
   assert.equal((await expectJson(await upload(), 200)).deduplicated, false);
   assert.equal((await expectJson(await upload(), 200)).deduplicated, true);
@@ -220,4 +229,38 @@ test('Android reports, BLE retries and incremental sync respect account ownershi
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM incidents').get().count, 1);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM notifications WHERE type = ?').get('NEW_INCIDENT').count, 1);
   assert.equal(sqlite.prepare('SELECT incident_id FROM mesh_packets WHERE packet_uuid = ?').get(packet.packet_uuid).incident_id, incidentId);
+});
+
+test('a relayed SOS is kept when one of its values cannot be right', async (t) => {
+  const { call } = fixture(t);
+  const { token } = await expectJson(await call(`${endpoint}/auth/login`, { method: 'POST', body: credentials }), 200);
+  const upload = (id, values) => call(`${endpoint}/telemetry/uplink`, { method: 'POST', token, body: {
+    packet_uuid: id, packet_hash: id, target_id: { raw: `BLE-BLE-BLE-BLE::${id}` }, incident_type: 'MEDICAL', channel: 'BLE_MESH',
+    latitude: 13.14, longitude: 123.74, gps_accuracy: 5, sender_device_id: 'device-a', ...values,
+  } });
+  const relay = async (id, values) => (await expectJson(await upload(id, values), 200)).incident;
+  const position = async (...packet) => {
+    const { latitude, longitude, gps_accuracy } = await relay(...packet);
+    return [latitude, longitude, gps_accuracy];
+  };
+
+  assert.deepEqual(await position('too-far-north', { latitude: 200 }), [0, 0, 0]);
+  assert.deepEqual(await position('too-far-west', { longitude: -200 }), [0, 0, 0]);
+  assert.deepEqual(await position('no-position', { latitude: 0, longitude: 0, gps_accuracy: 0 }), [0, 0, 0]);
+  assert.deepEqual(await position('on-the-edge', { latitude: -90, longitude: 180 }), [-90, 180, 5]);
+  // PostgreSQL cannot store a NUL character. Without a device, the SOS is anonymous.
+  assert.equal((await relay('bad-device', { sender_device_id: 'DEV\u0000X' })).sender_device_id, '');
+
+  const unknown = await relay('new-type', { incident_type: 'UNKNOWN' });
+  assert.equal(unknown.incident_type, 'ACCIDENT');
+  const [received] = await expectJson(await call(`${endpoint}/incidents/${unknown.id}/status-history`, { token }), 200);
+  assert.match(received.notes, /type of emergency is not known/);
+  const notifications = await expectJson(await call(`${endpoint}/notifications`, { token }), 200);
+  assert.match(notifications.find((item) => item.incident_id === unknown.id).payload, /^New incident received\. The type of emergency is not known/);
+  assert.equal(notifications.filter((item) => item.payload === 'New medical incident received').length, 5);
+
+  // The retired type is not an SOS of its own, and a phone that is online can correct its values.
+  for (const values of [{ incident_type: 'LOCATION_UPDATE' }, { channel: 'ONLINE', latitude: 200 }, { channel: 'ONLINE', incident_type: 'UNKNOWN' }]) {
+    assert.equal((await upload('refused', values)).status, 400, JSON.stringify(values));
+  }
 });

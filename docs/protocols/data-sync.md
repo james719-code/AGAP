@@ -31,6 +31,7 @@ Admin / Dispatcher Dashboard
 3. **Gateway Ingestion**: Any AGAP node (Citizen, Responder, or Admin device) that receives the BLE packet and possesses an active internet connection acts as an automatic **Gateway Ingestion Node**.
 4. **Minimal Uplink**: The gateway posts the raw packet metadata to `POST /api/v1/telemetry/uplink`.
 5. **Minimal Incident Creation**: The backend creates an incident with `data_level = MINIMAL`, linking it to the 6-byte `transport_token`.
+6. **Wrong Values**: The gateway did not write the packet and cannot correct it, so one wrong value must not cost an SOS. The hosted API leaves out a position or device ID that cannot be right, and lists an unknown type as an accident with a note for dispatchers. In `POST /api/v1/mesh/events/batch` it skips events with wrong values and records the rest.
 
 ---
 
