@@ -8,8 +8,20 @@ import androidx.room.Transaction
 import com.travelingsalesman.agap.data.local.entity.IncidentMessageEntity
 import kotlinx.coroutines.flow.Flow
 
+/** A responder's reply that nearby phones passed on, with the token of the SOS it answers. */
+data class RelayedReply(val transportToken: String, val messageText: String)
+
 @Dao
 interface MessageDao {
+    /** Oldest first. */
+    @Query("""
+        SELECT i.packet_hash AS transportToken, m.messageContent AS messageText
+        FROM incident_messages m JOIN incidents i ON i.incident_id = m.incidentId
+        WHERE m.channel = 'MESH' AND m.deliveryState = 'RECEIVED' AND i.packet_hash != ''
+        ORDER BY m.createdAt ASC
+    """)
+    fun observeRelayedReplies(): Flow<List<RelayedReply>>
+
     @Query("SELECT * FROM incident_messages WHERE incidentId = :incidentId ORDER BY createdAt ASC")
     fun getMessagesForIncident(incidentId: String): Flow<List<IncidentMessageEntity>>
 

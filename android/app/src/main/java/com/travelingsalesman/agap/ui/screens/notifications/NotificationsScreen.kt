@@ -382,6 +382,7 @@ fun NotificationsScreen(
                                 items(uiState.mySosHistory, key = { "sos_${it.reportUuid}" }) { report ->
                                     LocalSosCard(
                                         report = report,
+                                        relayedReply = uiState.relayedReplies[report.transportToken],
                                         isCitizen = isCitizen,
                                         cardBg = cardBg,
                                         borderCol = borderCol,

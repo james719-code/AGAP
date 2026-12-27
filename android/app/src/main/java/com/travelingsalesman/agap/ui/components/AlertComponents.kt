@@ -2,6 +2,7 @@
 
 package com.travelingsalesman.agap.ui.components
 
+import com.travelingsalesman.agap.core.notification.EmergencyNotificationCoordinator
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -349,14 +350,17 @@ fun LocalSosCard(
     borderCol: Color,
     textColor: Color,
     subTextColor: Color,
-    onOpenIncidentTimeline: (() -> Unit)? = null
+    onOpenIncidentTimeline: (() -> Unit)? = null,
+    relayedReply: String? = null
 ) {
     val createdStr = remember(report.observedTimestampMs) {
         SimpleDateFormat("HH:mm:ss - MMM dd, yyyy", Locale.getDefault()).format(Date(report.observedTimestampMs))
     }
 
     val syncState = report.syncState.uppercase(Locale.ROOT)
-    val (syncLabel, syncColor) = when (syncState) {
+    // A reply proves that someone has this SOS, even while this phone is still offline.
+    val isAnsweredOffline = relayedReply != null && syncState != "SYNCED"
+    val (syncLabel, syncColor) = if (isAnsweredOffline) Pair("REPLY RECEIVED", GreenOnline) else when (syncState) {
         "SYNCED" -> if (isCitizen) Pair("RECEIVED BY DISPATCH", GreenOnline) else Pair("DELIVERED TO COMMAND", GreenOnline)
         "BLE_ONLY" -> if (isCitizen) Pair("SEARCHING NEARBY RELAYS", BlueMedical) else Pair("GATT MESH SEARCHING", BlueMedical)
         "QUEUED_OFFLINE" -> if (isCitizen) Pair("SAVED (WAITING FOR CONNECTION)", AmberWarning) else Pair("QUEUED (OFFLINE)", AmberWarning)
@@ -365,6 +369,7 @@ fun LocalSosCard(
     val deliveryDetail = when {
         onOpenIncidentTimeline != null ->
             "Command received this SOS. Open the incident timeline for dispatch updates."
+        isAnsweredOffline -> EmergencyNotificationCoordinator.RELAYED_REPLY_NOTE
         syncState == "SYNCED" ->
             "Command receipt is recorded. An incident timeline will appear when a reference is available."
         syncState == "BLE_ONLY" ->
@@ -434,6 +439,11 @@ fun LocalSosCard(
                 )
                 Spacer(modifier = Modifier.width(AgapSpacing.xs))
                 Text(text = locText, color = subTextColor, style = MaterialTheme.typography.bodySmall)
+            }
+
+            relayedReply?.let {
+                Spacer(modifier = Modifier.height(AgapSpacing.xs))
+                Text(text = "Reply: $it", color = textColor, style = MaterialTheme.typography.bodyLarge)
             }
 
             Spacer(modifier = Modifier.height(AgapSpacing.xs))

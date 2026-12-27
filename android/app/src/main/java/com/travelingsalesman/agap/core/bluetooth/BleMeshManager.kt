@@ -620,12 +620,15 @@ class BleMeshManager @Inject constructor(
                     continue
                 }
                 val sourcePeerId = meshDeliveryEventDao.getLatestReceivedPeer(queue.transportToken)
-                val excludedPeers = buildSet {
-                    sourcePeerId?.let(::add)
-                    if (queue.packetType.startsWith("ANNOUNCEMENT")) {
-                        addAll(meshDeliveryEventDao.getAllRelayedPeersForPacket(queue.transportToken))
+                val excludedPeers = relayExcludedPeers(
+                    isOriginLocal = queue.isOriginLocal,
+                    sourcePeerId = sourcePeerId,
+                    alreadyReached = if (queue.packetType.startsWith("ANNOUNCEMENT")) {
+                        meshDeliveryEventDao.getAllRelayedPeersForPacket(queue.transportToken)
+                    } else {
+                        emptyList()
                     }
-                }
+                )
                 if (nearbyMeshManager.hasConnectedPeer(excludedPeers)) {
                     synchronized(activeTransferLock) { activeNearbyQueueId = queue.queueId }
                     lease.trace.advance("NEARBY_SENDING")

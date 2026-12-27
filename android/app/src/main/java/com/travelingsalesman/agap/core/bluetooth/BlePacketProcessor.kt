@@ -365,7 +365,7 @@ class BlePacketProcessor @Inject constructor(
             "hop" to packet.hopCount
         )
 
-        val existingIncident = incidentDao.getIncidentByPacketHash(tokenHex)
+        val existingIncident = incidentDao.getIncidentByPacketHash(tokenHex) ?: addIncidentForOwnReport(tokenHex)
         if (existingIncident != null) {
             // The compact relay carries only token + protocol code. Resolve the
             // human-readable text from the server catalog cached in Room.
@@ -385,6 +385,9 @@ class BlePacketProcessor @Inject constructor(
                     deliveryState = "RECEIVED"
                 )
             )
+            if (reportDao.getReportByToken(tokenHex) != null) {
+                emergencyNotifications.showReplyToOwnSos(tokenHex, messageText)
+            }
 
             if (
                 incidentStatus != "RECEIVED" &&
@@ -434,6 +437,32 @@ class BlePacketProcessor @Inject constructor(
                 hopCount = packet.hopCount
             )
         )
+    }
+
+    /**
+     * An SOS sent offline is only a report on this phone until the server lists it. The reply can
+     * come first, over the mesh, and needs an incident to be shown with. The server's copy later
+     * replaces this one, because both have the same logical ID.
+     */
+    private suspend fun addIncidentForOwnReport(tokenHex: String): IncidentEntity? {
+        val report = reportDao.getReportByToken(tokenHex) ?: return null
+        val incident = IncidentEntity(
+            incidentId = UUID.randomUUID().toString(),
+            targetId = "BLE-BLE-BLE-BLE::$tokenHex",
+            emergencyType = report.emergencyType,
+            latitude = report.latitude ?: 0.0,
+            longitude = report.longitude ?: 0.0,
+            gpsAccuracy = report.gpsAccuracyMeters?.toDouble() ?: 0.0,
+            timestamp = report.observedTimestampMs,
+            status = "RECEIVED",
+            description = report.description.ifBlank { null },
+            packetHash = tokenHex,
+            serverIncidentId = report.serverIncidentId,
+            channel = "BLE_MESH",
+            deliveryPath = "BLE_CLOUD_SHORTCUT"
+        )
+        incidentDao.addIncident(incident)
+        return incident
     }
 
     private fun incidentStatusForCatalogCode(code: String): String? = when (code.uppercase()) {

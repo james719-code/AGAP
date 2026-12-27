@@ -1,5 +1,6 @@
 package com.travelingsalesman.agap.ui.screens.notifications
 
+import com.travelingsalesman.agap.data.local.dao.MessageDao
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -54,6 +55,8 @@ data class NotificationsUiState(
     val meshQueue: List<RelayQueueEntity> = emptyList(),
     val relayedPacketHashes: List<String> = emptyList(),
     val mySosHistory: List<LocalIncidentReportEntity> = emptyList(),
+    /** The latest relayed reply for each SOS, by transport token. */
+    val relayedReplies: Map<String, String> = emptyMap(),
     val userRole: String = "CITIZEN",
     val totalRelayCount: Int = 0,
     val pendingDeliveryCount: Int = 0,
@@ -68,6 +71,7 @@ class NotificationsViewModel @Inject constructor(
     private val adminAlertDao: AdminAlertDao,
     private val pendingPacketDao: PendingPacketDao,
     private val meshDeliveryEventDao: MeshDeliveryEventDao,
+    private val messageDao: MessageDao,
     private val apiService: NotificationApiService,
     private val notificationRepository: NotificationRepository,
     private val predefinedMessageRepository: PredefinedMessageRepository,
@@ -93,6 +97,13 @@ class NotificationsViewModel @Inject constructor(
         viewModelScope.launch {
             incidentReportRepository.getRecentLocalSosHistoryFlow(200).collect { history ->
                 _uiState.update { it.copy(mySosHistory = history) }
+            }
+        }
+
+        viewModelScope.launch {
+            messageDao.observeRelayedReplies().collect { replies ->
+                val latest = replies.associate { it.transportToken to it.messageText }
+                _uiState.update { it.copy(relayedReplies = latest) }
             }
         }
 

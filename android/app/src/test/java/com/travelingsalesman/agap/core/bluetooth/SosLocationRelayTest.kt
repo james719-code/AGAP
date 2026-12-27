@@ -7,6 +7,8 @@ import com.travelingsalesman.agap.core.notification.EmergencyNotificationCoordin
 import com.travelingsalesman.agap.data.local.dao.IncidentDao
 import com.travelingsalesman.agap.data.local.dao.PendingPacketDao
 import com.travelingsalesman.agap.data.local.dao.RelayDao
+import com.travelingsalesman.agap.data.local.entity.IncidentMessageEntity
+import com.travelingsalesman.agap.data.local.entity.LocalIncidentReportEntity
 import com.travelingsalesman.agap.data.local.entity.IncidentEntity
 import com.travelingsalesman.agap.data.local.entity.PendingPacketEntity
 import com.travelingsalesman.agap.data.local.entity.RelayQueueEntity
@@ -198,7 +200,48 @@ class SosLocationRelayTest {
         assertTrue(MeshTimeSlot.isNewer(moved.creationTimeSlot, than = first.creationTimeSlot))
     }
 
+    @Test
+    fun `reply to an SOS sent offline is kept on the phone that sent it`() = runBlocking {
+        val sender = Phone()
+        sender.ownReports[TOKEN] = LocalIncidentReportEntity(
+            reportUuid = "report-1",
+            transportToken = TOKEN,
+            incidentUuid = null,
+            emergencyType = "MEDICAL",
+            latitude = LAT,
+            longitude = LON
+        )
+
+        sender.receive(reply())
+
+        val incident = sender.incidents.values.single()
+        assertEquals("MEDICAL", incident.emergencyType)
+        assertEquals(LAT, incident.latitude, 1e-6)
+        assertEquals(TOKEN, incident.logicalId)
+        assertEquals(incident.incidentId, sender.messages.single().incidentId)
+        assertEquals("RECEIVED", sender.messages.single().deliveryState)
+    }
+
+    @Test
+    fun `reply to someone else's unknown SOS adds nothing`() = runBlocking {
+        val bystander = Phone()
+
+        bystander.receive(reply())
+
+        assertTrue(bystander.incidents.isEmpty())
+        assertTrue(bystander.messages.isEmpty())
+    }
+
+    private fun reply(): ByteArray = BleMeshPacketCodec.encodeResponsePacket(
+        packetType = BleMeshPacketType.ACK,
+        hopCount = 0,
+        transportToken = TOKEN.meshHexToBytesOrNull()!!,
+        statusCode = 2
+    )
+
     private class Phone(private val role: UserRole = UserRole.CITIZEN) {
+        val ownReports = mutableMapOf<String, LocalIncidentReportEntity>()
+        val messages = mutableListOf<IncidentMessageEntity>()
         val relayDao = InMemoryRelayDao()
         val incidents = linkedMapOf<String, IncidentEntity>()
         val pending = linkedMapOf<String, PendingPacketEntity>()
@@ -211,12 +254,13 @@ class SosLocationRelayTest {
             incidentDao = fake<IncidentDao> { name, args ->
                 when (name) {
                     "getIncidentByPacketHash" -> incidents[args[0]]
+                    "updateIncidentStatus" -> Unit
                     "addIncident" -> Unit.also { (args[0] as IncidentEntity).let { incidents[it.packetHash] = it } }
                     else -> error("Unexpected IncidentDao.$name")
                 }
             },
             adminAlertDao = fake { _, _ -> null },
-            reportDao = fake { _, _ -> null },
+            reportDao = fake { name, args -> if (name == "getReportByToken") ownReports[args[0]] else null },
             pendingPacketDao = fake<PendingPacketDao> { name, args ->
                 when (name) {
                     "getPacketByHash" -> pending[args[0]]
@@ -225,7 +269,9 @@ class SosLocationRelayTest {
                 }
             },
             meshDeliveryEventDao = fake { _, _ -> Unit },
-            messageDao = fake { _, _ -> null },
+            messageDao = fake { name, args ->
+                if (name == "insertMessage") Unit.also { messages += args[0] as IncidentMessageEntity } else null
+            },
             predefinedMessageDao = fake { _, _ -> null },
             relayScheduler = scheduler,
             visibilityPolicy = BleVisibilityPolicy(),

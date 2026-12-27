@@ -57,6 +57,18 @@ class RelayTransferControlTest {
         assertFalse(gate.beginPersistence(lease))
     }
 
+    @Test fun replyWrittenHereCanGoBackToThePhoneThatSentTheSos() {
+        val excluded = relayExcludedPeers(isOriginLocal = true, sourcePeerId = "citizen", alreadyReached = emptyList())
+        assertTrue(isRelayPeerEligible("citizen", excluded, 0L, 100L))
+    }
+
+    @Test fun packetRelayedForOthersIsNotSentBackToItsSource() {
+        val excluded = relayExcludedPeers(isOriginLocal = false, sourcePeerId = "citizen", alreadyReached = listOf("done"))
+        assertFalse(isRelayPeerEligible("citizen", excluded, 0L, 100L))
+        assertFalse(isRelayPeerEligible("done", excluded, 0L, 100L))
+        assertTrue(isRelayPeerEligible("next", excluded, 0L, 100L))
+    }
+
     @Test fun announcementsExcludeSourceAndEveryPreviouslyDeliveredPeer() {
         val excluded = setOf("origin", "delivered-a", "delivered-b")
         assertFalse(isRelayPeerEligible("origin", excluded, 0, 1000))

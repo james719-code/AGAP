@@ -47,6 +47,17 @@ internal class RelayTransferGate {
 internal fun isRelayPeerEligible(peerId: String, excludedPeerIds: Set<String>, cooldownUntilMs: Long, nowMs: Long): Boolean =
     peerId !in excludedPeerIds && cooldownUntilMs <= nowMs
 
+/**
+ * Phones that must not be sent this packet. Something relayed for others does not go back to the
+ * phone it came from. A packet written on this phone may: a reply shares the token of the SOS it
+ * answers, so the phone that SOS came from is the one waiting for it.
+ */
+internal fun relayExcludedPeers(isOriginLocal: Boolean, sourcePeerId: String?, alreadyReached: Collection<String>): Set<String> =
+    buildSet {
+        if (!isOriginLocal && sourcePeerId != null) add(sourcePeerId)
+        addAll(alreadyReached)
+    }
+
 internal fun needsGattMtuExchange(payloadBytes: Int): Boolean = payloadBytes > 20
 
 internal class RelayTransferTrace(private val clockMs: () -> Long = { System.nanoTime() / 1_000_000 }) {

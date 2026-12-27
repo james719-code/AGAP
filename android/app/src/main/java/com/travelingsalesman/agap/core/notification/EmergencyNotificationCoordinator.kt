@@ -1,5 +1,6 @@
 package com.travelingsalesman.agap.core.notification
 
+import android.app.PendingIntent
 import android.annotation.SuppressLint
 import android.Manifest
 import android.app.Notification
@@ -42,7 +43,11 @@ class EmergencyNotificationCoordinator @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     companion object {
+        /** Relayed replies carry no proof of who wrote them. */
+        const val RELAYED_REPLY_NOTE = "Passed on by nearby phones. Command has not confirmed it."
+
         private const val CHANNEL_ID = "agap_sos_channel"
+        private const val REPLY_NOTIFICATION_ID = 0xA6AC
 
         private const val SUMMARY_NOTIFICATION_ID = 0xA6A9
         private const val INDIVIDUAL_NOTIFICATION_ID_1 = 0xA6AA
@@ -129,6 +134,28 @@ class EmergencyNotificationCoordinator @Inject constructor(
             ),
             pendingCount = null
         )
+    }
+
+    /** Tells the person who sent an SOS that a reply came in through nearby phones. */
+    fun showReplyToOwnSos(transportToken: String, messageText: String) {
+        scope.launch {
+            runCatching {
+                if (!canPostNotifications()) return@launch
+                val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+                    PendingIntent.getActivity(
+                        context, REPLY_NOTIFICATION_ID, it,
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                    )
+                }
+                val builder = baseBuilder()
+                    .setContentTitle("Reply to your SOS")
+                    .setContentText(messageText)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText("$messageText\n$RELAYED_REPLY_NOTE"))
+                    .setContentIntent(open)
+                applyAlertPolicy(builder, shouldAlert = true)
+                NotificationManagerCompat.from(context).notify(transportToken, REPLY_NOTIFICATION_ID, builder.build())
+            }
+        }
     }
 
     private fun enqueue(items: Collection<AlertItem>, pendingCount: Int?) {
