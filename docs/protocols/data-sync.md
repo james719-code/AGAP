@@ -27,9 +27,10 @@ Admin / Dispatcher Dashboard
 ```
 
 1. **BLE Mesh Transport**: The 21-byte BLE packet containing the `transport_token`, E7 coordinates, emergency classification, and location source propagates hop-by-phone.
-2. **Gateway Ingestion**: Any AGAP node (Citizen, Responder, or Admin device) that receives the BLE packet and possesses an active internet connection acts as an automatic **Gateway Ingestion Node**.
-3. **Minimal Uplink**: The gateway posts the raw packet metadata to `POST /api/v1/telemetry/uplink`.
-4. **Minimal Incident Creation**: The backend creates an incident with `data_level = MINIMAL`, linking it to the 6-byte `transport_token`.
+2. **Live Location**: While offline, a moving person's phone re-issues the same SOS with a new position (see [BLE protocol, section 7.1](ble-protocol-v2.md#71-live-location-while-offline)). Gateways upload it to `/telemetry/uplink`, which updates the existing incident.
+3. **Gateway Ingestion**: Any AGAP node (Citizen, Responder, or Admin device) that receives the BLE packet and possesses an active internet connection acts as an automatic **Gateway Ingestion Node**.
+4. **Minimal Uplink**: The gateway posts the raw packet metadata to `POST /api/v1/telemetry/uplink`.
+5. **Minimal Incident Creation**: The backend creates an incident with `data_level = MINIMAL`, linking it to the 6-byte `transport_token`.
 
 ---
 

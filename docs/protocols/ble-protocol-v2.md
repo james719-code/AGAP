@@ -27,7 +27,7 @@ The 21-byte emergency packet fits within standard BLE advertising payload limits
 | `8–11` | 4 | Latitude E7 | `int32` signed big-endian integer (`round(lat * 10,000,000)`) |
 | `12–15` | 4 | Longitude E7 | `int32` signed big-endian integer (`round(lon * 10,000,000)`) |
 | `16` | 1 | Location Accuracy | Unsigned byte (0–254 meters; 255 = unknown/unavailable) |
-| `17–18` | 2 | Creation Time Slot | `uint16` big-endian minute count modulo 65536 from AGAP Epoch |
+| `17–18` | 2 | Creation Time Slot | `uint16` big-endian minutes since the Unix epoch, modulo 65536 |
 | `19–20` | 2 | CRC-16 | `uint16` big-endian CRC-16/CCITT-FALSE over bytes 0..18 |
 
 Total Length: **21 Bytes**
@@ -51,6 +51,8 @@ Bits 3..1 : Emergency Classification Type
             011 = FIRE
             100 = DISASTER
             101 = CRIME
+            110 = RETIRED (was LOCATION_UPDATE; see section 7.1). Never send; receivers drop it.
+            111 = ANNOUNCEMENT (Android admin alerts)
 Bit 0     : Immediate Danger Flag (1 = Immediate Life-Threatening Danger, 0 = Standard)
 ```
 
@@ -121,7 +123,24 @@ AGAP avoids indefinite relaying to preserve battery and prevent network congesti
 - **SOS / Incident Packet TTL**: 2 Hours (configurable)
 - **ACK / STATUS Packet TTL**: 1 Hour (configurable)
 - **Maximum Hops**: 15 Hops max
-- **Deduplication Table**: Keyed by `(transport_token, packet_type)`. Duplicate packets within TTL are dropped.
+- **Deduplication Table**: Keyed by `(transport_token, packet_type)`, plus the creation time slot for `SOS` and the status code for `ACK` / `STATUS`. Duplicate packets within TTL are dropped.
+- **Clock Tolerance**: Time slots are compared as signed 16-bit differences. A packet up to 15 minutes ahead of the receiver's clock is accepted.
+
+### 7.1 Live Location While Offline
+
+When a person with an active SOS moves and cannot reach the server, their phone re-issues the **original SOS packet**: same transport token and emergency type, new coordinates, accuracy and creation time slot, hop count 0.
+
+1. **Rate**: At most one packet per time slot (one minute). A position that misses its slot is retried in the next one, so the place where someone stops is still sent.
+   - **Staying still**: While the SOS is open, the last position is re-issued every 30 minutes for up to 72 hours after the SOS was raised. Without this, the SOS of someone trapped would expire after 2 hours. Repeats continue after a phone restart once the phone has been unlocked, with accuracy sent as unknown. An SOS that never had a position is repeated as `UNKNOWN`.
+2. **Queueing**: The relay queue holds one row per SOS token. A newer position replaces one that is still waiting.
+3. **Receiving**: A newer slot updates the incident already held for that token. It never creates a second one. A phone that missed the first packet creates the incident from the update.
+4. **Ordering**: A packet older than one already seen for the same token is acknowledged and discarded, not relayed.
+5. **Unknown positions**: Location source `UNKNOWN` or `(0,0)` never overwrites a known position.
+6. **Older app versions** treat the repeat as a duplicate and drop it, so they do not carry updates onward.
+7. **Gateways** upload the position with `location_observed_at`. The server moves an incident only if it is open, the packet names the device that raised it, and the position is newer than the stored one.
+
+> [!WARNING]
+> Packets are not authenticated. Matching the origin device stops accidental mix-ups, but someone nearby who captures an SOS could forge an update for it, just as they could forge an SOS.
 
 ---
 
@@ -130,7 +149,7 @@ AGAP avoids indefinite relaying to preserve battery and prevent network congesti
 When an incident reaches a terminal state (`RESOLVED` or `CANCELLED`):
 
 1. A `STATUS` packet with status code `RESOLVED` (`6`) or `CANCELLED` (`7`) is broadcast across the BLE network.
-2. Receiving devices record a **Terminal Tombstone** (`transport_token`, `terminal_status`, `tombstone_expires_at` = +3 hours).
+2. Receiving devices record a **Terminal Tombstone** (`transport_token`, `terminal_status`, `tombstone_expires_at` = +96 hours). This outlasts the 72 hours an open SOS may be repeated, so a sender that missed the closing message cannot reopen it.
 3. Active relay queues purge any pending SOS packets matching the transport token.
 4. If an older, delayed `SOS` packet with the same transport token arrives later, it is **suppressed** and will not recreate an active incident on Responder or Admin dashboards.
 

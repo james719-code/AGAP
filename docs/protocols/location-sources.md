@@ -28,6 +28,17 @@ $$\text{lonE7} = \text{round}(\text{longitude} \times 10,000,000)$$
 - **E7 Resolution**: $\approx 0.0000001^\circ \approx 1.1 \text{ cm}$.
 - **Accuracy Byte**: Tells responders the radius of confidence reported by Android GNSS (e.g. `3` = $\pm 3\text{m}$, `254` = $\ge 254\text{m}$, `255` = accuracy unknown/manual pin).
 
+- **Rounding**: Accuracy is rounded up, so the radius is never understated. The servers and Room store an unknown accuracy as `0`; show it as "Not reported", never as 0 m.
+
+### Choosing a GPS fix (Android)
+
+`LocationFixPolicy` ranks fixes by reported accuracy plus how far the person may have moved since.
+
+1. A cached fix is sent immediately only when it is at most 10 seconds old and within 30 m.
+2. Otherwise the app listens for live fixes until one is within 30 m or the time limit passes (5 s for SOS, 3 s for reports), then uses the best one. For SOS this starts during the cancel countdown.
+3. With no live fix, the last known position is still sent so the alert is not blocked. If it is over 30 seconds old its accuracy is sent as unknown and the sender is told.
+4. With no position at all, or without location permission, the SOS is still sent as `UNKNOWN` and the sender is told. The phone keeps looking, and the first position it finds updates the same SOS.
+
 ---
 
 ## 4. UI & Rendering Rules

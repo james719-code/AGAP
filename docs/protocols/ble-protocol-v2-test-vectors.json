@@ -8,9 +8,9 @@
       "name": "21-Byte Emergency Packet (SOS - Medical - GPS)",
       "type": "SOS",
       "size_bytes": 21,
-      "raw_hex": "4300a73c91f2084d07d4df0249c1d0670503e83ecb",
+      "raw_hex": "8300a73c91f2084d07d4df0249c1d0670503e86d76",
       "fields": {
-        "byte0_header_hex": "43",
+        "byte0_header_hex": "83",
         "version": 2,
         "packet_type": "SOS",
         "emergency_type": "MEDICAL",
@@ -26,16 +26,41 @@
         "longitude_deg": 123.7438567,
         "accuracy_meters": 5,
         "creation_slot": 1000,
-        "crc16_hex": "3ecb"
+        "crc16_hex": "6d76"
+      }
+    },
+    {
+      "name": "21-Byte Emergency Packet (same SOS re-issued three minutes later after moving)",
+      "type": "SOS",
+      "size_bytes": 21,
+      "raw_hex": "8300a73c91f2084d07d50a6949c1fbce0c03ebcec5",
+      "fields": {
+        "byte0_header_hex": "83",
+        "version": 2,
+        "packet_type": "SOS",
+        "emergency_type": "MEDICAL",
+        "immediate_danger": true,
+        "byte1_metadata_hex": "00",
+        "subject_relation": "SELF",
+        "hop_count": 0,
+        "location_source": "GPS",
+        "transport_token_hex": "a73c91f2084d",
+        "latitude_e7": 131402345,
+        "longitude_e7": 1237449678,
+        "latitude_deg": 13.1402345,
+        "longitude_deg": 123.7449678,
+        "accuracy_meters": 12,
+        "creation_slot": 1003,
+        "crc16_hex": "cec5"
       }
     },
     {
       "name": "13-Byte Response Packet (ACK - Help En Route)",
       "type": "ACK",
       "size_bytes": 13,
-      "raw_hex": "6004a73c91f2084d0203ed1583",
+      "raw_hex": "a004a73c91f2084d0203edd8fc",
       "fields": {
-        "byte0_header_hex": "60",
+        "byte0_header_hex": "a0",
         "version": 2,
         "packet_type": "ACK",
         "byte1_metadata_hex": "04",
@@ -44,7 +69,7 @@
         "status_code": 2,
         "status_name": "HELP_EN_ROUTE",
         "creation_slot": 1005,
-        "crc16_hex": "1583"
+        "crc16_hex": "d8fc"
       }
     }
   ]
