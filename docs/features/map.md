@@ -16,8 +16,8 @@ Canonical JSON fields are `region`, `province`, `municipality`, `barangay`, `zon
 The website reuses the application's `barangays.json` as `frontend/src/assets/data/barangays.json`. Resolution order is:
 
 1. Match the decoded barangay code against the shared catalog.
-2. If the code is missing or unknown, choose the nearest representative barangay from incident GPS coordinates.
-3. If neither is available, show raw location codes—never the misleading phrase `Barangay Unmapped, Municipality`.
+2. If the code is missing or unknown, choose the nearest representative barangay within 3 km of the incident GPS coordinates.
+3. If neither is available, show the coordinates, or `Location unavailable` when there are none (`0,0` counts as none). Numeric area codes are shown as raw location codes—never the misleading phrase `Barangay Unmapped, Municipality`.
 
 Nearest-barangay output is explicitly labelled approximate. It is not reverse geocoding and must not be presented as a street address.
 
