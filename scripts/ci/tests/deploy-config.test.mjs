@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { productionConfig, validate, webOrigin } from '../deploy-config.mjs';
+import { productionConfig, validate, webOrigin, webProject } from '../deploy-config.mjs';
 
 const env = {
   AGAP_API_URL: 'https://agap-gateway.example.workers.dev/api/v1',
-  AGAP_ALLOWED_ORIGINS: 'https://agap-bicol.example.workers.dev,https://agap-bicol.vercel.app',
+  AGAP_ALLOWED_ORIGINS: 'https://agap-ph.pages.dev,https://agap-bicol.vercel.app',
   SUPABASE_PROJECT_ID: 'abcdefghijklmnopqrst',
   CLOUDFLARE_API_TOKEN: 'test-only', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32),
 };
 
 test('production config reads the website address and validates gateway URL', () => {
-  assert.equal(webOrigin(productionConfig(env)), 'https://agap-bicol.example.workers.dev');
+  assert.equal(webOrigin(productionConfig(env)), 'https://agap-ph.pages.dev');
   assert.equal(productionConfig(env).backend, 'supabase');
   assert.throws(() => productionConfig({ ...env, AGAP_API_URL: 'https://example.com' }), /api\/v1/);
   assert.throws(() => productionConfig({ ...env, AGAP_ALLOWED_ORIGINS: 'https://agap-bicol.vercel.app/' }), /trailing slash/);
@@ -39,7 +40,16 @@ test('Supabase deploy requires matching project, application role, TLS CA, and g
 test('website is only published at an address the API accepts', () => {
   const web = (origins) => () => validate({ ...env, DEPLOY_WEB: 'true', AGAP_ALLOWED_ORIGINS: origins });
   assert.throws(web('https://agap-bicol.vercel.app'), /Cloudflare website/);
-  assert.throws(web('https://agap-bicol.vercel.app,https://agap-bicol.example.workers.dev'), /Cloudflare website/);
-  assert.throws(web('https://another-name.example.workers.dev'), /Cloudflare website/);
+  assert.throws(web('https://agap-bicol.vercel.app,https://agap-ph.pages.dev'), /Cloudflare website/);
+  assert.throws(web('https://another-name.pages.dev'), /Cloudflare website/);
   assert.doesNotThrow(web('https://agap.example'));
+});
+
+test('the workflow publishes to the project whose address is checked', () => {
+  const workflow = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const projects = [...workflow.matchAll(/--project-name (\S+)/g)].map((match) => match[1]);
+  assert.ok(projects.length);
+  assert.deepEqual([...new Set(projects)], [webProject]);
+  // Pages treats a functions/ folder where it runs as server code, and the root one is the hosted API.
+  assert.match(workflow, /working-directory: frontend\n(?:(?!- name:).*\n)*?.*pages deploy dist /);
 });

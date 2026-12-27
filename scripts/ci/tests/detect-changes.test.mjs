@@ -40,7 +40,7 @@ for (const [name, paths, expected] of [
   ['Android only', ['android/app/src/main/Main.kt', 'android/gradle/libs.versions.toml'], { android: true, web: false }],
   ['web only', ['frontend/src/App.tsx', 'frontend/package-lock.json'], { android: false, web: true }],
   ['both applications', ['android/gradlew', 'frontend/public/favicon.svg'], { android: true, web: true }],
-  ['Cloudflare website settings', ['functions/cloudflare/wrangler.web.toml'], { android: false, web: true }],
+  ['Netlify settings', ['netlify.toml'], { android: false, web: true }],
   ['unrelated changes', ['README.md', 'docs/data-sync.md', 'backend/main.go', 'functions/index.ts', '.github/workflows/ci.yml', 'scripts/ci/detect-changes.mjs'], { android: false, web: false }],
   ['similar directory names', ['android-other/file', 'frontend-backup/file', 'docs/android/file'], { android: false, web: false }],
   ['no changes', [], { android: false, web: false }],
@@ -166,7 +166,6 @@ test('unsupported events and malformed SHAs fail instead of silently skipping', 
 
 test('hosted deployment routes are selective', () => {
   assert.deepEqual(classifyDeploymentPaths(['functions/cloudflare/gateway.mjs']), { database: false, supabase: false, cloudflare: true, hosted: true, pipeline: false });
-  assert.equal(classifyDeploymentPaths(['functions/cloudflare/wrangler.web.toml']).cloudflare, false);
   assert.deepEqual(classifyDeploymentPaths(['functions/shared/api.mjs']), { database: false, supabase: true, cloudflare: false, hosted: true, pipeline: false });
   assert.deepEqual(classifyDeploymentPaths(['functions/supabase/supabase/migrations/20261119000200_agap_api_grants.sql']), { database: true, supabase: true, cloudflare: false, hosted: true, pipeline: false });
   assert.deepEqual(classifyDeploymentPaths(['frontend/src/App.tsx']), { database: false, supabase: false, cloudflare: false, hosted: false, pipeline: false });

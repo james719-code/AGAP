@@ -67,7 +67,7 @@ export function changedPaths(eventName, event, cwd = process.cwd()) {
 export function classifyPaths(paths) {
   return {
     android: paths.some((path) => path.startsWith('android/')),
-    web: paths.some((path) => path.startsWith('frontend/') || path === 'functions/cloudflare/wrangler.web.toml' || path === 'netlify.toml'),
+    web: paths.some((path) => path.startsWith('frontend/') || path === 'netlify.toml'),
   };
 }
 
@@ -76,7 +76,7 @@ export function classifyDeploymentPaths(paths) {
   const shared = paths.some(p => p.startsWith('functions/shared/') || p === 'functions/package.json' || p === 'functions/package-lock.json' || p === 'functions/scripts/stage.mjs');
   const database = pipeline || paths.some(p => p.startsWith('functions/supabase/supabase/migrations/'));
   const supabase = pipeline || shared || database || paths.some(p => p.startsWith('functions/supabase/'));
-  const cloudflare = pipeline || paths.some(p => p.startsWith('functions/cloudflare/') && p !== 'functions/cloudflare/wrangler.web.toml');
+  const cloudflare = pipeline || paths.some(p => p.startsWith('functions/cloudflare/'));
   const hosted = supabase || cloudflare || paths.some(p => p.startsWith('functions/') || p.startsWith('backend/internal/repository/sqlite/migrations/'));
   return { database, supabase, cloudflare, hosted, pipeline };
 }

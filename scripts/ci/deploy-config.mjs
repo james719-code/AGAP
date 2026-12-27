@@ -2,6 +2,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+/** The Cloudflare Pages project that serves the Command Center. */
+export const webProject = 'agap-ph';
+
 function requireSetting(env, key) {
   if (!env[key]?.trim()) throw new Error(`Missing Actions setting ${key}`);
   return env[key];
@@ -76,17 +79,12 @@ export function supabaseSecrets(env) {
  * The website address: the first allowed origin. Checked before release, so the site is
  * never published at an address the API would refuse.
  */
-export function webOrigin(config, name = webWorkerName()) {
+export function webOrigin(config) {
   const { origin, hostname } = new URL(config.origins[0]);
-  if (hostname.endsWith('.vercel.app') || (hostname.endsWith('.workers.dev') && hostname.split('.')[0] !== name)) {
-    throw new Error(`The first AGAP_ALLOWED_ORIGINS entry must be the Cloudflare website, such as https://${name}.YOUR-SUBDOMAIN.workers.dev`);
+  if (/\.(vercel\.app|workers\.dev|pages\.dev)$/.test(hostname) && hostname !== `${webProject}.pages.dev`) {
+    throw new Error(`The first AGAP_ALLOWED_ORIGINS entry must be the Cloudflare website: https://${webProject}.pages.dev or a custom domain`);
   }
   return origin;
-}
-
-function webWorkerName() {
-  const config = readFileSync(new URL('../../functions/cloudflare/wrangler.web.toml', import.meta.url), 'utf8');
-  return config.match(/^name = "([^"]+)"/m)[1];
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
