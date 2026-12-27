@@ -12,12 +12,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.text.format.DateFormat
+import com.travelingsalesman.agap.core.checkin.CheckInStatus
+import com.travelingsalesman.agap.core.checkin.CheckInTimer
 import com.travelingsalesman.agap.data.local.TransmissionMode
 import com.travelingsalesman.agap.ui.theme.*
+import java.util.Date
 
 @Composable
 internal fun HomeReadiness(
@@ -112,6 +117,30 @@ internal fun DetailedReportAction(
         transmissionMode == TransmissionMode.FORCE_INTERNET -> "Saved until internet is available"
         else -> "Can queue for nearby relay"
     }
+    HomeActionCard(Icons.Outlined.EditNote, "Report an incident", routeMessage, onClick, modifier)
+}
+
+@Composable
+internal fun CheckInAction(timer: CheckInTimer?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    fun clock(timeMs: Long) = DateFormat.getTimeFormat(context).format(Date(timeMs))
+    val subtitle = when (timer?.status) {
+        null -> "Send an SOS if you do not check in on time"
+        CheckInStatus.ARMED -> "Running. Check in by ${clock(timer.dueAtMs)}"
+        CheckInStatus.RAISING, CheckInStatus.RAISED -> "You missed your check-in"
+        CheckInStatus.CHECKED_IN -> "Checked in. Waiting to tell the server"
+    }
+    HomeActionCard(Icons.Outlined.Timer, "Check-in timer", subtitle, onClick, modifier)
+}
+
+@Composable
+private fun HomeActionCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier
+) {
     Surface(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = AgapShape.lg,
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -120,11 +149,11 @@ internal fun DetailedReportAction(
             horizontalArrangement = Arrangement.spacedBy(AgapSpacing.md)) {
             Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.secondaryContainer, AgapShape.circle),
                 contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.EditNote, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(AgapSpacing.xxl))
+                Icon(icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(AgapSpacing.xxl))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Report an incident", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                Text(routeMessage, style = MaterialTheme.typography.bodySmall,
+                Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                Text(subtitle, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Icons.AutoMirrored.Outlined.ArrowForward, null,

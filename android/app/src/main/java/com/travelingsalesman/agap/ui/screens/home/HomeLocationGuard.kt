@@ -43,7 +43,6 @@ import com.travelingsalesman.agap.ui.theme.RedPrimary
 @Composable
 internal fun SosLocationGuardBanner(
     hasLocationPermission: Boolean,
-    gpsEnabled: Boolean,
     onFixLocation: () -> Unit
 ) {
     val accent = if (!hasLocationPermission) AgapStatus.warning else MaterialTheme.colorScheme.error
@@ -83,7 +82,7 @@ internal fun SosLocationGuardBanner(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (!hasLocationPermission) {
-                        "Location access required"
+                        "Location access is off"
                     } else {
                         "GPS is off"
                     },
@@ -92,13 +91,7 @@ internal fun SosLocationGuardBanner(
                 )
 
                 Text(
-                    text = if (!hasLocationPermission) {
-                        "Allow location before sending an SOS."
-                    } else if (!gpsEnabled) {
-                        "Turn on GPS so AGAP can attach your position to the emergency alert."
-                    } else {
-                        "Location is being prepared."
-                    },
+                    text = "You can still send an SOS, but rescuers will not see where you are.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -109,86 +102,6 @@ internal fun SosLocationGuardBanner(
                 color = accent,
                 style = MaterialTheme.typography.labelLarge
             )
-        }
-    }
-}
-
-@Composable
-internal fun SosJoystickLocationLock(
-    hasLocationPermission: Boolean,
-    gpsEnabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val accent = if (!hasLocationPermission) AgapStatus.warning else MaterialTheme.colorScheme.error
-    Box(
-        modifier = modifier
-            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.46f))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Surface(
-            shape = AgapShape.xl,
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f),
-            border = BorderStroke(
-                1.dp,
-                accent.copy(alpha = 0.55f)
-            ),
-            shadowElevation = 2.dp,
-            modifier = Modifier.padding(horizontal = AgapSpacing.section)
-        ) {
-            Column(
-                modifier = Modifier.padding(
-                    horizontal = AgapSpacing.xl,
-                    vertical = AgapSpacing.lg
-                ),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .background(
-                            accent.copy(alpha = 0.12f),
-                            CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.LocationOn,
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(23.dp)
-                    )
-                }
-
-                Spacer(Modifier.height(AgapSpacing.sm))
-
-                Text(
-                    text = if (!hasLocationPermission) {
-                        "Location access needed"
-                    } else {
-                        "Enable GPS to use SOS"
-                    },
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(Modifier.height(AgapSpacing.xs))
-
-                Text(
-                    text = if (!hasLocationPermission) {
-                        "Tap here to allow location access."
-                    } else if (!gpsEnabled) {
-                        "Tap here to open the Android GPS setting."
-                    } else {
-                        "Preparing location services."
-                    },
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center
-                )
-            }
         }
     }
 }
@@ -246,11 +159,11 @@ internal fun LocationRequirementDialog(
             Text(
                 text = when {
                     needsPermission && permissionWasRequested ->
-                        "AGAP still does not have location access. Open App Settings and allow location so the SOS joystick can attach your position."
+                        "AGAP still does not have location access. You can still send an SOS, but rescuers will not see where you are. Open App Settings to allow location."
                     needsPermission ->
-                        "AGAP uses your location to help responders identify where the emergency is happening. Allow location access before arming the SOS joystick."
+                        "AGAP uses your location to help responders identify where the emergency is happening. You can still send an SOS without it, but rescuers will not see where you are."
                     !gpsEnabled ->
-                        "GPS is currently off. Turn on Location/GPS in Android settings before choosing and sending an emergency alert."
+                        "GPS is off. You can still send an SOS, but rescuers will not see where you are. Turn on Location in Android settings."
                     else ->
                         "Location services are ready for emergency use."
                 },

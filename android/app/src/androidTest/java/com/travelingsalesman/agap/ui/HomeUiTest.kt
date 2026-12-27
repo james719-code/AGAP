@@ -39,12 +39,12 @@ class HomeUiTest {
         var sends = 0
         renderSos { sends++ }
         compose.onNodeWithTag("sos-handle").performTouchInput {
-            swipe(center, center + Offset(0f, -30f), 500)
+            swipe(center, center + Offset(0f, -15.dp.toPx()), 500)
         }
         compose.runOnIdle { assertEquals(0, sends) }
         compose.onNodeWithTag("sos-handle").performTouchInput {
             down(center)
-            moveTo(center + Offset(0f, -220f), 500)
+            moveTo(center + Offset(0f, -110.dp.toPx()), 500)
             cancel()
         }
         compose.runOnIdle { assertEquals(0, sends) }
@@ -54,7 +54,7 @@ class HomeUiTest {
         val sent = mutableListOf<String>()
         renderSos { sent += it }
         compose.onNodeWithTag("sos-handle").performTouchInput {
-            swipe(center, center + Offset(0f, -220f), 600)
+            swipe(center, center + Offset(0f, -110.dp.toPx()), 600)
         }
         compose.runOnIdle { assertEquals(listOf("MEDICAL"), sent) }
     }
@@ -64,7 +64,7 @@ class HomeUiTest {
         renderSos { sent += it }
         // From the default medical target, drag toward the fire bearing to the upper right.
         compose.onNodeWithTag("sos-handle").performTouchInput {
-            swipe(center, center + Offset(210f, -68f), 600)
+            swipe(center, center + Offset(105.dp.toPx(), -34.dp.toPx()), 600)
         }
         compose.runOnIdle { assertEquals(listOf("FIRE"), sent) }
     }
@@ -114,11 +114,11 @@ class HomeUiTest {
                 }
             }
         }
-        compose.onNodeWithText("Need emergency help?").assertIsDisplayed()
+        compose.onNodeWithText("Need help now?").assertIsDisplayed()
         saveScreenshot(screenshot)
         compose.onNodeWithText("Fire").performScrollTo().performClick().assertIsSelected()
         compose.runOnIdle { assertEquals(0, sends) }
-        compose.onNodeWithContentDescription("SOS access").performClick()
+        compose.onNodeWithContentDescription("SOS").performClick()
         compose.runOnIdle {
             assertEquals(1, sosNavigation)
             assertEquals(0, sends)

@@ -7,7 +7,6 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,9 +19,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -44,13 +42,14 @@ import com.travelingsalesman.agap.ui.theme.AgapSpacing
 fun HomeScreen(
     onNavigateToProfile: () -> Unit,
     onNavigateToReport: () -> Unit = {},
+    onNavigateToCheckIn: () -> Unit = {},
     onNavigateToNotifications: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val checkInTimer by viewModel.checkInTimer.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val snackbarHostState = remember { SnackbarHostState() }
     var showRelayDetails by remember { mutableStateOf(false) }
 
     var hasLocationPermission by remember {
@@ -120,11 +119,14 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(uiState.sosFeedbackMessage) {
-        uiState.sosFeedbackMessage?.let { message ->
-            snackbarHostState.showSnackbar(message)
-            viewModel.clearFeedbackMessage()
-        }
+    // Location may have been switched on or off outside the app.
+    LifecycleResumeEffect(Unit) {
+        refreshLocationReadiness()
+        onPauseOrDispose { }
+    }
+
+    LaunchedEffect(hasLocationPermission) {
+        if (hasLocationPermission) viewModel.onLocationPermissionGranted()
     }
 
     if (showLocationRequirementDialog) {
@@ -172,15 +174,6 @@ fun HomeScreen(
         )
     }
 
-    uiState.sosCountdown?.let { countdown ->
-        SosCountdownOverlay(
-            state = countdown,
-            hapticsEnabled = uiState.vibrationAlertsEnabled,
-            onCancel = viewModel::cancelSosCountdown,
-            onSendNow = viewModel::sendSosNow
-        )
-    }
-
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -193,7 +186,6 @@ fun HomeScreen(
                 onNotificationClick = onNavigateToNotifications
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
@@ -228,43 +220,21 @@ fun HomeScreen(
                     item {
                         SosLocationGuardBanner(
                             hasLocationPermission = hasLocationPermission,
-                            gpsEnabled = gpsEnabled,
                             onFixLocation = ::requestLocationReadiness
                         )
                     }
                 }
 
                 item {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        EmergencySosJoystick(
-                            emergencyTypes = uiState.emergencyTypes,
-                            selectedTypeCode = uiState.selectedEmergencyTypeCode,
-                            onTypeSelected = { code ->
-                                viewModel.selectEmergencyType(code)
-                                if (!refreshLocationReadiness()) {
-                                    requestLocationReadiness()
-                                }
-                            },
-                            onEmergencyTriggered = { emergencyCode ->
-                                if (refreshLocationReadiness()) {
-                                    viewModel.startSosCountdown(emergencyCode)
-                                } else {
-                                    requestLocationReadiness()
-                                }
-                            },
-                            isLoading = uiState.isSendingSos || uiState.sosCountdown != null,
-                            hapticsEnabled = uiState.vibrationAlertsEnabled
-                        )
-
-                        if (!locationReady && !uiState.isSendingSos) {
-                            SosJoystickLocationLock(
-                                hasLocationPermission = hasLocationPermission,
-                                gpsEnabled = gpsEnabled,
-                                onClick = ::requestLocationReadiness,
-                                modifier = Modifier.matchParentSize()
-                            )
-                        }
-                    }
+                    // Works without a location: an SOS with no position is better than none.
+                    EmergencySosJoystick(
+                        emergencyTypes = uiState.emergencyTypes,
+                        selectedTypeCode = uiState.selectedEmergencyTypeCode,
+                        onTypeSelected = viewModel::selectEmergencyType,
+                        onEmergencyTriggered = viewModel::startSosCountdown,
+                        isLoading = uiState.isSendingSos || uiState.isSosPending,
+                        hapticsEnabled = uiState.vibrationAlertsEnabled
+                    )
                 }
 
                 item {
@@ -278,6 +248,7 @@ fun HomeScreen(
                             transmissionMode = uiState.transmissionMode,
                             modifier = Modifier.fillMaxWidth()
                         )
+                        CheckInAction(timer = checkInTimer, onClick = onNavigateToCheckIn)
                         CommunicationsCard(
                             uiState = uiState,
                             expanded = showRelayDetails,

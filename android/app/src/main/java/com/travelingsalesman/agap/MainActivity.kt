@@ -35,6 +35,9 @@ import com.travelingsalesman.agap.data.local.AuthTokenManager
 import com.travelingsalesman.agap.data.local.ServerConfigManager
 import com.travelingsalesman.agap.ui.navigation.AgapDestinations
 import com.travelingsalesman.agap.ui.navigation.AgapNavGraph
+import com.travelingsalesman.agap.ui.sos.SosAlertHost
+import com.travelingsalesman.agap.core.checkin.CheckInManager
+import com.travelingsalesman.agap.core.sos.CitizenSosTracker
 import com.travelingsalesman.agap.ui.theme.AGAPTheme
 import com.travelingsalesman.agap.worker.SyncWorker
 import dagger.hilt.android.AndroidEntryPoint
@@ -57,6 +60,12 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var bleMeshManager: Lazy<BleMeshManager>
+
+    @Inject
+    lateinit var citizenSosTracker: CitizenSosTracker
+
+    @Inject
+    lateinit var checkInManager: CheckInManager
 
     private val requestPermissionsLauncher =
         registerForActivityResult(
@@ -220,6 +229,7 @@ class MainActivity : ComponentActivity() {
                     modifier =
                         Modifier.fillMaxSize()
                 )
+                SosAlertHost()
             }
             }
         }
@@ -228,6 +238,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
 
         super.onResume()
+
+        // Android may have refused to start location sharing while the app was in the background.
+        citizenSosTracker.retry()
+        // Alarms are lost if the app was force-stopped.
+        checkInManager.resumeInBackground()
 
         lifecycleScope.launch {
 

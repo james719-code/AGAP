@@ -52,6 +52,7 @@ object AgapDestinations {
     const val OPERATIONAL_CHAT_ROUTE = "operational_chat?incidentId={incidentId}&contactId={contactId}"
     const val NOTIFICATIONS_ROUTE = "notifications"
     const val REPORT_FLOW_ROUTE = "report_flow"
+    const val CHECK_IN_ROUTE = "check_in"
     const val OFFLINE_MAP_PICKER_ROUTE = "offline_map_picker"
 
     fun incidentDetail(incidentId: String) = "incident_detail/$incidentId"
@@ -187,10 +188,19 @@ internal fun AuthenticatedNavGraph(
                     onNavigateToReport = {
                         navController.navigate(AgapDestinations.REPORT_FLOW_ROUTE)
                     },
+                    onNavigateToCheckIn = {
+                        navController.navigate(AgapDestinations.CHECK_IN_ROUTE) { launchSingleTop = true }
+                    },
                     onNavigateToNotifications = {
                         navController.navigate(AgapDestinations.NOTIFICATIONS_ROUTE)
                     },
                     viewModel = homeViewModel
+                )
+            }
+
+            composable(AgapDestinations.CHECK_IN_ROUTE) {
+                com.travelingsalesman.agap.ui.screens.checkin.CheckInScreen(
+                    onNavigateBack = { navController.popBackStack() }
                 )
             }
 

@@ -5,8 +5,10 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration.Provider
+import com.travelingsalesman.agap.core.checkin.CheckInManager
 import com.travelingsalesman.agap.core.network.ConnectivityObserver
 import com.travelingsalesman.agap.core.network.NetworkConnectivityObserver
+import com.travelingsalesman.agap.core.sos.CitizenSosTracker
 import com.travelingsalesman.agap.core.sync.collectAuthenticatedWork
 import com.travelingsalesman.agap.worker.SyncWorker
 import com.travelingsalesman.agap.worker.UplinkFlushWorker
@@ -55,6 +57,12 @@ class AgapApplication : Application(), Provider {
     lateinit var authTokenManager: Lazy<AuthTokenManager>
 
     @Inject
+    lateinit var citizenSosTracker: Lazy<CitizenSosTracker>
+
+    @Inject
+    lateinit var checkInManager: Lazy<CheckInManager>
+
+    @Inject
     lateinit var assetCatalogImporter:
             Lazy<com.travelingsalesman.agap.data.local.AssetCatalogImporter>
 
@@ -97,6 +105,7 @@ class AgapApplication : Application(), Provider {
 
         createNotificationChannels()
         observeAuthenticatedSync()
+        applicationScope.launch(Dispatchers.IO) { citizenSosTracker.get().run() }
     }
 
     /**
@@ -303,6 +312,11 @@ class AgapApplication : Application(), Provider {
                 authTokenManager.get().authToken.map { !it.isNullOrBlank() }
             ) {
                 launch { observeNetworkForSync() }
+                launch {
+                    connectivityObserver.get().observe().collectLatest { status ->
+                        if (status == ConnectivityObserver.Status.Available) checkInManager.get().sync()
+                    }
+                }
                 launch { observeQueuedUplinkTriggers() }
                 launch(Dispatchers.IO) {
                     SyncWorker.schedulePeriodicSync(this@AgapApplication)
