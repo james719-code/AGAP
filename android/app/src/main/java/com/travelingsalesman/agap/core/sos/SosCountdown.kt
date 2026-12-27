@@ -1,4 +1,4 @@
-package com.travelingsalesman.agap.ui.screens.home
+package com.travelingsalesman.agap.core.sos
 
 import kotlin.math.ceil
 

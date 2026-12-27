@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.travelingsalesman.agap.data.local.entity.EmergencyTypeEntity
 import com.travelingsalesman.agap.ui.theme.AmberWarning
 import com.travelingsalesman.agap.ui.theme.BlueMedical
 import com.travelingsalesman.agap.ui.theme.EmergencyType
@@ -69,6 +70,12 @@ fun defaultEmergencyTypeOptions(): List<EmergencyTypeOption> {
     )
     return EmergencyType.entries.map { EmergencyTypeOption(it.name, it.label, agencyByCode[it.name]) }
 }
+
+/** The server's active types, or the built-in five until they have been downloaded. */
+fun List<EmergencyTypeEntity>.toEmergencyTypeOptions(): List<EmergencyTypeOption> =
+    filter { it.isActive }
+        .map { EmergencyTypeOption(it.code, it.name, it.targetAgencyType) }
+        .ifEmpty { defaultEmergencyTypeOptions() }
 
 @Composable
 fun EmergencyTypePicker(

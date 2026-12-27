@@ -1,4 +1,4 @@
-package com.travelingsalesman.agap.ui.screens.home
+package com.travelingsalesman.agap.ui.sos
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.travelingsalesman.agap.core.sos.SosCountdownUiState
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
 import com.travelingsalesman.agap.ui.theme.SosOverlayBottom
