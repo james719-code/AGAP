@@ -1,0 +1,973 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 259.08" width="1680" height="1036.32" font-family="Segoe UI, Helvetica, Arial, sans-serif"><title>AGAP LoRa bridge rev A schematic</title><rect width="420" height="259.08" fill="#fff"/><rect x="10.16" y="12.7" width="116.84" height="83.82" rx="1.5" fill="#fbfcfd" stroke="#c3ccd6" stroke-width=".3"/>
+<text x="12.16" y="16.7" font-size="2.9" fill="#1d2430" text-anchor="start" font-weight="600">1  USB-C input and ESD</text>
+<rect x="132.08" y="12.7" width="152.4" height="83.82" rx="1.5" fill="#fbfcfd" stroke="#c3ccd6" stroke-width=".3"/>
+<text x="134.08" y="16.7" font-size="2.9" fill="#1d2430" text-anchor="start" font-weight="600">2  Li-ion charger and power path</text>
+<rect x="289.56" y="12.7" width="119.38" height="83.82" rx="1.5" fill="#fbfcfd" stroke="#c3ccd6" stroke-width=".3"/>
+<text x="291.56" y="16.7" font-size="2.9" fill="#1d2430" text-anchor="start" font-weight="600">3  3.3 V regulator</text>
+<rect x="10.16" y="101.6" width="147.32" height="147.32" rx="1.5" fill="#fbfcfd" stroke="#c3ccd6" stroke-width=".3"/>
+<text x="12.16" y="105.6" font-size="2.9" fill="#1d2430" text-anchor="start" font-weight="600">4  ESP32-S3 controller (BLE)</text>
+<rect x="162.56" y="101.6" width="121.92" height="76.2" rx="1.5" fill="#fbfcfd" stroke="#c3ccd6" stroke-width=".3"/>
+<text x="164.56" y="105.6" font-size="2.9" fill="#1d2430" text-anchor="start" font-weight="600">5  SX1262 LoRa radio</text>
+<rect x="289.56" y="101.6" width="119.38" height="101.6" rx="1.5" fill="#fbfcfd" stroke="#c3ccd6" stroke-width=".3"/>
+<text x="291.56" y="105.6" font-size="2.9" fill="#1d2430" text-anchor="start" font-weight="600">6  Real-time clock and display header (optional)</text>
+<rect x="162.56" y="182.88" width="121.92" height="66.04" rx="1.5" fill="#fbfcfd" stroke="#c3ccd6" stroke-width=".3"/>
+<text x="164.56" y="186.88" font-size="2.9" fill="#1d2430" text-anchor="start" font-weight="600">7  Buttons, status LED and debug UART</text>
+<g id="J1"><title>J1: USB-C receptacle, 16-pin, USB 2.0</title>
+<rect x="20.32" y="30.48" width="20.32" height="45.72" fill="#fff8e6" stroke="#1d2430" stroke-width=".35"/>
+<text x="20.32" y="29.48" font-size="2.3" fill="#1d2430" text-anchor="start" font-weight="600">J1</text>
+<text x="26.32" y="29.48" font-size="2" fill="#5d6878" text-anchor="start" >USB-C 2.0</text>
+<path d="M40.64 33.02L45.72 33.02" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="39.64" y="33.67" font-size="1.8" fill="#1d2430" text-anchor="end" >VBUS</text>
+<text x="41.34" y="32.62" font-size="1.35" fill="#5d6878" text-anchor="start" >A4</text>
+<text x="46.32" y="33.67" font-size="1.8" fill="#b0432b" text-anchor="start" font-weight="600" data-net="VBUS_USB">VBUS_USB</text>
+<path d="M40.64 35.56L45.72 35.56" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="39.64" y="36.21" font-size="1.8" fill="#1d2430" text-anchor="end" >VBUS</text>
+<text x="41.34" y="35.16" font-size="1.35" fill="#5d6878" text-anchor="start" >A9</text>
+<text x="46.32" y="36.21" font-size="1.8" fill="#b0432b" text-anchor="start" font-weight="600" data-net="VBUS_USB">VBUS_USB</text>
+<path d="M40.64 38.1L45.72 38.1" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="39.64" y="38.75" font-size="1.8" fill="#1d2430" text-anchor="end" >VBUS</text>
+<text x="41.34" y="37.7" font-size="1.35" fill="#5d6878" text-anchor="start" >B4</text>
+<text x="46.32" y="38.75" font-size="1.8" fill="#b0432b" text-anchor="start" font-weight="600" data-net="VBUS_USB">VBUS_USB</text>
+<path d="M40.64 40.64L45.72 40.64" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="39.64" y="41.29" font-size="1.8" fill="#1d2430" text-anchor="end" >VBUS</text>
+<text x="41.34" y="40.24" font-size="1.35" fill="#5d6878" text-anchor="start" >B9</text>
+<text x="46.32" y="41.29" font-size="1.8" fill="#b0432b" text-anchor="start" font-weight="600" data-net="VBUS_USB">VBUS_USB</text>
+<path d="M40.64 43.18L45.72 43.18" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="39.64" y="43.83" font-size="1.8" fill="#1d2430" text-anchor="end" >CC1</text>
+<text x="41.34" y="42.78" font-size="1.35" fill="#5d6878" text-anchor="start" >A5</text>
+<text x="46.32" y="43.83" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="USB_CC1">USB_CC1</text>
+<path d="M40.64 45.72L45.72 45.72" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="39.64" y="46.37" font-size="1.8" fill="#1d2430" text-anchor="end" >CC2</text>
+<text x="41.34" y="45.32" font-size="1.35" fill="#5d6878" text-anchor="start" >B5</text>
+<text x="46.32" y="46.37" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="USB_CC2">USB_CC2</text>
+<path d="M40.64 48.26L45.72 48.26" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="39.64" y="48.91" font-size="1.8" fill="#1d2430" text-anchor="end" >D-</text>
+<text x="41.34" y="47.86" font-size="1.35" fill="#5d6878" text-anchor="start" >A7</text>
+<text x="46.32" y="48.91" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="USB_CONN_DN">USB_CONN_DN</text>
+<path d="M40.64 50.8L45.72 50.8" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="39.64" y="51.45" font-size="1.8" fill="#1d2430" text-anchor="end" >D-</text>
+<text x="41.34" y="50.4" font-size="1.35" fill="#5d6878" text-anchor="start" >B7</text>
+<text x="46.32" y="51.45" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="USB_CONN_DN">USB_CONN_DN</text>
+<path d="M40.64 53.34L45.72 53.34" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="39.64" y="53.99" font-size="1.8" fill="#1d2430" text-anchor="end" >D+</text>
+<text x="41.34" y="52.94" font-size="1.35" fill="#5d6878" text-anchor="start" >A6</text>
+<text x="46.32" y="53.99" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="USB_CONN_DP">USB_CONN_DP</text>
+<path d="M40.64 55.88L45.72 55.88" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="39.64" y="56.53" font-size="1.8" fill="#1d2430" text-anchor="end" >D+</text>
+<text x="41.34" y="55.48" font-size="1.35" fill="#5d6878" text-anchor="start" >B6</text>
+<text x="46.32" y="56.53" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="USB_CONN_DP">USB_CONN_DP</text>
+<path d="M40.64 58.42L45.72 58.42" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="39.64" y="59.07" font-size="1.8" fill="#1d2430" text-anchor="end" >SBU1</text>
+<text x="41.34" y="58.02" font-size="1.35" fill="#5d6878" text-anchor="start" >A8</text>
+<path d="M45.02 57.72L46.42 59.12" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M45.02 59.12L46.42 57.72" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M40.64 60.96L45.72 60.96" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="39.64" y="61.61" font-size="1.8" fill="#1d2430" text-anchor="end" >SBU2</text>
+<text x="41.34" y="60.56" font-size="1.35" fill="#5d6878" text-anchor="start" >B8</text>
+<path d="M45.02 60.26L46.42 61.66" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M45.02 61.66L46.42 60.26" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M40.64 63.5L45.72 63.5" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="39.64" y="64.15" font-size="1.8" fill="#1d2430" text-anchor="end" >GND</text>
+<text x="41.34" y="63.1" font-size="1.35" fill="#5d6878" text-anchor="start" >A1</text>
+<text x="46.32" y="64.15" font-size="1.8" fill="#1d2430" text-anchor="start" font-weight="600" data-net="GND">GND</text>
+<path d="M40.64 66.04L45.72 66.04" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="39.64" y="66.69" font-size="1.8" fill="#1d2430" text-anchor="end" >GND</text>
+<text x="41.34" y="65.64" font-size="1.35" fill="#5d6878" text-anchor="start" >A12</text>
+<text x="46.32" y="66.69" font-size="1.8" fill="#1d2430" text-anchor="start" font-weight="600" data-net="GND">GND</text>
+<path d="M40.64 68.58L45.72 68.58" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="39.64" y="69.23" font-size="1.8" fill="#1d2430" text-anchor="end" >GND</text>
+<text x="41.34" y="68.18" font-size="1.35" fill="#5d6878" text-anchor="start" >B1</text>
+<text x="46.32" y="69.23" font-size="1.8" fill="#1d2430" text-anchor="start" font-weight="600" data-net="GND">GND</text>
+<path d="M40.64 71.12L45.72 71.12" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="39.64" y="71.77" font-size="1.8" fill="#1d2430" text-anchor="end" >GND</text>
+<text x="41.34" y="70.72" font-size="1.35" fill="#5d6878" text-anchor="start" >B12</text>
+<text x="46.32" y="71.77" font-size="1.8" fill="#1d2430" text-anchor="start" font-weight="600" data-net="GND">GND</text>
+<path d="M40.64 73.66L45.72 73.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="39.64" y="74.31" font-size="1.8" fill="#1d2430" text-anchor="end" >SHIELD</text>
+<text x="41.34" y="73.26" font-size="1.35" fill="#5d6878" text-anchor="start" >SH</text>
+<text x="46.32" y="74.31" font-size="1.8" fill="#1d2430" text-anchor="start" font-weight="600" data-net="GND">GND</text>
+</g>
+<g id="U3"><title>U3: USB ESD protection, SOT-23-6</title>
+<rect x="81.28" y="30.48" width="17.78" height="10.16" fill="#fff8e6" stroke="#1d2430" stroke-width=".35"/>
+<text x="81.28" y="29.48" font-size="2.3" fill="#1d2430" text-anchor="start" font-weight="600">U3</text>
+<text x="87.28" y="29.48" font-size="2" fill="#5d6878" text-anchor="start" >USBLC6-2SC6</text>
+<path d="M81.28 33.02L76.2 33.02" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="82.28" y="33.67" font-size="1.8" fill="#1d2430" text-anchor="start" >I/O1</text>
+<text x="80.58" y="32.62" font-size="1.35" fill="#5d6878" text-anchor="end" >1</text>
+<text x="75.6" y="33.67" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="USB_CONN_DP">USB_CONN_DP</text>
+<path d="M81.28 35.56L76.2 35.56" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="82.28" y="36.21" font-size="1.8" fill="#1d2430" text-anchor="start" >GND</text>
+<text x="80.58" y="35.16" font-size="1.35" fill="#5d6878" text-anchor="end" >2</text>
+<text x="75.6" y="36.21" font-size="1.8" fill="#1d2430" text-anchor="end" font-weight="600" data-net="GND">GND</text>
+<path d="M81.28 38.1L76.2 38.1" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="82.28" y="38.75" font-size="1.8" fill="#1d2430" text-anchor="start" >I/O2</text>
+<text x="80.58" y="37.7" font-size="1.35" fill="#5d6878" text-anchor="end" >3</text>
+<text x="75.6" y="38.75" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="USB_CONN_DN">USB_CONN_DN</text>
+<path d="M99.06 33.02L104.14 33.02" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="98.06" y="33.67" font-size="1.8" fill="#1d2430" text-anchor="end" >I/O1</text>
+<text x="99.76" y="32.62" font-size="1.35" fill="#5d6878" text-anchor="start" >6</text>
+<text x="104.74" y="33.67" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="USB_DP">USB_DP</text>
+<path d="M99.06 35.56L104.14 35.56" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="98.06" y="36.21" font-size="1.8" fill="#1d2430" text-anchor="end" >VBUS</text>
+<text x="99.76" y="35.16" font-size="1.35" fill="#5d6878" text-anchor="start" >5</text>
+<text x="104.74" y="36.21" font-size="1.8" fill="#b0432b" text-anchor="start" font-weight="600" data-net="VBUS">VBUS</text>
+<path d="M99.06 38.1L104.14 38.1" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="98.06" y="38.75" font-size="1.8" fill="#1d2430" text-anchor="end" >I/O2</text>
+<text x="99.76" y="37.7" font-size="1.35" fill="#5d6878" text-anchor="start" >4</text>
+<text x="104.74" y="38.75" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="USB_DN">USB_DN</text>
+</g>
+<g id="F1"><title>F1: Resettable input fuse</title>
+<rect x="70.12" y="58.42" width="2" height="5.08" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<path d="M71.12 58.42L71.12 63.5" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<text x="73.42" y="60.66" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">F1</text>
+<text x="73.42" y="62.96" font-size="1.75" fill="#5d6878" text-anchor="start" >1 A hold</text>
+<path d="M71.12 58.42L71.12 55.88" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="71.12" y="55.18" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="VBUS_USB">VBUS_USB</text>
+<path d="M71.12 63.5L71.12 66.04" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="71.12" y="68.14" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="VBUS">VBUS</text>
+</g>
+<g id="R1"><title>R1: CC1 sink resistor</title>
+<rect x="87.9" y="58.42" width="2" height="5.08" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<text x="91.2" y="60.66" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">R1</text>
+<text x="91.2" y="62.96" font-size="1.75" fill="#5d6878" text-anchor="start" >5.1k</text>
+<path d="M88.9 58.42L88.9 55.88" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="88.9" y="55.18" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="USB_CC1">USB_CC1</text>
+<path d="M88.9 63.5L88.9 66.04" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M87.4 66.04L90.4 66.04" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M87.95 66.64L89.85 66.64" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M88.5 67.24L89.3 67.24" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="R2"><title>R2: CC2 sink resistor</title>
+<rect x="105.68" y="58.42" width="2" height="5.08" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<text x="108.98" y="60.66" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">R2</text>
+<text x="108.98" y="62.96" font-size="1.75" fill="#5d6878" text-anchor="start" >5.1k</text>
+<path d="M106.68 58.42L106.68 55.88" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="106.68" y="55.18" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="USB_CC2">USB_CC2</text>
+<path d="M106.68 63.5L106.68 66.04" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M105.18 66.04L108.18 66.04" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M105.73 66.64L107.63 66.64" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M106.28 67.24L107.08 67.24" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="U4"><title>U4: Li-ion charger with power path, QFN-16</title>
+<rect x="172.72" y="30.48" width="22.86" height="25.4" fill="#fff8e6" stroke="#1d2430" stroke-width=".35"/>
+<text x="172.72" y="29.48" font-size="2.3" fill="#1d2430" text-anchor="start" font-weight="600">U4</text>
+<text x="178.72" y="29.48" font-size="2" fill="#5d6878" text-anchor="start" >BQ24074RGT</text>
+<path d="M172.72 33.02L167.64 33.02" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="173.72" y="33.67" font-size="1.8" fill="#1d2430" text-anchor="start" >IN</text>
+<text x="172.02" y="32.62" font-size="1.35" fill="#5d6878" text-anchor="end" >13</text>
+<text x="167.04" y="33.67" font-size="1.8" fill="#b0432b" text-anchor="end" font-weight="600" data-net="VBUS">VBUS</text>
+<path d="M172.72 35.56L167.64 35.56" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="173.72" y="36.21" font-size="1.8" fill="#1d2430" text-anchor="start" >EN1</text>
+<text x="172.02" y="35.16" font-size="1.35" fill="#5d6878" text-anchor="end" >6</text>
+<text x="167.04" y="36.21" font-size="1.8" fill="#b0432b" text-anchor="end" font-weight="600" data-net="VSYS">VSYS</text>
+<path d="M172.72 38.1L167.64 38.1" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="173.72" y="38.75" font-size="1.8" fill="#1d2430" text-anchor="start" >EN2</text>
+<text x="172.02" y="37.7" font-size="1.35" fill="#5d6878" text-anchor="end" >5</text>
+<text x="167.04" y="38.75" font-size="1.8" fill="#1d2430" text-anchor="end" font-weight="600" data-net="GND">GND</text>
+<path d="M172.72 40.64L167.64 40.64" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="173.72" y="41.29" font-size="1.8" fill="#1d2430" text-anchor="start"  text-decoration="overline">CE</text>
+<text x="172.02" y="40.24" font-size="1.35" fill="#5d6878" text-anchor="end" >4</text>
+<text x="167.04" y="41.29" font-size="1.8" fill="#1d2430" text-anchor="end" font-weight="600" data-net="GND">GND</text>
+<path d="M172.72 43.18L167.64 43.18" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="173.72" y="43.83" font-size="1.8" fill="#1d2430" text-anchor="start" >ISET</text>
+<text x="172.02" y="42.78" font-size="1.35" fill="#5d6878" text-anchor="end" >16</text>
+<text x="167.04" y="43.83" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="CHG_ISET">CHG_ISET</text>
+<path d="M172.72 45.72L167.64 45.72" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="173.72" y="46.37" font-size="1.8" fill="#1d2430" text-anchor="start" >ILIM</text>
+<text x="172.02" y="45.32" font-size="1.35" fill="#5d6878" text-anchor="end" >12</text>
+<text x="167.04" y="46.37" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="CHG_ILIM">CHG_ILIM</text>
+<path d="M172.72 48.26L167.64 48.26" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="173.72" y="48.91" font-size="1.8" fill="#1d2430" text-anchor="start" >TMR</text>
+<text x="172.02" y="47.86" font-size="1.35" fill="#5d6878" text-anchor="end" >14</text>
+<text x="167.04" y="48.91" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="CHG_TMR">CHG_TMR</text>
+<path d="M172.72 50.8L167.64 50.8" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="173.72" y="51.45" font-size="1.8" fill="#1d2430" text-anchor="start" >ITERM</text>
+<text x="172.02" y="50.4" font-size="1.35" fill="#5d6878" text-anchor="end" >15</text>
+<path d="M166.94 50.1L168.34 51.5" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M166.94 51.5L168.34 50.1" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M195.58 33.02L200.66 33.02" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="194.58" y="33.67" font-size="1.8" fill="#1d2430" text-anchor="end" >OUT</text>
+<text x="196.28" y="32.62" font-size="1.35" fill="#5d6878" text-anchor="start" >10</text>
+<text x="201.26" y="33.67" font-size="1.8" fill="#b0432b" text-anchor="start" font-weight="600" data-net="VSYS">VSYS</text>
+<path d="M195.58 35.56L200.66 35.56" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="194.58" y="36.21" font-size="1.8" fill="#1d2430" text-anchor="end" >OUT</text>
+<text x="196.28" y="35.16" font-size="1.35" fill="#5d6878" text-anchor="start" >11</text>
+<text x="201.26" y="36.21" font-size="1.8" fill="#b0432b" text-anchor="start" font-weight="600" data-net="VSYS">VSYS</text>
+<path d="M195.58 38.1L200.66 38.1" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="194.58" y="38.75" font-size="1.8" fill="#1d2430" text-anchor="end" >BAT</text>
+<text x="196.28" y="37.7" font-size="1.35" fill="#5d6878" text-anchor="start" >2</text>
+<text x="201.26" y="38.75" font-size="1.8" fill="#b0432b" text-anchor="start" font-weight="600" data-net="VBAT">VBAT</text>
+<path d="M195.58 40.64L200.66 40.64" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="194.58" y="41.29" font-size="1.8" fill="#1d2430" text-anchor="end" >BAT</text>
+<text x="196.28" y="40.24" font-size="1.35" fill="#5d6878" text-anchor="start" >3</text>
+<text x="201.26" y="41.29" font-size="1.8" fill="#b0432b" text-anchor="start" font-weight="600" data-net="VBAT">VBAT</text>
+<path d="M195.58 43.18L200.66 43.18" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="194.58" y="43.83" font-size="1.8" fill="#1d2430" text-anchor="end" >TS</text>
+<text x="196.28" y="42.78" font-size="1.35" fill="#5d6878" text-anchor="start" >1</text>
+<text x="201.26" y="43.83" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="CHG_TS">CHG_TS</text>
+<path d="M195.58 45.72L200.66 45.72" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="194.58" y="46.37" font-size="1.8" fill="#1d2430" text-anchor="end"  text-decoration="overline">CHG</text>
+<text x="196.28" y="45.32" font-size="1.35" fill="#5d6878" text-anchor="start" >9</text>
+<text x="201.26" y="46.37" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="CHG_STAT">CHG_STAT</text>
+<path d="M195.58 48.26L200.66 48.26" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="194.58" y="48.91" font-size="1.8" fill="#1d2430" text-anchor="end"  text-decoration="overline">PGOOD</text>
+<text x="196.28" y="47.86" font-size="1.35" fill="#5d6878" text-anchor="start" >7</text>
+<text x="201.26" y="48.91" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="USB_PGOOD">USB_PGOOD</text>
+<path d="M195.58 50.8L200.66 50.8" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="194.58" y="51.45" font-size="1.8" fill="#1d2430" text-anchor="end" >VSS</text>
+<text x="196.28" y="50.4" font-size="1.35" fill="#5d6878" text-anchor="start" >8</text>
+<text x="201.26" y="51.45" font-size="1.8" fill="#1d2430" text-anchor="start" font-weight="600" data-net="GND">GND</text>
+<path d="M195.58 53.34L200.66 53.34" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="194.58" y="53.99" font-size="1.8" fill="#1d2430" text-anchor="end" >EP</text>
+<text x="196.28" y="52.94" font-size="1.35" fill="#5d6878" text-anchor="start" >17</text>
+<text x="201.26" y="53.99" font-size="1.8" fill="#1d2430" text-anchor="start" font-weight="600" data-net="GND">GND</text>
+</g>
+<g id="J2"><title>J2: Battery connector, JST-PH 2-pin</title>
+<rect x="254" y="30.48" width="17.78" height="7.62" fill="#fff8e6" stroke="#1d2430" stroke-width=".35"/>
+<text x="254" y="29.48" font-size="2.3" fill="#1d2430" text-anchor="start" font-weight="600">J2</text>
+<text x="260" y="29.48" font-size="2" fill="#5d6878" text-anchor="start" >Li-ion 1S</text>
+<path d="M254 33.02L248.92 33.02" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="255" y="33.67" font-size="1.8" fill="#1d2430" text-anchor="start" >BAT+</text>
+<text x="253.3" y="32.62" font-size="1.35" fill="#5d6878" text-anchor="end" >1</text>
+<text x="248.32" y="33.67" font-size="1.8" fill="#b0432b" text-anchor="end" font-weight="600" data-net="VBAT">VBAT</text>
+<path d="M254 35.56L248.92 35.56" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="255" y="36.21" font-size="1.8" fill="#1d2430" text-anchor="start" >BAT-</text>
+<text x="253.3" y="35.16" font-size="1.35" fill="#5d6878" text-anchor="end" >2</text>
+<text x="248.32" y="36.21" font-size="1.8" fill="#1d2430" text-anchor="end" font-weight="600" data-net="GND">GND</text>
+</g>
+<g id="C1"><title>C1: Charger input capacitor</title>
+<path d="M142.24 76.2L142.24 78.24" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M142.24 79.24L142.24 81.28" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M140.64 78.24L143.84 78.24" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<path d="M140.64 79.24L143.84 79.24" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<text x="144.54" y="78.44" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">C1</text>
+<text x="144.54" y="80.74" font-size="1.75" fill="#5d6878" text-anchor="start" >4.7uF 25V</text>
+<path d="M142.24 76.2L142.24 73.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="142.24" y="72.96" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="VBUS">VBUS</text>
+<path d="M142.24 81.28L142.24 83.82" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M140.74 83.82L143.74 83.82" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M141.29 84.42L143.19 84.42" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M141.84 85.02L142.64 85.02" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="C2"><title>C2: Battery capacitor</title>
+<path d="M160.02 76.2L160.02 78.24" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M160.02 79.24L160.02 81.28" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M158.42 78.24L161.62 78.24" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<path d="M158.42 79.24L161.62 79.24" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<text x="162.32" y="78.44" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">C2</text>
+<text x="162.32" y="80.74" font-size="1.75" fill="#5d6878" text-anchor="start" >10uF 10V</text>
+<path d="M160.02 76.2L160.02 73.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="160.02" y="72.96" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="VBAT">VBAT</text>
+<path d="M160.02 81.28L160.02 83.82" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M158.52 83.82L161.52 83.82" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M159.07 84.42L160.97 84.42" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M159.62 85.02L160.42 85.02" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="C3"><title>C3: System rail capacitor</title>
+<path d="M177.8 76.2L177.8 78.24" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M177.8 79.24L177.8 81.28" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M176.2 78.24L179.4 78.24" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<path d="M176.2 79.24L179.4 79.24" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<text x="180.1" y="78.44" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">C3</text>
+<text x="180.1" y="80.74" font-size="1.75" fill="#5d6878" text-anchor="start" >10uF 10V</text>
+<path d="M177.8 76.2L177.8 73.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="177.8" y="72.96" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="VSYS">VSYS</text>
+<path d="M177.8 81.28L177.8 83.82" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M176.3 83.82L179.3 83.82" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M176.85 84.42L178.75 84.42" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M177.4 85.02L178.2 85.02" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="R3"><title>R3: Charge current: 890/1800 = 0.49 A</title>
+<rect x="194.58" y="76.2" width="2" height="5.08" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<text x="197.88" y="78.44" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">R3</text>
+<text x="197.88" y="80.74" font-size="1.75" fill="#5d6878" text-anchor="start" >1.8k 1%</text>
+<path d="M195.58 76.2L195.58 73.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="195.58" y="72.96" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="CHG_ISET">CHG_ISET</text>
+<path d="M195.58 81.28L195.58 83.82" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M194.08 83.82L197.08 83.82" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M194.63 84.42L196.53 84.42" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M195.18 85.02L195.98 85.02" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="R4"><title>R4: Input limit if EN2 is ever set high: 1550/3090 = 0.50 A</title>
+<rect x="212.36" y="76.2" width="2" height="5.08" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<text x="215.66" y="78.44" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">R4</text>
+<text x="215.66" y="80.74" font-size="1.75" fill="#5d6878" text-anchor="start" >3.09k 1%</text>
+<path d="M213.36 76.2L213.36 73.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="213.36" y="72.96" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="CHG_ILIM">CHG_ILIM</text>
+<path d="M213.36 81.28L213.36 83.82" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M211.86 83.82L214.86 83.82" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M212.41 84.42L214.31 84.42" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M212.96 85.02L213.76 85.02" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="R5"><title>R5: Charge timer: about 9 h</title>
+<rect x="230.14" y="76.2" width="2" height="5.08" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<text x="233.44" y="78.44" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">R5</text>
+<text x="233.44" y="80.74" font-size="1.75" fill="#5d6878" text-anchor="start" >68k 1%</text>
+<path d="M231.14 76.2L231.14 73.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="231.14" y="72.96" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="CHG_TMR">CHG_TMR</text>
+<path d="M231.14 81.28L231.14 83.82" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M229.64 83.82L232.64 83.82" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M230.19 84.42L232.09 84.42" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M230.74 85.02L231.54 85.02" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="R6"><title>R6: Fixed TS resistor; remove if the pack has an NTC</title>
+<rect x="247.92" y="76.2" width="2" height="5.08" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<text x="251.22" y="78.44" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">R6</text>
+<text x="251.22" y="80.74" font-size="1.75" fill="#5d6878" text-anchor="start" >10k 1%</text>
+<path d="M248.92 76.2L248.92 73.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="248.92" y="72.96" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="CHG_TS">CHG_TS</text>
+<path d="M248.92 81.28L248.92 83.82" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M247.42 83.82L250.42 83.82" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M247.97 84.42L249.87 84.42" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M248.52 85.02L249.32 85.02" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="R7"><title>R7: Charge status pull-up</title>
+<rect x="263.16" y="76.2" width="2" height="5.08" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<text x="266.46" y="78.44" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">R7</text>
+<text x="266.46" y="80.74" font-size="1.75" fill="#5d6878" text-anchor="start" >100k</text>
+<path d="M264.16 76.2L264.16 73.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="264.16" y="72.96" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="3V3">3V3</text>
+<path d="M264.16 81.28L264.16 83.82" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="264.16" y="85.92" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="CHG_STAT">CHG_STAT</text>
+</g>
+<g id="R8"><title>R8: USB-present pull-up</title>
+<rect x="275.86" y="76.2" width="2" height="5.08" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<text x="279.16" y="78.44" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">R8</text>
+<text x="279.16" y="80.74" font-size="1.75" fill="#5d6878" text-anchor="start" >100k</text>
+<path d="M276.86 76.2L276.86 73.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="276.86" y="72.96" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="3V3">3V3</text>
+<path d="M276.86 81.28L276.86 83.82" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="276.86" y="85.92" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="USB_PGOOD">USB_PGOOD</text>
+</g>
+<g id="U5"><title>U5: 3.3 V 1 A regulator, SOT-23-5</title>
+<rect x="332.74" y="30.48" width="20.32" height="10.16" fill="#fff8e6" stroke="#1d2430" stroke-width=".35"/>
+<text x="332.74" y="29.48" font-size="2.3" fill="#1d2430" text-anchor="start" font-weight="600">U5</text>
+<text x="338.74" y="29.48" font-size="2" fill="#5d6878" text-anchor="start" >TLV75733PDBV</text>
+<path d="M332.74 33.02L327.66 33.02" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="333.74" y="33.67" font-size="1.8" fill="#1d2430" text-anchor="start" >IN</text>
+<text x="332.04" y="32.62" font-size="1.35" fill="#5d6878" text-anchor="end" >1</text>
+<text x="327.06" y="33.67" font-size="1.8" fill="#b0432b" text-anchor="end" font-weight="600" data-net="VSYS">VSYS</text>
+<path d="M332.74 35.56L327.66 35.56" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="333.74" y="36.21" font-size="1.8" fill="#1d2430" text-anchor="start" >EN</text>
+<text x="332.04" y="35.16" font-size="1.35" fill="#5d6878" text-anchor="end" >3</text>
+<text x="327.06" y="36.21" font-size="1.8" fill="#b0432b" text-anchor="end" font-weight="600" data-net="VSYS">VSYS</text>
+<path d="M332.74 38.1L327.66 38.1" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="333.74" y="38.75" font-size="1.8" fill="#1d2430" text-anchor="start" >GND</text>
+<text x="332.04" y="37.7" font-size="1.35" fill="#5d6878" text-anchor="end" >2</text>
+<text x="327.06" y="38.75" font-size="1.8" fill="#1d2430" text-anchor="end" font-weight="600" data-net="GND">GND</text>
+<path d="M353.06 33.02L358.14 33.02" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="352.06" y="33.67" font-size="1.8" fill="#1d2430" text-anchor="end" >OUT</text>
+<text x="353.76" y="32.62" font-size="1.35" fill="#5d6878" text-anchor="start" >5</text>
+<text x="358.74" y="33.67" font-size="1.8" fill="#b0432b" text-anchor="start" font-weight="600" data-net="3V3">3V3</text>
+<path d="M353.06 35.56L358.14 35.56" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="352.06" y="36.21" font-size="1.8" fill="#1d2430" text-anchor="end" >NC</text>
+<text x="353.76" y="35.16" font-size="1.35" fill="#5d6878" text-anchor="start" >4</text>
+<path d="M357.44 34.86L358.84 36.26" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M357.44 36.26L358.84 34.86" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+</g>
+<g id="C4"><title>C4: Regulator input capacitor</title>
+<path d="M302.26 76.2L302.26 78.24" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M302.26 79.24L302.26 81.28" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M300.66 78.24L303.86 78.24" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<path d="M300.66 79.24L303.86 79.24" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<text x="304.56" y="78.44" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">C4</text>
+<text x="304.56" y="80.74" font-size="1.75" fill="#5d6878" text-anchor="start" >10uF 10V</text>
+<path d="M302.26 76.2L302.26 73.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="302.26" y="72.96" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="VSYS">VSYS</text>
+<path d="M302.26 81.28L302.26 83.82" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M300.76 83.82L303.76 83.82" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M301.31 84.42L303.21 84.42" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M301.86 85.02L302.66 85.02" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="C5"><title>C5: Regulator output capacitor</title>
+<path d="M320.04 76.2L320.04 78.24" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M320.04 79.24L320.04 81.28" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M318.44 78.24L321.64 78.24" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<path d="M318.44 79.24L321.64 79.24" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<text x="322.34" y="78.44" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">C5</text>
+<text x="322.34" y="80.74" font-size="1.75" fill="#5d6878" text-anchor="start" >10uF 10V</text>
+<path d="M320.04 76.2L320.04 73.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="320.04" y="72.96" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="3V3">3V3</text>
+<path d="M320.04 81.28L320.04 83.82" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M318.54 83.82L321.54 83.82" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M319.09 84.42L320.99 84.42" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M319.64 85.02L320.44 85.02" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="R11"><title>R11: Battery sense divider, top</title>
+<rect x="346.98" y="58.42" width="2" height="5.08" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<text x="350.28" y="60.66" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">R11</text>
+<text x="350.28" y="62.96" font-size="1.75" fill="#5d6878" text-anchor="start" >220k 1%</text>
+<path d="M347.98 58.42L347.98 55.88" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="347.98" y="55.18" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="VBAT">VBAT</text>
+<path d="M347.98 63.5L347.98 66.04" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="347.98" y="68.14" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="VBAT_SENSE">VBAT_SENSE</text>
+</g>
+<g id="R12"><title>R12: Battery sense divider, bottom</title>
+<rect x="364.76" y="76.2" width="2" height="5.08" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<text x="368.06" y="78.44" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">R12</text>
+<text x="368.06" y="80.74" font-size="1.75" fill="#5d6878" text-anchor="start" >220k 1%</text>
+<path d="M365.76 76.2L365.76 73.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="365.76" y="72.96" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="VBAT_SENSE">VBAT_SENSE</text>
+<path d="M365.76 81.28L365.76 83.82" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M364.26 83.82L367.26 83.82" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M364.81 84.42L366.71 84.42" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M365.36 85.02L366.16 85.02" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="C12"><title>C12: Battery sense filter</title>
+<path d="M383.54 76.2L383.54 78.24" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M383.54 79.24L383.54 81.28" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M381.94 78.24L385.14 78.24" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<path d="M381.94 79.24L385.14 79.24" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<text x="385.84" y="78.44" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">C12</text>
+<text x="385.84" y="80.74" font-size="1.75" fill="#5d6878" text-anchor="start" >100nF</text>
+<path d="M383.54 76.2L383.54 73.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="383.54" y="72.96" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="VBAT_SENSE">VBAT_SENSE</text>
+<path d="M383.54 81.28L383.54 83.82" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M382.04 83.82L385.04 83.82" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M382.59 84.42L384.49 84.42" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M383.14 85.02L383.94 85.02" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="U1"><title>U1: Bluetooth LE controller module, 8 MB flash, no PSRAM</title>
+<rect x="60.96" y="124.46" width="35.56" height="55.88" fill="#fff8e6" stroke="#1d2430" stroke-width=".35"/>
+<text x="60.96" y="123.46" font-size="2.3" fill="#1d2430" text-anchor="start" font-weight="600">U1</text>
+<text x="66.96" y="123.46" font-size="2" fill="#5d6878" text-anchor="start" >ESP32-S3-WROOM-1-N8</text>
+<path d="M60.96 127L55.88 127" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="127.65" font-size="1.8" fill="#1d2430" text-anchor="start" >GND</text>
+<text x="60.26" y="126.6" font-size="1.35" fill="#5d6878" text-anchor="end" >1</text>
+<text x="55.28" y="127.65" font-size="1.8" fill="#1d2430" text-anchor="end" font-weight="600" data-net="GND">GND</text>
+<path d="M60.96 129.54L55.88 129.54" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="130.19" font-size="1.8" fill="#1d2430" text-anchor="start" >3V3</text>
+<text x="60.26" y="129.14" font-size="1.35" fill="#5d6878" text-anchor="end" >2</text>
+<text x="55.28" y="130.19" font-size="1.8" fill="#b0432b" text-anchor="end" font-weight="600" data-net="3V3">3V3</text>
+<path d="M60.96 132.08L55.88 132.08" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="132.73" font-size="1.8" fill="#1d2430" text-anchor="start" >EN</text>
+<text x="60.26" y="131.68" font-size="1.35" fill="#5d6878" text-anchor="end" >3</text>
+<text x="55.28" y="132.73" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="ESP_EN">ESP_EN</text>
+<path d="M60.96 134.62L55.88 134.62" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="135.27" font-size="1.8" fill="#1d2430" text-anchor="start" >IO4</text>
+<text x="60.26" y="134.22" font-size="1.35" fill="#5d6878" text-anchor="end" >4</text>
+<text x="55.28" y="135.27" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="RTC_INT">RTC_INT</text>
+<path d="M60.96 137.16L55.88 137.16" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="137.81" font-size="1.8" fill="#1d2430" text-anchor="start" >IO5</text>
+<text x="60.26" y="136.76" font-size="1.35" fill="#5d6878" text-anchor="end" >5</text>
+<text x="55.28" y="137.81" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="I2C_SDA">I2C_SDA</text>
+<path d="M60.96 139.7L55.88 139.7" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="140.35" font-size="1.8" fill="#1d2430" text-anchor="start" >IO6</text>
+<text x="60.26" y="139.3" font-size="1.35" fill="#5d6878" text-anchor="end" >6</text>
+<text x="55.28" y="140.35" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="I2C_SCL">I2C_SCL</text>
+<path d="M60.96 142.24L55.88 142.24" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="142.89" font-size="1.8" fill="#1d2430" text-anchor="start" >IO7</text>
+<text x="60.26" y="141.84" font-size="1.35" fill="#5d6878" text-anchor="end" >7</text>
+<text x="55.28" y="142.89" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="LORA_SCK">LORA_SCK</text>
+<path d="M60.96 144.78L55.88 144.78" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="145.43" font-size="1.8" fill="#1d2430" text-anchor="start" >IO15</text>
+<text x="60.26" y="144.38" font-size="1.35" fill="#5d6878" text-anchor="end" >8</text>
+<path d="M55.18 144.08L56.58 145.48" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M55.18 145.48L56.58 144.08" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M60.96 147.32L55.88 147.32" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="147.97" font-size="1.8" fill="#1d2430" text-anchor="start" >IO16</text>
+<text x="60.26" y="146.92" font-size="1.35" fill="#5d6878" text-anchor="end" >9</text>
+<path d="M55.18 146.62L56.58 148.02" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M55.18 148.02L56.58 146.62" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M60.96 149.86L55.88 149.86" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="150.51" font-size="1.8" fill="#1d2430" text-anchor="start" >IO17</text>
+<text x="60.26" y="149.46" font-size="1.35" fill="#5d6878" text-anchor="end" >10</text>
+<path d="M55.18 149.16L56.58 150.56" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M55.18 150.56L56.58 149.16" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M60.96 152.4L55.88 152.4" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="153.05" font-size="1.8" fill="#1d2430" text-anchor="start" >IO18</text>
+<text x="60.26" y="152" font-size="1.35" fill="#5d6878" text-anchor="end" >11</text>
+<path d="M55.18 151.7L56.58 153.1" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M55.18 153.1L56.58 151.7" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M60.96 154.94L55.88 154.94" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="155.59" font-size="1.8" fill="#1d2430" text-anchor="start" >IO8</text>
+<text x="60.26" y="154.54" font-size="1.35" fill="#5d6878" text-anchor="end" >12</text>
+<text x="55.28" y="155.59" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="LORA_MISO">LORA_MISO</text>
+<path d="M60.96 157.48L55.88 157.48" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="158.13" font-size="1.8" fill="#1d2430" text-anchor="start" >USB_D-</text>
+<text x="60.26" y="157.08" font-size="1.35" fill="#5d6878" text-anchor="end" >13</text>
+<text x="55.28" y="158.13" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="USB_DN">USB_DN</text>
+<path d="M60.96 160.02L55.88 160.02" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="160.67" font-size="1.8" fill="#1d2430" text-anchor="start" >USB_D+</text>
+<text x="60.26" y="159.62" font-size="1.35" fill="#5d6878" text-anchor="end" >14</text>
+<text x="55.28" y="160.67" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="USB_DP">USB_DP</text>
+<path d="M60.96 162.56L55.88 162.56" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="163.21" font-size="1.8" fill="#1d2430" text-anchor="start" >IO3</text>
+<text x="60.26" y="162.16" font-size="1.35" fill="#5d6878" text-anchor="end" >15</text>
+<path d="M55.18 161.86L56.58 163.26" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M55.18 163.26L56.58 161.86" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M60.96 165.1L55.88 165.1" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="165.75" font-size="1.8" fill="#1d2430" text-anchor="start" >IO46</text>
+<text x="60.26" y="164.7" font-size="1.35" fill="#5d6878" text-anchor="end" >16</text>
+<path d="M55.18 164.4L56.58 165.8" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M55.18 165.8L56.58 164.4" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M60.96 167.64L55.88 167.64" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="168.29" font-size="1.8" fill="#1d2430" text-anchor="start" >IO9</text>
+<text x="60.26" y="167.24" font-size="1.35" fill="#5d6878" text-anchor="end" >17</text>
+<text x="55.28" y="168.29" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="LORA_MOSI">LORA_MOSI</text>
+<path d="M60.96 170.18L55.88 170.18" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="170.83" font-size="1.8" fill="#1d2430" text-anchor="start" >IO10</text>
+<text x="60.26" y="169.78" font-size="1.35" fill="#5d6878" text-anchor="end" >18</text>
+<text x="55.28" y="170.83" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="USB_PGOOD">USB_PGOOD</text>
+<path d="M60.96 172.72L55.88 172.72" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="173.37" font-size="1.8" fill="#1d2430" text-anchor="start" >IO11</text>
+<text x="60.26" y="172.32" font-size="1.35" fill="#5d6878" text-anchor="end" >19</text>
+<path d="M55.18 172.02L56.58 173.42" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M55.18 173.42L56.58 172.02" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M60.96 175.26L55.88 175.26" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="175.91" font-size="1.8" fill="#1d2430" text-anchor="start" >IO12</text>
+<text x="60.26" y="174.86" font-size="1.35" fill="#5d6878" text-anchor="end" >20</text>
+<path d="M55.18 174.56L56.58 175.96" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M55.18 175.96L56.58 174.56" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M60.96 177.8L55.88 177.8" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="61.96" y="178.45" font-size="1.8" fill="#1d2430" text-anchor="start" >IO13</text>
+<text x="60.26" y="177.4" font-size="1.35" fill="#5d6878" text-anchor="end" >21</text>
+<path d="M55.18 177.1L56.58 178.5" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M55.18 178.5L56.58 177.1" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M96.52 127L101.6 127" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="127.65" font-size="1.8" fill="#1d2430" text-anchor="end" >IO14</text>
+<text x="97.22" y="126.6" font-size="1.35" fill="#5d6878" text-anchor="start" >22</text>
+<path d="M100.9 126.3L102.3 127.7" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M100.9 127.7L102.3 126.3" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M96.52 129.54L101.6 129.54" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="130.19" font-size="1.8" fill="#1d2430" text-anchor="end" >IO21</text>
+<text x="97.22" y="129.14" font-size="1.35" fill="#5d6878" text-anchor="start" >23</text>
+<text x="102.2" y="130.19" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="USER_BTN">USER_BTN</text>
+<path d="M96.52 132.08L101.6 132.08" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="132.73" font-size="1.8" fill="#1d2430" text-anchor="end" >IO47</text>
+<text x="97.22" y="131.68" font-size="1.35" fill="#5d6878" text-anchor="start" >24</text>
+<path d="M100.9 131.38L102.3 132.78" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M100.9 132.78L102.3 131.38" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M96.52 134.62L101.6 134.62" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="135.27" font-size="1.8" fill="#1d2430" text-anchor="end" >IO48</text>
+<text x="97.22" y="134.22" font-size="1.35" fill="#5d6878" text-anchor="start" >25</text>
+<text x="102.2" y="135.27" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="STATUS_LED">STATUS_LED</text>
+<path d="M96.52 137.16L101.6 137.16" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="137.81" font-size="1.8" fill="#1d2430" text-anchor="end" >IO45</text>
+<text x="97.22" y="136.76" font-size="1.35" fill="#5d6878" text-anchor="start" >26</text>
+<path d="M100.9 136.46L102.3 137.86" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M100.9 137.86L102.3 136.46" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M96.52 139.7L101.6 139.7" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="140.35" font-size="1.8" fill="#1d2430" text-anchor="end" >IO0</text>
+<text x="97.22" y="139.3" font-size="1.35" fill="#5d6878" text-anchor="start" >27</text>
+<text x="102.2" y="140.35" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="BOOT">BOOT</text>
+<path d="M96.52 142.24L101.6 142.24" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="142.89" font-size="1.8" fill="#1d2430" text-anchor="end" >IO35</text>
+<text x="97.22" y="141.84" font-size="1.35" fill="#5d6878" text-anchor="start" >28</text>
+<path d="M100.9 141.54L102.3 142.94" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M100.9 142.94L102.3 141.54" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M96.52 144.78L101.6 144.78" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="145.43" font-size="1.8" fill="#1d2430" text-anchor="end" >IO36</text>
+<text x="97.22" y="144.38" font-size="1.35" fill="#5d6878" text-anchor="start" >29</text>
+<path d="M100.9 144.08L102.3 145.48" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M100.9 145.48L102.3 144.08" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M96.52 147.32L101.6 147.32" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="147.97" font-size="1.8" fill="#1d2430" text-anchor="end" >IO37</text>
+<text x="97.22" y="146.92" font-size="1.35" fill="#5d6878" text-anchor="start" >30</text>
+<path d="M100.9 146.62L102.3 148.02" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M100.9 148.02L102.3 146.62" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M96.52 149.86L101.6 149.86" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="150.51" font-size="1.8" fill="#1d2430" text-anchor="end" >IO38</text>
+<text x="97.22" y="149.46" font-size="1.35" fill="#5d6878" text-anchor="start" >31</text>
+<text x="102.2" y="150.51" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="LORA_RF_SW">LORA_RF_SW</text>
+<path d="M96.52 152.4L101.6 152.4" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="153.05" font-size="1.8" fill="#1d2430" text-anchor="end" >IO39</text>
+<text x="97.22" y="152" font-size="1.35" fill="#5d6878" text-anchor="start" >32</text>
+<text x="102.2" y="153.05" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="LORA_DIO1">LORA_DIO1</text>
+<path d="M96.52 154.94L101.6 154.94" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="155.59" font-size="1.8" fill="#1d2430" text-anchor="end" >IO40</text>
+<text x="97.22" y="154.54" font-size="1.35" fill="#5d6878" text-anchor="start" >33</text>
+<text x="102.2" y="155.59" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="LORA_BUSY">LORA_BUSY</text>
+<path d="M96.52 157.48L101.6 157.48" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="158.13" font-size="1.8" fill="#1d2430" text-anchor="end" >IO41</text>
+<text x="97.22" y="157.08" font-size="1.35" fill="#5d6878" text-anchor="start" >34</text>
+<text x="102.2" y="158.13" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="LORA_NSS">LORA_NSS</text>
+<path d="M96.52 160.02L101.6 160.02" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="160.67" font-size="1.8" fill="#1d2430" text-anchor="end" >IO42</text>
+<text x="97.22" y="159.62" font-size="1.35" fill="#5d6878" text-anchor="start" >35</text>
+<text x="102.2" y="160.67" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="LORA_NRST">LORA_NRST</text>
+<path d="M96.52 162.56L101.6 162.56" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="163.21" font-size="1.8" fill="#1d2430" text-anchor="end" >RXD0</text>
+<text x="97.22" y="162.16" font-size="1.35" fill="#5d6878" text-anchor="start" >36</text>
+<text x="102.2" y="163.21" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="UART_RX">UART_RX</text>
+<path d="M96.52 165.1L101.6 165.1" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="165.75" font-size="1.8" fill="#1d2430" text-anchor="end" >TXD0</text>
+<text x="97.22" y="164.7" font-size="1.35" fill="#5d6878" text-anchor="start" >37</text>
+<text x="102.2" y="165.75" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="UART_TX">UART_TX</text>
+<path d="M96.52 167.64L101.6 167.64" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="168.29" font-size="1.8" fill="#1d2430" text-anchor="end" >IO2</text>
+<text x="97.22" y="167.24" font-size="1.35" fill="#5d6878" text-anchor="start" >38</text>
+<text x="102.2" y="168.29" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="CHG_STAT">CHG_STAT</text>
+<path d="M96.52 170.18L101.6 170.18" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="170.83" font-size="1.8" fill="#1d2430" text-anchor="end" >IO1</text>
+<text x="97.22" y="169.78" font-size="1.35" fill="#5d6878" text-anchor="start" >39</text>
+<text x="102.2" y="170.83" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="VBAT_SENSE">VBAT_SENSE</text>
+<path d="M96.52 172.72L101.6 172.72" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="173.37" font-size="1.8" fill="#1d2430" text-anchor="end" >GND</text>
+<text x="97.22" y="172.32" font-size="1.35" fill="#5d6878" text-anchor="start" >40</text>
+<text x="102.2" y="173.37" font-size="1.8" fill="#1d2430" text-anchor="start" font-weight="600" data-net="GND">GND</text>
+<path d="M96.52 175.26L101.6 175.26" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="95.52" y="175.91" font-size="1.8" fill="#1d2430" text-anchor="end" >GND</text>
+<text x="97.22" y="174.86" font-size="1.35" fill="#5d6878" text-anchor="start" >41</text>
+<text x="102.2" y="175.91" font-size="1.8" fill="#1d2430" text-anchor="start" font-weight="600" data-net="GND">GND</text>
+</g>
+<g id="R9"><title>R9: Reset pull-up</title>
+<rect x="34.56" y="215.9" width="2" height="5.08" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<text x="37.86" y="218.14" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">R9</text>
+<text x="37.86" y="220.44" font-size="1.75" fill="#5d6878" text-anchor="start" >10k</text>
+<path d="M35.56 215.9L35.56 213.36" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="35.56" y="212.66" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="3V3">3V3</text>
+<path d="M35.56 220.98L35.56 223.52" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="35.56" y="225.62" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="ESP_EN">ESP_EN</text>
+</g>
+<g id="C8"><title>C8: Reset delay</title>
+<path d="M53.34 215.9L53.34 217.94" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M53.34 218.94L53.34 220.98" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M51.74 217.94L54.94 217.94" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<path d="M51.74 218.94L54.94 218.94" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<text x="55.64" y="218.14" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">C8</text>
+<text x="55.64" y="220.44" font-size="1.75" fill="#5d6878" text-anchor="start" >1uF</text>
+<path d="M53.34 215.9L53.34 213.36" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="53.34" y="212.66" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="ESP_EN">ESP_EN</text>
+<path d="M53.34 220.98L53.34 223.52" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M51.84 223.52L54.84 223.52" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M52.39 224.12L54.29 224.12" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M52.94 224.72L53.74 224.72" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="R10"><title>R10: Boot strap pull-up</title>
+<rect x="70.12" y="215.9" width="2" height="5.08" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<text x="73.42" y="218.14" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">R10</text>
+<text x="73.42" y="220.44" font-size="1.75" fill="#5d6878" text-anchor="start" >10k</text>
+<path d="M71.12 215.9L71.12 213.36" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="71.12" y="212.66" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="3V3">3V3</text>
+<path d="M71.12 220.98L71.12 223.52" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="71.12" y="225.62" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="BOOT">BOOT</text>
+</g>
+<g id="C6"><title>C6: Controller bulk capacitor</title>
+<path d="M88.9 215.9L88.9 217.94" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M88.9 218.94L88.9 220.98" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M87.3 217.94L90.5 217.94" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<path d="M87.3 218.94L90.5 218.94" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<text x="91.2" y="218.14" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">C6</text>
+<text x="91.2" y="220.44" font-size="1.75" fill="#5d6878" text-anchor="start" >22uF 10V</text>
+<path d="M88.9 215.9L88.9 213.36" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="88.9" y="212.66" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="3V3">3V3</text>
+<path d="M88.9 220.98L88.9 223.52" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M87.4 223.52L90.4 223.52" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M87.95 224.12L89.85 224.12" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M88.5 224.72L89.3 224.72" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="C7"><title>C7: Controller bypass</title>
+<path d="M106.68 215.9L106.68 217.94" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M106.68 218.94L106.68 220.98" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M105.08 217.94L108.28 217.94" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<path d="M105.08 218.94L108.28 218.94" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<text x="108.98" y="218.14" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">C7</text>
+<text x="108.98" y="220.44" font-size="1.75" fill="#5d6878" text-anchor="start" >100nF</text>
+<path d="M106.68 215.9L106.68 213.36" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="106.68" y="212.66" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="3V3">3V3</text>
+<path d="M106.68 220.98L106.68 223.52" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M105.18 223.52L108.18 223.52" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M105.73 224.12L107.63 224.12" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M106.28 224.72L107.08 224.72" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="U2"><title>U2: SX1262 LoRa module, 862-930 MHz, IPEX output</title>
+<rect x="208.28" y="119.38" width="22.86" height="22.86" fill="#fff8e6" stroke="#1d2430" stroke-width=".35"/>
+<text x="208.28" y="118.38" font-size="2.3" fill="#1d2430" text-anchor="start" font-weight="600">U2</text>
+<text x="214.28" y="118.38" font-size="2" fill="#5d6878" text-anchor="start" >Wio-SX1262</text>
+<path d="M208.28 121.92L203.2 121.92" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="209.28" y="122.57" font-size="1.8" fill="#1d2430" text-anchor="start" >RF_SW</text>
+<text x="207.58" y="121.52" font-size="1.35" fill="#5d6878" text-anchor="end" >1</text>
+<text x="202.6" y="122.57" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="LORA_RF_SW">LORA_RF_SW</text>
+<path d="M208.28 124.46L203.2 124.46" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="209.28" y="125.11" font-size="1.8" fill="#1d2430" text-anchor="start" >MISO</text>
+<text x="207.58" y="124.06" font-size="1.35" fill="#5d6878" text-anchor="end" >2</text>
+<text x="202.6" y="125.11" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="LORA_MISO">LORA_MISO</text>
+<path d="M208.28 127L203.2 127" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="209.28" y="127.65" font-size="1.8" fill="#1d2430" text-anchor="start" >MOSI</text>
+<text x="207.58" y="126.6" font-size="1.35" fill="#5d6878" text-anchor="end" >3</text>
+<text x="202.6" y="127.65" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="LORA_MOSI">LORA_MOSI</text>
+<path d="M208.28 129.54L203.2 129.54" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="209.28" y="130.19" font-size="1.8" fill="#1d2430" text-anchor="start" >SCK</text>
+<text x="207.58" y="129.14" font-size="1.35" fill="#5d6878" text-anchor="end" >4</text>
+<text x="202.6" y="130.19" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="LORA_SCK">LORA_SCK</text>
+<path d="M208.28 132.08L203.2 132.08" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="209.28" y="132.73" font-size="1.8" fill="#1d2430" text-anchor="start" >NRST</text>
+<text x="207.58" y="131.68" font-size="1.35" fill="#5d6878" text-anchor="end" >5</text>
+<text x="202.6" y="132.73" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="LORA_NRST">LORA_NRST</text>
+<path d="M208.28 134.62L203.2 134.62" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="209.28" y="135.27" font-size="1.8" fill="#1d2430" text-anchor="start" >NSS</text>
+<text x="207.58" y="134.22" font-size="1.35" fill="#5d6878" text-anchor="end" >6</text>
+<text x="202.6" y="135.27" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="LORA_NSS">LORA_NSS</text>
+<path d="M208.28 137.16L203.2 137.16" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="209.28" y="137.81" font-size="1.8" fill="#1d2430" text-anchor="start" >GND</text>
+<text x="207.58" y="136.76" font-size="1.35" fill="#5d6878" text-anchor="end" >7</text>
+<text x="202.6" y="137.81" font-size="1.8" fill="#1d2430" text-anchor="end" font-weight="600" data-net="GND">GND</text>
+<path d="M208.28 139.7L203.2 139.7" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="209.28" y="140.35" font-size="1.8" fill="#1d2430" text-anchor="start" >VCC</text>
+<text x="207.58" y="139.3" font-size="1.35" fill="#5d6878" text-anchor="end" >8</text>
+<text x="202.6" y="140.35" font-size="1.8" fill="#b0432b" text-anchor="end" font-weight="600" data-net="3V3">3V3</text>
+<path d="M231.14 121.92L236.22 121.92" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="230.14" y="122.57" font-size="1.8" fill="#1d2430" text-anchor="end" >DIO1</text>
+<text x="231.84" y="121.52" font-size="1.35" fill="#5d6878" text-anchor="start" >12</text>
+<text x="236.82" y="122.57" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="LORA_DIO1">LORA_DIO1</text>
+<path d="M231.14 124.46L236.22 124.46" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="230.14" y="125.11" font-size="1.8" fill="#1d2430" text-anchor="end" >BUSY</text>
+<text x="231.84" y="124.06" font-size="1.35" fill="#5d6878" text-anchor="start" >11</text>
+<text x="236.82" y="125.11" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="LORA_BUSY">LORA_BUSY</text>
+<path d="M231.14 127L236.22 127" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="230.14" y="127.65" font-size="1.8" fill="#1d2430" text-anchor="end" >GND</text>
+<text x="231.84" y="126.6" font-size="1.35" fill="#5d6878" text-anchor="start" >10</text>
+<text x="236.82" y="127.65" font-size="1.8" fill="#1d2430" text-anchor="start" font-weight="600" data-net="GND">GND</text>
+<path d="M231.14 129.54L236.22 129.54" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="230.14" y="130.19" font-size="1.8" fill="#1d2430" text-anchor="end" >ANT</text>
+<text x="231.84" y="129.14" font-size="1.35" fill="#5d6878" text-anchor="start" >9</text>
+<path d="M235.52 128.84L236.92 130.24" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M235.52 130.24L236.92 128.84" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+</g>
+<g id="C9"><title>C9: Radio bulk capacitor</title>
+<path d="M187.96 157.48L187.96 159.52" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M187.96 160.52L187.96 162.56" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M186.36 159.52L189.56 159.52" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<path d="M186.36 160.52L189.56 160.52" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<text x="190.26" y="159.72" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">C9</text>
+<text x="190.26" y="162.02" font-size="1.75" fill="#5d6878" text-anchor="start" >10uF 10V</text>
+<path d="M187.96 157.48L187.96 154.94" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="187.96" y="154.24" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="3V3">3V3</text>
+<path d="M187.96 162.56L187.96 165.1" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M186.46 165.1L189.46 165.1" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M187.01 165.7L188.91 165.7" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M187.56 166.3L188.36 166.3" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="C10"><title>C10: Radio bypass</title>
+<path d="M210.82 157.48L210.82 159.52" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M210.82 160.52L210.82 162.56" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M209.22 159.52L212.42 159.52" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<path d="M209.22 160.52L212.42 160.52" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<text x="213.12" y="159.72" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">C10</text>
+<text x="213.12" y="162.02" font-size="1.75" fill="#5d6878" text-anchor="start" >100nF</text>
+<path d="M210.82 157.48L210.82 154.94" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="210.82" y="154.24" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="3V3">3V3</text>
+<path d="M210.82 162.56L210.82 165.1" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M209.32 165.1L212.32 165.1" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M209.87 165.7L211.77 165.7" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M210.42 166.3L211.22 166.3" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="R17"><title>R17: Keeps the radio deselected during boot</title>
+<rect x="232.68" y="157.48" width="2" height="5.08" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<text x="235.98" y="159.72" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">R17</text>
+<text x="235.98" y="162.02" font-size="1.75" fill="#5d6878" text-anchor="start" >10k</text>
+<path d="M233.68 157.48L233.68 154.94" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="233.68" y="154.24" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="3V3">3V3</text>
+<path d="M233.68 162.56L233.68 165.1" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="233.68" y="167.2" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="LORA_NSS">LORA_NSS</text>
+</g>
+<g id="U6"><title>U6: Battery-backed real-time clock, SO-8</title>
+<rect x="317.5" y="121.92" width="22.86" height="12.7" fill="#fff8e6" stroke="#1d2430" stroke-width=".35" stroke-dasharray="1 .6"/>
+<text x="317.5" y="120.92" font-size="2.3" fill="#1d2430" text-anchor="start" font-weight="600">U6</text>
+<text x="323.5" y="120.92" font-size="2" fill="#5d6878" text-anchor="start" >DS3231MZ (optional)</text>
+<path d="M317.5 124.46L312.42 124.46" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="318.5" y="125.11" font-size="1.8" fill="#1d2430" text-anchor="start" >VCC</text>
+<text x="316.8" y="124.06" font-size="1.35" fill="#5d6878" text-anchor="end" >2</text>
+<text x="311.82" y="125.11" font-size="1.8" fill="#b0432b" text-anchor="end" font-weight="600" data-net="3V3">3V3</text>
+<path d="M317.5 127L312.42 127" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="318.5" y="127.65" font-size="1.8" fill="#1d2430" text-anchor="start" >VBAT</text>
+<text x="316.8" y="126.6" font-size="1.35" fill="#5d6878" text-anchor="end" >6</text>
+<text x="311.82" y="127.65" font-size="1.8" fill="#b0432b" text-anchor="end" font-weight="600" data-net="RTC_VBAT">RTC_VBAT</text>
+<path d="M317.5 129.54L312.42 129.54" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="318.5" y="130.19" font-size="1.8" fill="#1d2430" text-anchor="start" >SDA</text>
+<text x="316.8" y="129.14" font-size="1.35" fill="#5d6878" text-anchor="end" >7</text>
+<text x="311.82" y="130.19" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="I2C_SDA">I2C_SDA</text>
+<path d="M317.5 132.08L312.42 132.08" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="318.5" y="132.73" font-size="1.8" fill="#1d2430" text-anchor="start" >SCL</text>
+<text x="316.8" y="131.68" font-size="1.35" fill="#5d6878" text-anchor="end" >8</text>
+<text x="311.82" y="132.73" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="I2C_SCL">I2C_SCL</text>
+<path d="M340.36 124.46L345.44 124.46" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="339.36" y="125.11" font-size="1.8" fill="#1d2430" text-anchor="end"  text-decoration="overline">INT/SQW</text>
+<text x="341.06" y="124.06" font-size="1.35" fill="#5d6878" text-anchor="start" >3</text>
+<text x="346.04" y="125.11" font-size="1.8" fill="#2f6f62" text-anchor="start" font-weight="600" data-net="RTC_INT">RTC_INT</text>
+<path d="M340.36 127L345.44 127" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="339.36" y="127.65" font-size="1.8" fill="#1d2430" text-anchor="end" >32KHZ</text>
+<text x="341.06" y="126.6" font-size="1.35" fill="#5d6878" text-anchor="start" >1</text>
+<path d="M344.74 126.3L346.14 127.7" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M344.74 127.7L346.14 126.3" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M340.36 129.54L345.44 129.54" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="339.36" y="130.19" font-size="1.8" fill="#1d2430" text-anchor="end"  text-decoration="overline">RST</text>
+<text x="341.06" y="129.14" font-size="1.35" fill="#5d6878" text-anchor="start" >4</text>
+<path d="M344.74 128.84L346.14 130.24" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M344.74 130.24L346.14 128.84" stroke="#b0432b" stroke-width="0.3" fill="none"/>
+<path d="M340.36 132.08L345.44 132.08" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="339.36" y="132.73" font-size="1.8" fill="#1d2430" text-anchor="end" >GND</text>
+<text x="341.06" y="131.68" font-size="1.35" fill="#5d6878" text-anchor="start" >5</text>
+<text x="346.04" y="132.73" font-size="1.8" fill="#1d2430" text-anchor="start" font-weight="600" data-net="GND">GND</text>
+</g>
+<g id="J4"><title>J4: Optional 0.96 in OLED or sensor header</title>
+<rect x="375.92" y="121.92" width="17.78" height="12.7" fill="#fff8e6" stroke="#1d2430" stroke-width=".35" stroke-dasharray="1 .6"/>
+<text x="375.92" y="120.92" font-size="2.3" fill="#1d2430" text-anchor="start" font-weight="600">J4</text>
+<text x="381.92" y="120.92" font-size="2" fill="#5d6878" text-anchor="start" >I2C / OLED (optional)</text>
+<path d="M375.92 124.46L370.84 124.46" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="376.92" y="125.11" font-size="1.8" fill="#1d2430" text-anchor="start" >GND</text>
+<text x="375.22" y="124.06" font-size="1.35" fill="#5d6878" text-anchor="end" >1</text>
+<text x="370.24" y="125.11" font-size="1.8" fill="#1d2430" text-anchor="end" font-weight="600" data-net="GND">GND</text>
+<path d="M375.92 127L370.84 127" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="376.92" y="127.65" font-size="1.8" fill="#1d2430" text-anchor="start" >3V3</text>
+<text x="375.22" y="126.6" font-size="1.35" fill="#5d6878" text-anchor="end" >2</text>
+<text x="370.24" y="127.65" font-size="1.8" fill="#b0432b" text-anchor="end" font-weight="600" data-net="3V3">3V3</text>
+<path d="M375.92 129.54L370.84 129.54" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="376.92" y="130.19" font-size="1.8" fill="#1d2430" text-anchor="start" >SCL</text>
+<text x="375.22" y="129.14" font-size="1.35" fill="#5d6878" text-anchor="end" >3</text>
+<text x="370.24" y="130.19" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="I2C_SCL">I2C_SCL</text>
+<path d="M375.92 132.08L370.84 132.08" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="376.92" y="132.73" font-size="1.8" fill="#1d2430" text-anchor="start" >SDA</text>
+<text x="375.22" y="131.68" font-size="1.35" fill="#5d6878" text-anchor="end" >4</text>
+<text x="370.24" y="132.73" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="I2C_SDA">I2C_SDA</text>
+</g>
+<g id="BT1"><title>BT1: Clock backup cell holder</title>
+<path d="M299.72 170.18L299.72 172.22" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M299.72 173.22L299.72 175.26" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M297.92 172.22L301.52 172.22" stroke="#1d2430" stroke-width="0.35" fill="none"/>
+<path d="M298.82 173.22L300.62 173.22" stroke="#1d2430" stroke-width="0.6" fill="none"/>
+<text x="302.02" y="172.42" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">BT1</text>
+<text x="302.02" y="174.72" font-size="1.75" fill="#5d6878" text-anchor="start" >CR1220</text>
+<path d="M299.72 170.18L299.72 167.64" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="299.72" y="166.94" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="RTC_VBAT">RTC_VBAT</text>
+<path d="M299.72 175.26L299.72 177.8" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M298.22 177.8L301.22 177.8" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M298.77 178.4L300.67 178.4" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M299.32 179L300.12 179" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="C11"><title>C11: Clock bypass</title>
+<path d="M317.5 170.18L317.5 172.22" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M317.5 173.22L317.5 175.26" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M315.9 172.22L319.1 172.22" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<path d="M315.9 173.22L319.1 173.22" stroke="#1d2430" stroke-width="0.45" fill="none"/>
+<text x="319.8" y="172.42" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">C11</text>
+<text x="319.8" y="174.72" font-size="1.75" fill="#5d6878" text-anchor="start" >100nF</text>
+<path d="M317.5 170.18L317.5 167.64" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="317.5" y="166.94" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="3V3">3V3</text>
+<path d="M317.5 175.26L317.5 177.8" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M316 177.8L319 177.8" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M316.55 178.4L318.45 178.4" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M317.1 179L317.9 179" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="R14"><title>R14: I2C SDA pull-up</title>
+<rect x="334.28" y="170.18" width="2" height="5.08" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<text x="337.58" y="172.42" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">R14</text>
+<text x="337.58" y="174.72" font-size="1.75" fill="#5d6878" text-anchor="start" >4.7k</text>
+<path d="M335.28 170.18L335.28 167.64" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="335.28" y="166.94" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="3V3">3V3</text>
+<path d="M335.28 175.26L335.28 177.8" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="335.28" y="179.9" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="I2C_SDA">I2C_SDA</text>
+</g>
+<g id="R15"><title>R15: I2C SCL pull-up</title>
+<rect x="352.06" y="170.18" width="2" height="5.08" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<text x="355.36" y="172.42" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">R15</text>
+<text x="355.36" y="174.72" font-size="1.75" fill="#5d6878" text-anchor="start" >4.7k</text>
+<path d="M353.06 170.18L353.06 167.64" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="353.06" y="166.94" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="3V3">3V3</text>
+<path d="M353.06 175.26L353.06 177.8" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="353.06" y="179.9" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="I2C_SCL">I2C_SCL</text>
+</g>
+<g id="R16"><title>R16: Clock interrupt pull-up</title>
+<rect x="369.84" y="170.18" width="2" height="5.08" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<text x="373.14" y="172.42" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">R16</text>
+<text x="373.14" y="174.72" font-size="1.75" fill="#5d6878" text-anchor="start" >10k</text>
+<path d="M370.84 170.18L370.84 167.64" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="370.84" y="166.94" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="3V3">3V3</text>
+<path d="M370.84 175.26L370.84 177.8" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="370.84" y="179.9" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="RTC_INT">RTC_INT</text>
+</g>
+<g id="SW1"><title>SW1: Reset button</title>
+<path d="M175.26 203.2L175.26 204.54" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M175.26 206.94L175.26 208.28" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M175.26 206.94L173.76 204.54" stroke="#1d2430" stroke-width="0.4" fill="none"/>
+<text x="177.56" y="205.44" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">SW1</text>
+<text x="177.56" y="207.74" font-size="1.75" fill="#5d6878" text-anchor="start" >RESET</text>
+<path d="M175.26 203.2L175.26 200.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="175.26" y="199.96" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="ESP_EN">ESP_EN</text>
+<path d="M175.26 208.28L175.26 210.82" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M173.76 210.82L176.76 210.82" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M174.31 211.42L176.21 211.42" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M174.86 212.02L175.66 212.02" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="SW2"><title>SW2: Hold while resetting to flash</title>
+<path d="M195.58 203.2L195.58 204.54" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M195.58 206.94L195.58 208.28" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M195.58 206.94L194.08 204.54" stroke="#1d2430" stroke-width="0.4" fill="none"/>
+<text x="197.88" y="205.44" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">SW2</text>
+<text x="197.88" y="207.74" font-size="1.75" fill="#5d6878" text-anchor="start" >BOOT</text>
+<path d="M195.58 203.2L195.58 200.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="195.58" y="199.96" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="BOOT">BOOT</text>
+<path d="M195.58 208.28L195.58 210.82" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M194.08 210.82L197.08 210.82" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M194.63 211.42L196.53 211.42" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M195.18 212.02L195.98 212.02" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="SW3"><title>SW3: User button, same GPIO as the kit</title>
+<path d="M215.9 203.2L215.9 204.54" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M215.9 206.94L215.9 208.28" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M215.9 206.94L214.4 204.54" stroke="#1d2430" stroke-width="0.4" fill="none"/>
+<text x="218.2" y="205.44" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">SW3</text>
+<text x="218.2" y="207.74" font-size="1.75" fill="#5d6878" text-anchor="start" >USER</text>
+<path d="M215.9 203.2L215.9 200.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="215.9" y="199.96" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="USER_BTN">USER_BTN</text>
+<path d="M215.9 208.28L215.9 210.82" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M214.4 210.82L217.4 210.82" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M214.95 211.42L216.85 211.42" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M215.5 212.02L216.3 212.02" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="R18"><title>R18: User button pull-up</title>
+<rect x="235.22" y="203.2" width="2" height="5.08" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<text x="238.52" y="205.44" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">R18</text>
+<text x="238.52" y="207.74" font-size="1.75" fill="#5d6878" text-anchor="start" >10k</text>
+<path d="M236.22 203.2L236.22 200.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="236.22" y="199.96" font-size="1.8" fill="#b0432b" text-anchor="middle" font-weight="600" data-net="3V3">3V3</text>
+<path d="M236.22 208.28L236.22 210.82" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="236.22" y="212.92" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="USER_BTN">USER_BTN</text>
+</g>
+<g id="R13"><title>R13: LED current limit</title>
+<rect x="255.54" y="203.2" width="2" height="5.08" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<text x="258.84" y="205.44" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">R13</text>
+<text x="258.84" y="207.74" font-size="1.75" fill="#5d6878" text-anchor="start" >1k</text>
+<path d="M256.54 203.2L256.54 200.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="256.54" y="199.96" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="STATUS_LED">STATUS_LED</text>
+<path d="M256.54 208.28L256.54 210.82" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="256.54" y="212.92" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="LED_A">LED_A</text>
+</g>
+<g id="D1"><title>D1: Status LED</title>
+<path d="M274.32 203.2L274.32 208.28" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M272.92 204.54h2.8l-1.4 2.4z" fill="#fff8e6" stroke="#1d2430" stroke-width=".3"/>
+<path d="M272.92 206.94L275.72 206.94" stroke="#1d2430" stroke-width="0.4" fill="none"/>
+<text x="276.62" y="205.44" font-size="2" fill="#1d2430" text-anchor="start" font-weight="600">D1</text>
+<text x="276.62" y="207.74" font-size="1.75" fill="#5d6878" text-anchor="start" >Green</text>
+<path d="M274.32 203.2L274.32 200.66" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="274.32" y="199.96" font-size="1.8" fill="#2f6f62" text-anchor="middle" font-weight="600" data-net="LED_A">LED_A</text>
+<path d="M274.32 208.28L274.32 210.82" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<path d="M272.82 210.82L275.82 210.82" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M273.37 211.42L275.27 211.42" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+<path d="M273.92 212.02L274.72 212.02" stroke="#1d2430" stroke-width="0.3" fill="none"/>
+</g>
+<g id="J3"><title>J3: Debug serial header, 3.3 V logic</title>
+<rect x="203.2" y="231.14" width="17.78" height="10.16" fill="#fff8e6" stroke="#1d2430" stroke-width=".35" stroke-dasharray="1 .6"/>
+<text x="203.2" y="230.14" font-size="2.3" fill="#1d2430" text-anchor="start" font-weight="600">J3</text>
+<text x="209.2" y="230.14" font-size="2" fill="#5d6878" text-anchor="start" >UART (optional)</text>
+<path d="M203.2 233.68L198.12 233.68" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="204.2" y="234.33" font-size="1.8" fill="#1d2430" text-anchor="start" >GND</text>
+<text x="202.5" y="233.28" font-size="1.35" fill="#5d6878" text-anchor="end" >1</text>
+<text x="197.52" y="234.33" font-size="1.8" fill="#1d2430" text-anchor="end" font-weight="600" data-net="GND">GND</text>
+<path d="M203.2 236.22L198.12 236.22" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="204.2" y="236.87" font-size="1.8" fill="#1d2430" text-anchor="start" >TX</text>
+<text x="202.5" y="235.82" font-size="1.35" fill="#5d6878" text-anchor="end" >2</text>
+<text x="197.52" y="236.87" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="UART_TX">UART_TX</text>
+<path d="M203.2 238.76L198.12 238.76" stroke="#2f6f62" stroke-width="0.25" fill="none"/>
+<text x="204.2" y="239.41" font-size="1.8" fill="#1d2430" text-anchor="start" >RX</text>
+<text x="202.5" y="238.36" font-size="1.35" fill="#5d6878" text-anchor="end" >3</text>
+<text x="197.52" y="239.41" font-size="1.8" fill="#2f6f62" text-anchor="end" font-weight="600" data-net="UART_RX">UART_RX</text>
+</g>
+<text x="292.1" y="218.44" font-size="5" fill="#1d2430" text-anchor="start" font-weight="700">AGAP LoRa bridge, custom PCB</text>
+<text x="292.1" y="225.44" font-size="2.5" fill="#5d6878" text-anchor="start" >Revision A draft, 22 December 2026. Not built or tested.</text>
+<text x="292.1" y="229.64" font-size="2.5" fill="#5d6878" text-anchor="start" >Pins sharing a net name are connected.</text>
+<text x="292.1" y="233.84" font-size="2.5" fill="#5d6878" text-anchor="start" >Red names are power rails. Green names are signals.</text>
+<text x="292.1" y="238.04" font-size="2.5" fill="#5d6878" text-anchor="start" >A red cross marks a pin deliberately left unconnected.</text>
+<text x="292.1" y="242.24" font-size="2.5" fill="#5d6878" text-anchor="start" >Dashed outlines and U6, BT1, C11, J3 and J4 are optional parts.</text>
+<text x="292.1" y="246.44" font-size="2.5" fill="#5d6878" text-anchor="start" >Generated from src/design.py. Change that file, not this drawing.</text></svg>
