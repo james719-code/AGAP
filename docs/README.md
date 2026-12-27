@@ -22,11 +22,13 @@ For a high-level project overview and repository layout, see the [root README](.
 - [Website Incident Chat](features/chat.md) — operational per-incident conversation workflow.
 - [Website Map](features/map.md) — admin operational map and shared location resolution.
 - [Offline Map Architecture](features/offline-map.md) — OSMDroid packaging and offline tile archives.
+- [Check-in Timer](features/check-in-timer.md) — phone and server timer that raises one SOS after a missed check-in.
 
 ## Research (`docs/research/`)
 
 - [LoRa + Bluetooth Mesh Feasibility](research/lora-bluetooth-mesh-research.md) — optional long-distance LoRa bridge research (untested prototype scope).
 - [LoRa Hardware Procurement (PH)](research/lora-hardware-procurement-ph.md) — Philippine peso listing snapshots and BOM options for LoRa bridge trials.
+- [LoRa Bridge Hardware Plan](../plan/README.md) — staged build plan, 3D board connections, and draft custom PCB schematic (unbuilt).
 
 ## Component Documentation
 

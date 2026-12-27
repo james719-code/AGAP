@@ -342,6 +342,8 @@ internal class LocalOfflineTestData(private val context: Context, private val js
             }
             return reply(items)
         }
+        // No server here, so only the phone runs the timer.
+        if (parts.first() == "check-in-timers") return failure("The offline test build has no server timer.", 404)
         if (path == "maps/routing-graph/metadata") return reply(obj("available" to false))
         return failure("This operation is not available in the offline test build: $method $path", 501)
     }

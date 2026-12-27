@@ -284,4 +284,9 @@ object NetworkModule {
     @Singleton
     fun provideIncidentReportApiService(retrofit: Retrofit): com.travelingsalesman.agap.data.remote.IncidentReportApiService =
         retrofit.create(com.travelingsalesman.agap.data.remote.IncidentReportApiService::class.java)
+
+    @Provides
+    @Singleton
+    fun provideCheckInApiService(retrofit: Retrofit): com.travelingsalesman.agap.data.remote.CheckInApiService =
+        retrofit.create(com.travelingsalesman.agap.data.remote.CheckInApiService::class.java)
 }
