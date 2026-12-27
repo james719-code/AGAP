@@ -86,9 +86,9 @@ private fun ReadinessCell(icon: ImageVector, title: String, value: String, accen
     Row(
         modifier = modifier
             .semantics(mergeDescendants = true) {}
-            .padding(horizontal = AgapSpacing.md, vertical = 10.dp),
+            .padding(horizontal = AgapSpacing.sm, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Box(Modifier.size(28.dp).background(accent.copy(alpha = 0.14f), AgapShape.circle), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = accent, modifier = Modifier.size(16.dp))

@@ -1,5 +1,6 @@
 package com.travelingsalesman.agap.ui.screens.map
 
+import com.travelingsalesman.agap.ui.components.BottomBarRise
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -138,6 +139,7 @@ fun CitizenMapScreen(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(bottom = BottomBarRise)
                             .padding(AgapSpacing.lg)
                             .align(Alignment.BottomCenter)
                             .clip(AgapShape.lg)

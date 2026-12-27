@@ -1,5 +1,7 @@
 package com.travelingsalesman.agap.ui.screens.home
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.travelingsalesman.agap.ui.components.BottomBarRise
 import android.content.Intent
 import android.Manifest
 import android.net.Uri
@@ -44,6 +46,8 @@ fun HomeScreen(
     onNavigateToReport: () -> Unit = {},
     onNavigateToCheckIn: () -> Unit = {},
     onNavigateToNotifications: () -> Unit = {},
+    scrollToTop: Boolean = false,
+    onScrolledToTop: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
@@ -51,6 +55,10 @@ fun HomeScreen(
     val checkInTimer by viewModel.checkInTimer.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showRelayDetails by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    LaunchedEffect(scrollToTop) {
+        if (scrollToTop) try { listState.animateScrollToItem(0) } finally { onScrolledToTop() }
+    }
 
     var hasLocationPermission by remember {
         mutableStateOf(hasAnyLocationPermission(context))
@@ -197,12 +205,13 @@ fun HomeScreen(
                 .padding(innerPadding)
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.widthIn(max = 600.dp).fillMaxSize().align(Alignment.TopCenter),
                 contentPadding = PaddingValues(
                     start = AgapSpacing.xl,
                     end = AgapSpacing.xl,
-                    top = AgapSpacing.xl,
-                    bottom = AgapSpacing.xxl
+                    top = AgapSpacing.md,
+                    bottom = AgapSpacing.xxl + BottomBarRise
                 ),
                 verticalArrangement = Arrangement.spacedBy(AgapSpacing.lg)
             ) {

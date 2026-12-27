@@ -136,7 +136,7 @@ internal fun JoystickSafetyFooter(isLoading: Boolean, isPreview: Boolean) {
         Text(when {
             isLoading -> "Sending your alert. Wait for a delivery update."
             isPreview -> "Preview only. Sign in to send an alert."
-            else -> "Tapping a type only selects it. After you release, you have 5 seconds to cancel."
+            else -> "After you release, you have 5 seconds to cancel."
         },
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f, fill = false))
