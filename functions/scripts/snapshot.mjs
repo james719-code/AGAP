@@ -106,6 +106,9 @@ export async function exportPostgres(client) {
   }
 }
 
+// Filled by the Supabase migrations. Listed so that rows are deleted before the ones they refer to.
+const standardCatalogs = ['predefined_messages', 'emergency_types'];
+
 export async function importPostgres(client, input, { replace = false } = {}) {
   const snapshot = validateSnapshot(input);
   const tx = await client.connect();
@@ -115,11 +118,13 @@ export async function importPostgres(client, input, { replace = false } = {}) {
     await tx.query(`LOCK TABLE ${allTables} IN ACCESS EXCLUSIVE MODE`);
     if (replace) await tx.query(`TRUNCATE ${allTables} RESTART IDENTITY`);
     else {
-      for (const table of Object.keys(schema)) {
+      for (const table of Object.keys(schema).filter((name) => !standardCatalogs.includes(name))) {
         if ((await tx.query(`SELECT 1 FROM agap.${quote(table)} LIMIT 1`)).rows.length) {
           throw new Error('PostgreSQL is not empty. Freeze writes and use --replace only after backing it up.');
         }
       }
+      // A new database starts with the standard lists; the snapshot brings its own.
+      for (const table of standardCatalogs) await tx.query(`DELETE FROM agap.${quote(table)}`);
     }
     await tx.query('SET CONSTRAINTS ALL DEFERRED');
     for (const [table, sequence] of Object.entries(snapshot.sequences)) {

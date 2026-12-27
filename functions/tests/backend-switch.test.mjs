@@ -279,3 +279,20 @@ test('gateway forwards quota errors without changing the write destination', asy
   await client(gateway, 'supabase')('/api/v1/incident-reports', 'POST', { report_uuid: 'test' }, 'session', 429);
   assert.deepEqual(calls, ['postgres.example']);
 });
+
+test('a new PostgreSQL database has the replies built into the Android app', async (t) => {
+  const pg = await (await postgresPool(t)).connect();
+  const phone = JSON.parse(readFileSync(
+    new URL('../../android/app/src/main/assets/agap/catalogs.json', import.meta.url), 'utf8'));
+  const read = async (table) => (await pg.query(
+    `SELECT id, code, protocol_code FROM agap.${table} WHERE is_active = 1 ORDER BY id`, [])).rows
+    .map((row) => ({ id: Number(row.id), code: row.code, protocol_code: Number(row.protocol_code) }));
+  const same = (items) => items.map(({ id, code, protocol_code }) => ({ id, code, protocol_code }));
+
+  assert.deepEqual((await read('predefined_messages')).slice(0, 7), same(phone.predefined_messages));
+  assert.deepEqual(await read('emergency_types'), same(phone.emergency_types));
+
+  const { rows } = await pg.query(`INSERT INTO agap.predefined_messages (code, message_en, message_type)
+    VALUES ('ADDED_LATER', 'Added by an administrator', 'STATUS') RETURNING id`, []);
+  assert.equal(Number(rows[0].id), (await read('predefined_messages')).length);
+});
