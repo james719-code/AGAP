@@ -204,7 +204,8 @@ class TelemetryRepositoryImpl @Inject constructor(
     private fun MeshDeliveryEventEntity.toUploadDto(): MeshDeliveryEventUploadDto {
         return MeshDeliveryEventUploadDto(
             packetHash = packetHash,
-            packetType = packetType,
+            // A relayed reply is stored with its code, as in "STATUS:6". The server knows only "STATUS".
+            packetType = packetType.substringBefore(':'),
             eventType = eventType,
             deviceIdentifier = deviceIdentifier,
             latitude = latitude,
