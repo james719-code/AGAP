@@ -264,4 +264,12 @@ For the complete Go API route registry, seed credentials, and embedded dev-only 
 
 ## License & Acknowledgments
 
+**Copyright © 2026 The Fellowship (Traveling Salesman) and AGAP contributors. All rights reserved.**
+
+This repository is public for viewing, but AGAP is **not open source**. You need written permission from the copyright holders to copy, modify, distribute or use its code and assets, except where GitHub's terms or applicable law already allow it. See [LICENSE](LICENSE) for the full terms.
+
+Third-party libraries, fonts and map data keep their own licences. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the ODbL.
+
+AGAP does not replace official emergency services, and alert delivery is not guaranteed.
+
 Developed by **The Fellowship (Traveling Salesman)**. AGAP is an independent emergency assistance project dedicated to ensuring no cry for help goes unheard.

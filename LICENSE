@@ -1,0 +1,38 @@
+AGAP - Accelerated Geolocation-based Assistance and Protection
+
+Copyright (c) 2026 The Fellowship (Traveling Salesman) and AGAP contributors.
+All rights reserved.
+
+1. No licence to reuse
+
+   The source code, documentation, designs, logos and other original material
+   in this repository ("AGAP") are made available for viewing only. Except as
+   set out in sections 2 and 3, or with prior written permission from the
+   copyright holders, you may not copy, modify, distribute, sublicense, sell
+   or use AGAP, in whole or in part.
+
+2. Rights that are not affected
+
+   Nothing here limits rights granted by the GitHub Terms of Service to view
+   and fork public repositories on GitHub, or rights that applicable law does
+   not allow to be excluded.
+
+   You may install and use, for its intended purpose, an official AGAP
+   application released by the copyright holders. You may not modify,
+   resell or redistribute it.
+
+3. Third-party material
+
+   Third-party libraries, fonts, map data and other material remain the
+   property of their respective owners and are governed by their own licences,
+   not by this file. See THIRD_PARTY_NOTICES.md. Nothing here restricts rights
+   granted by those licences.
+
+4. No warranty
+
+   AGAP IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+   INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE
+   AND NON-INFRINGEMENT. AGAP DOES NOT REPLACE OFFICIAL EMERGENCY SERVICES, AND
+   DELIVERY OF AN ALERT IS NOT GUARANTEED. TO THE EXTENT PERMITTED BY LAW, THE
+   COPYRIGHT HOLDERS ARE NOT LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY
+   ARISING FROM AGAP OR ITS USE.
