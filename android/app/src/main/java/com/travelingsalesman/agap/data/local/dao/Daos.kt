@@ -414,8 +414,10 @@ interface PredefinedMessageDao {
 
     @Transaction
     suspend fun replaceMessages(messages: List<PredefinedMessageEntity>) {
+        // A server that was never given a catalog must not leave responders without replies.
+        if (messages.isEmpty()) return
         deleteAll()
-        if (messages.isNotEmpty()) insertMessages(messages)
+        insertMessages(messages)
     }
 }
 
