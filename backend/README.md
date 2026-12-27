@@ -1,5 +1,12 @@
 # AGAP Backend — Go Telemetry & Dispatch Engine
 
+> [!NOTE]
+> **Backup plan, paused as of 27 December 2026.** AGAP runs on the hosted API in `functions/`. This server is kept working but gets no new features for now. The SQL files in `internal/repository/sqlite/migrations/` are still in use, because the hosted API builds its schema from them. See [AGENTS.md](../AGENTS.md).
+
+## Behind the hosted API
+
+List hosted features this server does not have, one per line. None recorded yet.
+
 The AGAP backend is a high-performance Go ingestion engine designed to process emergency telemetry packets, perform transport token deduplication, route incidents by emergency classification type, manage rescue unit dispatching, handle gateway minimal-to-full report enrichment, and stream real-time emergency events to the GIS Command Center Dashboard over WebSocket.
 
 ---

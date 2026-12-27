@@ -17,6 +17,8 @@ Note: BLE v2 transport packets use CRC-16/CCITT-FALSE for corruption detection o
 
 ## 2. Update Both Implementations Together
 
+Self-hosting is paused (see `AGENTS.md`), but the Go codec shares these test vectors. Update it only when the wire format changes, not for relay or queue behaviour.
+
 - **Go backend (`backend/internal/domain/`):**
   - `ble_codec.go` and `ble_codec_test.go`
   - `compact_telemetry.go` and `compact_telemetry_test.go`

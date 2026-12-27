@@ -2,6 +2,18 @@
 
 Single source of truth for AI coding agents working in this repository (Claude Code, Gemini CLI / Antigravity CLI, OpenAI Codex CLI, DeepSeek Harness). Keep tool-specific wrappers minimal and do not duplicate these rules elsewhere.
 
+## Current Direction: Hosted First, Self-Hosting Paused
+
+As of 27 December 2026, AGAP runs on the hosted API (`functions/`). Self-hosting (the Go server in `backend/` and the scripts in `deploy/`) is a **backup plan** and will not be used for a while. Unless the user asks for self-hosting work:
+
+- Build and fix server features in `functions/` only. Do not add or port them to the Go code, and do not suggest self-hosting as the next step.
+- Do not delete or break the Go backend. It must still build, so it can be used if the plan changes.
+- **Still add SQLite migrations in `backend/internal/repository/sqlite/migrations/`.** The hosted API and its tests build their schema from that folder.
+- This overrides instructions elsewhere, including skills, to keep Go and hosted behaviour the same. If the Go server falls behind, add one line under "Behind the hosted API" in `backend/README.md`.
+- Run the Go checks only when you change files in `backend/`.
+
+Only the user can end this pause. Update this section when they do.
+
 ## Project Overview
 
 AGAP (Accelerated Geolocation-based Assistance and Protection) is a dual-channel emergency assistance platform that routes SOS alerts over HTTP/WebSocket when online and via a compact 21-byte BLE store-and-forward mesh when offline.

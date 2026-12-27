@@ -16,7 +16,8 @@ description: Modify AGAP's canonical hosted API handlers in functions/shared/, r
 
 ## 2. Check Parity & Compatibility
 
-- If the route contract (path, HTTP method, payload, status code, or authorization rule) changed, keep `backend/internal/handler/` and `backend/internal/service/` consistent so Go and hosted runtimes do not diverge.
+- **Self-hosting is paused (see `AGENTS.md`).** Do not port changes to Go unless the user asks; note the gap in `backend/README.md` instead.
+- Only when the user asks for Go parity: if the route contract (path, HTTP method, payload, status code, or authorization rule) changed, keep `backend/internal/handler/` and `backend/internal/service/` consistent so Go and hosted runtimes do not diverge.
 - Preserve ownership scoping (`CITIZEN` vs. `RESPONDER` vs. `ADMIN`), idempotent UUID handling where already supported, and non-default secret/origin validation.
 - If a schema change is required, follow the `add-db-migration` skill rather than editing applied migrations.
 

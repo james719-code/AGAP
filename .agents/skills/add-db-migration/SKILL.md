@@ -7,9 +7,11 @@ description: Add forward-only database migrations safely across AGAP's Go SQLite
 
 All AGAP migrations are **forward-only**. Never edit an already applied migration file or generated Room schema JSON.
 
-## 1. Go Backend SQLite (`backend/internal/repository/sqlite/migrations/`)
+## 1. Shared SQLite (`backend/internal/repository/sqlite/migrations/`)
 
-1. List existing files first. The directory has a **duplicate `026_*` prefix** (`026_mark_demo_incidents.sql`, `026_responder_dispatch_availability.sql`); pick the next unused sequential 3-digit prefix (currently `037_<snake_case>.sql`).
+Still required while self-hosting is paused (see `AGENTS.md`): the hosted API builds its schema from this folder. The Go code itself does not need to use the new schema.
+
+1. List existing files first. The directory has a **duplicate `026_*` prefix** (`026_mark_demo_incidents.sql`, `026_responder_dispatch_availability.sql`); pick the next unused sequential 3-digit prefix (currently `039_<snake_case>.sql`).
 2. `backend/internal/repository/sqlite/db.go` embeds `migrations/*.sql` and tracks applied filenames in `schema_migrations`.
 3. `functions/scripts/sqlite.mjs` applies the same SQLite migrations sorted lexicographically before applying `functions/shared/hosted-schema.sql`. If your migration rebuilds a table with `PRAGMA foreign_keys = OFF`, keep that pragma explicit so `sqlite.mjs` detects it and toggles foreign keys around the transaction.
 4. Note: `scripts/ci/detect-changes.mjs` routes any change under `backend/internal/repository/sqlite/migrations/` to the `hosted` CI job.
@@ -17,7 +19,7 @@ All AGAP migrations are **forward-only**. Never edit an already applied migratio
 ## 2. Hosted API & Supabase Postgres (`functions/`)
 
 - **Hosted-only tables** (sessions, login attempts): update `functions/shared/hosted-schema.sql` (uses SQLite-compatible DDL).
-- **Supabase Postgres schema changes**: add a **new** timestamped migration in `functions/supabase/supabase/migrations/` using `YYYYMMDDHHMMSS_<name>.sql` (latest: `20261122000100_agap_api_search_path.sql`).
+- **Supabase Postgres schema changes**: add a **new** timestamped migration in `functions/supabase/supabase/migrations/` using `YYYYMMDDHHMMSS_<name>.sql` (latest: `20261227000200_check_in_timers.sql`).
   - Target the `agap` schema (keep `SET search_path = agap, public;` / `RESET search_path;` as appropriate).
   - Do not blindly overwrite existing applied migrations with output from `functions/scripts/postgres-schema.mjs`; use that script only as a reference for SQLite-to-Postgres type mappings (`INTEGER`/`BOOLEAN` -> `BIGINT`, `DATETIME` -> `TEXT`, `REAL` -> `DOUBLE PRECISION`, `window` quoted).
 - If you edited any `functions/shared/*.mjs` file alongside the schema change, run `npm --prefix functions run prepare:deploy`.
