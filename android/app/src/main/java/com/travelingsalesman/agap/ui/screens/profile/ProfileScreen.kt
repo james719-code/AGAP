@@ -55,6 +55,23 @@ fun ProfileScreen(
     var showTerms by rememberSaveable { mutableStateOf(false) }
     var showAbout by rememberSaveable { mutableStateOf(false) }
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
+    var showCheckInWarning by rememberSaveable { mutableStateOf(false) }
+    if (showCheckInWarning) {
+        AlertDialog(
+            onDismissRequest = { showCheckInWarning = false },
+            title = { Text("Your check-in timer is still running") },
+            text = { Text(com.travelingsalesman.agap.ui.screens.checkin.SIGN_OUT_WARNING) },
+            confirmButton = {
+                Button(onClick = { showCheckInWarning = false }) { Text("Stay signed in") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showCheckInWarning = false
+                    viewModel.logout()
+                }) { Text("Log out anyway") }
+            }
+        )
+    }
     val closeLocalSubpage = {
         when {
             showTerms -> showTerms = false
@@ -298,7 +315,9 @@ fun ProfileScreen(
 
                 // Logout Button
                 OutlinedButton(
-                    onClick = viewModel::logout,
+                    onClick = {
+                        if (viewModel.isCheckInRunning()) showCheckInWarning = true else viewModel.logout()
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp),

@@ -69,8 +69,14 @@ class ProfileViewModel @Inject constructor(
     private val relayScheduler: BleRelayScheduler,
     @Suppress("unused") private val userProfileRepository: UserProfileRepository,
     private val preferencesManager: EmergencyPreferencesManager,
-    private val authTokenManager: AuthTokenManager
+    private val authTokenManager: AuthTokenManager,
+    private val checkInManager: com.travelingsalesman.agap.core.checkin.CheckInManager
 ) : ViewModel() {
+
+    /** Signing out while this runs would leave the SOS unsent until the next sign-in. */
+    fun isCheckInRunning(): Boolean = checkInManager.timer.value?.let {
+        it.status != com.travelingsalesman.agap.core.checkin.CheckInStatus.RAISED
+    } ?: false
 
     private val _uiState = MutableStateFlow(ProfileUiState())
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()

@@ -554,7 +554,10 @@ fun CitizenProfileScreen(
             },
             title = { Text("Log out of AGAP?") },
             text = {
-                Text("You will need to sign in again to access your account and synchronized profile.")
+                Text(
+                    if (viewModel.isCheckInRunning()) com.travelingsalesman.agap.ui.screens.checkin.SIGN_OUT_WARNING
+                    else "You will need to sign in again to access your account and synchronized profile."
+                )
             },
             confirmButton = {
                 Button(
