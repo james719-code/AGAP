@@ -27,7 +27,7 @@ AGAP handles this with two communication lanes and two supported backend deploym
 
 - **Primary Lane (Online Mode):** Direct HTTP/WebSocket reporting over cellular data or Wi-Fi.
 - **Fallback Lane (Offline Mode):** Compact 21-byte BLE Protocol v2 distress frames (binary E7 coordinates, emergency classification, location source, CRC-16) hop phone-to-phone with TTL expiration, hop caps, and persistent deduplication until reaching a responder or internet gateway.
-- **Primary Hosted Backend:** **Vercel** serves the React Command Center, **Cloudflare Workers** provides the public API gateway, and **Supabase Postgres** runs the primary API and database (with an optional **Netlify + Firebase Firestore** standby). See [Hosted Deployment Runbook](docs/deployment/hosted-deployment.md).
+- **Primary Hosted Backend:** **Cloudflare Pages** serves the React Command Center, **Cloudflare Workers** provides the public API gateway, and **Supabase Postgres** runs the primary API and database (with an optional **Netlify + Firebase Firestore** standby). See [Hosted Deployment Runbook](docs/deployment/hosted-deployment.md).
 - **Optional Self-Hosted Backend:** A standalone **Go + SQLite** server (`backend/`) with WebSocket live updates and an embedded dev-only `/info` API & DB explorer. See [Backend README](backend/README.md) and [Self-Hosted Deployment Guide](docs/deployment/backend-deployment-and-api-explorer.md).
 
 ---
@@ -214,7 +214,7 @@ Browse the full documentation index at [docs/README.md](docs/README.md).
 
 ## Developer Setup & Quick Start
 
-GitHub Actions tests and publishes Android APKs and selectively deploys Vercel, Supabase, and Cloudflare. See [docs/deployment/ci-cd.md](docs/deployment/ci-cd.md) and [docs/deployment/hosted-deployment.md](docs/deployment/hosted-deployment.md) for hosted setup.
+GitHub Actions tests and publishes Android APKs and selectively deploys Supabase and Cloudflare. See [docs/deployment/ci-cd.md](docs/deployment/ci-cd.md) and [docs/deployment/hosted-deployment.md](docs/deployment/hosted-deployment.md) for hosted setup.
 
 ### Prerequisites
 

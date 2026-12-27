@@ -4,3 +4,9 @@ publish = "frontend/dist"
 
 [build.environment]
 NODE_VERSION = "22"
+
+# Direct links to pages load the app.
+[[redirects]]
+from = "/*"
+to = "/index.html"
+status = 200

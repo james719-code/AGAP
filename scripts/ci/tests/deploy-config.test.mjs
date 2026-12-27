@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { productionConfig, resolveVercelProject, validate, vercelName } from '../deploy-config.mjs';
+import { productionConfig, validate, webOrigin, webProject } from '../deploy-config.mjs';
 
 const env = {
   AGAP_API_URL: 'https://agap-gateway.example.workers.dev/api/v1',
-  AGAP_ALLOWED_ORIGINS: 'https://agap-bicol.vercel.app',
+  AGAP_ALLOWED_ORIGINS: 'https://agap-ph.pages.dev,https://agap-bicol.vercel.app',
   SUPABASE_PROJECT_ID: 'abcdefghijklmnopqrst',
-  VERCEL_TOKEN: 'test-only', VERCEL_ORG_ID: 'team_test',
+  CLOUDFLARE_API_TOKEN: 'test-only', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32),
 };
 
-test('production config derives Vercel project and validates gateway URL', () => {
-  assert.equal(vercelName(env), 'agap-bicol');
+test('production config reads the website address and validates gateway URL', () => {
+  assert.equal(webOrigin(productionConfig(env)), 'https://agap-ph.pages.dev');
   assert.equal(productionConfig(env).backend, 'supabase');
   assert.throws(() => productionConfig({ ...env, AGAP_API_URL: 'https://example.com' }), /api\/v1/);
   assert.throws(() => productionConfig({ ...env, AGAP_ALLOWED_ORIGINS: 'https://agap-bicol.vercel.app/' }), /trailing slash/);
@@ -19,7 +20,10 @@ test('production config derives Vercel project and validates gateway URL', () =>
 test('deploy preflight rejects missing secrets only for affected provider', () => {
   assert.doesNotThrow(() => validate({ ...env, DEPLOY_WEB: 'true' }));
   assert.throws(() => validate({ ...env, DEPLOY_SUPABASE: 'true' }), /SUPABASE_ACCESS_TOKEN/);
-  assert.throws(() => validate({ ...env, DEPLOY_CLOUDFLARE: 'true' }), /CLOUDFLARE_API_TOKEN/);
+  assert.throws(() => validate({ ...env, DEPLOY_CLOUDFLARE: 'true' }), /AGAP_GATEWAY_SECRET/);
+  for (const target of ['DEPLOY_WEB', 'DEPLOY_CLOUDFLARE']) {
+    assert.throws(() => validate({ ...env, CLOUDFLARE_API_TOKEN: '', [target]: 'true' }), /CLOUDFLARE_API_TOKEN/);
+  }
 });
 
 test('Supabase deploy requires matching project, application role, TLS CA, and gateway secret', () => {
@@ -33,43 +37,19 @@ test('Supabase deploy requires matching project, application role, TLS CA, and g
   assert.throws(() => validate({ ...hosted, AGAP_GATEWAY_SECRET: 'short' }), /at least 32/);
 });
 
-test('Vercel first deploy creates an unlinked project after a 404; retry reuses it', async () => {
-  const calls = [];
-  const project = { id: 'prj_test123', name: 'agap-bicol' };
-  const request = async (url, init) => {
-    calls.push({ url, init });
-    return calls.length === 1 ? new Response(null, { status: 404 }) : Response.json(project);
-  };
-  assert.deepEqual(await resolveVercelProject(env, request), project);
-  assert.equal(calls[1].init.method, 'POST');
-  assert.deepEqual(JSON.parse(calls[1].init.body), { name: 'agap-bicol', framework: 'vite' });
-  assert.deepEqual(await resolveVercelProject(env, async () => Response.json(project)), project);
+test('website is only published at an address the API accepts', () => {
+  const web = (origins) => () => validate({ ...env, DEPLOY_WEB: 'true', AGAP_ALLOWED_ORIGINS: origins });
+  assert.throws(web('https://agap-bicol.vercel.app'), /Cloudflare website/);
+  assert.throws(web('https://agap-bicol.vercel.app,https://agap-ph.pages.dev'), /Cloudflare website/);
+  assert.throws(web('https://another-name.pages.dev'), /Cloudflare website/);
+  assert.doesNotThrow(web('https://agap.example'));
 });
 
-test('Vercel authorization errors and missing configured IDs never create projects', async () => {
-  for (const [settings, status] of [[env, 401], [{ ...env, VERCEL_PROJECT_ID: 'prj_missing' }, 404]]) {
-    const calls = [];
-    await assert.rejects(resolveVercelProject(settings, async (_url, init) => {
-      calls.push(init);
-      return new Response(null, { status });
-    }), /lookup failed/);
-    assert.equal(calls.length, 1);
-  }
-});
-
-test('Vercel whitespace-only ID and name are treated as unset for first deployment', async () => {
-  const project = { id: 'prj_test123', name: 'agap-bicol' };
-  const calls = [];
-  assert.deepEqual(await resolveVercelProject({ ...env, VERCEL_PROJECT_ID: ' \t ', VERCEL_PROJECT_NAME: ' ' }, async (url, init) => {
-    calls.push({ url, init });
-    return calls.length === 1 ? new Response(null, { status: 404 }) : Response.json(project);
-  }), project);
-  assert.match(calls[0].url, /\/v9\/projects\/agap-bicol\?/);
-  assert.equal(calls[1].init.method, 'POST');
-});
-
-test('Vercel preflight detects malformed IDs, and creation errors are distinct from lookup errors', async () => {
-  assert.throws(() => validate({ ...env, DEPLOY_WEB: 'true', VERCEL_PROJECT_ID: 'placeholder' }), /VERCEL_PROJECT_ID/);
-  assert.doesNotThrow(() => validate({ ...env, DEPLOY_WEB: 'true', VERCEL_PROJECT_ID: '  ' }));
-  await assert.rejects(resolveVercelProject(env, async () => new Response(null, { status: 404 })), /creation failed/);
+test('the workflow publishes to the project whose address is checked', () => {
+  const workflow = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const projects = [...workflow.matchAll(/--project-name (\S+)/g)].map((match) => match[1]);
+  assert.ok(projects.length);
+  assert.deepEqual([...new Set(projects)], [webProject]);
+  // Pages treats a functions/ folder where it runs as server code, and the root one is the hosted API.
+  assert.match(workflow, /working-directory: frontend\n(?:(?!- name:).*\n)*?.*pages deploy dist /);
 });

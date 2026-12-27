@@ -67,7 +67,7 @@ export function changedPaths(eventName, event, cwd = process.cwd()) {
 export function classifyPaths(paths) {
   return {
     android: paths.some((path) => path.startsWith('android/')),
-    web: paths.some((path) => path.startsWith('frontend/') || path === 'vercel.json' || path === 'netlify.toml'),
+    web: paths.some((path) => path.startsWith('frontend/') || path === 'netlify.toml'),
   };
 }
 

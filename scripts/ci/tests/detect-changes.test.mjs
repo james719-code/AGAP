@@ -40,7 +40,7 @@ for (const [name, paths, expected] of [
   ['Android only', ['android/app/src/main/Main.kt', 'android/gradle/libs.versions.toml'], { android: true, web: false }],
   ['web only', ['frontend/src/App.tsx', 'frontend/package-lock.json'], { android: false, web: true }],
   ['both applications', ['android/gradlew', 'frontend/public/favicon.svg'], { android: true, web: true }],
-  ['Vercel settings', ['vercel.json'], { android: false, web: true }],
+  ['Netlify settings', ['netlify.toml'], { android: false, web: true }],
   ['unrelated changes', ['README.md', 'docs/data-sync.md', 'backend/main.go', 'functions/index.ts', '.github/workflows/ci.yml', 'scripts/ci/detect-changes.mjs'], { android: false, web: false }],
   ['similar directory names', ['android-other/file', 'frontend-backup/file', 'docs/android/file'], { android: false, web: false }],
   ['no changes', [], { android: false, web: false }],
