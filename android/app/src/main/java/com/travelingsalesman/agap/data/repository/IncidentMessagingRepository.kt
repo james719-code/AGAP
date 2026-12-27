@@ -585,8 +585,13 @@ class IncidentMessagingRepository @Inject constructor(
             .toLongOrNull()
             ?.let { return it }
 
-        // Offline / relayed incident:
-        // resolve the eventual server ID through its packet hash.
+        // An SOS that arrived over Bluetooth keeps its local ID after the server
+        // accepts it, with the server ID saved beside it.
+        incidentDao.getIncidentById(payload.incidentKey)
+            ?.messageServerId()
+            ?.let { return it }
+
+        // Otherwise find the server's copy through the packet hash.
         val packetHash = payload.packetHash
             ?.trim()
             ?.takeIf { it.isNotEmpty() }

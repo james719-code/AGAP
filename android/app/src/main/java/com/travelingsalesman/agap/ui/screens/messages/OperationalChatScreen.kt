@@ -71,7 +71,7 @@ fun OperationalChatScreen(
     Scaffold(
         topBar = {
             AgapTopBar(
-                title = activeContact?.title ?: "OPERATIONAL CONVERSATION",
+                title = activeContact?.title ?: "Messages",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )
@@ -85,7 +85,7 @@ fun OperationalChatScreen(
                 .padding(innerPadding)
         ) {
             // Header: Field Responder Channel Selector
-            if (uiState.contacts.isNotEmpty()) {
+            if (uiState.contacts.size > 1) {
                 Surface(
                     color = cardBg,
                     modifier = Modifier
@@ -110,22 +110,12 @@ fun OperationalChatScreen(
                                     .padding(end = AgapSpacing.xs)
                             )
                             Text(
-                                text = "FIELD RESPONDER CHANNELS",
+                                text = if (isResponder) "Your assignments" else "Responder units",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = textColor
                             )
                         }
-
-                        Text(
-                            text = "Select a channel below to view conversation timeline & send operational updates:",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = subTextColor,
-                            modifier = Modifier.padding(
-                                horizontal = AgapSpacing.lg,
-                                vertical = AgapSpacing.xs
-                            )
-                        )
 
                         Spacer(modifier = Modifier.height(AgapSpacing.xs))
 
@@ -171,18 +161,9 @@ fun OperationalChatScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = textColor
                                 )
-                                if (contact.incidentType != null) {
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "(${contact.incidentType.uppercase()})",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = RedPrimary,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
                             }
                             Text(
-                                text = contact.subtitle,
+                                text = contact.details(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = subTextColor,
                                 maxLines = 1,
@@ -201,7 +182,7 @@ fun OperationalChatScreen(
                                 )
                             ) {
                                 Text(
-                                    text = "DETAILS",
+                                    text = "Details",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -233,9 +214,9 @@ fun OperationalChatScreen(
                             Spacer(Modifier.height(AgapSpacing.sm))
                             Text(
                                 text = if (activeContact?.incidentId != null) {
-                                    "No operational messages transmitted on this channel yet."
+                                    "No messages yet. Pick a reply below to send the first one."
                                 } else {
-                                    "No active incident assigned to this responder channel."
+                                    "This unit has no active incident."
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = subTextColor,
@@ -274,7 +255,7 @@ fun OperationalChatScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "PREDEFINED OPERATIONAL REPLY",
+                            text = "Send a reply",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = textColor
@@ -295,7 +276,7 @@ fun OperationalChatScreen(
                     if (!canSend) {
                         Text(
                             text = if (uiState.activeIncident == null) {
-                                "Channel read-only: assign a unit to an active incident to enable operational chat."
+                                "You can send messages once this unit has an active incident."
                             } else {
                                 "Operational messaging is reserved for command & field responders."
                             },
@@ -314,7 +295,7 @@ fun OperationalChatScreen(
                                 Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = subTextColor)
                                 Spacer(Modifier.width(AgapSpacing.sm))
                                 Text(
-                                    text = "No cached reply catalog available offline.",
+                                    text = "Connect to the internet once to load the replies.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = subTextColor
                                 )
@@ -344,7 +325,7 @@ fun OperationalChatScreen(
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = "${choice.messageType} • Code ${choice.protocolCode}",
+                                            text = replyTypeLabel(choice.messageType),
                                             fontSize = 9.sp,
                                             color = subTextColor
                                         )
@@ -357,6 +338,12 @@ fun OperationalChatScreen(
             }
         }
     }
+}
+
+private fun replyTypeLabel(type: String): String = when (type.uppercase()) {
+    "ACK" -> "Confirms you got it"
+    "STATUS" -> "Status update"
+    else -> type.replace('_', ' ').lowercase().replaceFirstChar { it.titlecase() }
 }
 
 @Composable
@@ -413,7 +400,7 @@ private fun OperationalChannelChipCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = contact.subtitle,
+                    text = contact.details(),
                     style = MaterialTheme.typography.labelSmall,
                     color = subTextColor,
                     maxLines = 1,
@@ -458,10 +445,6 @@ private fun ChatBubble(message: IncidentMessageEntity, currentUserId: Long?) {
                         append(message.senderName)
                         append(" • ")
                         append(message.senderRole)
-                        if (message.predefinedCode != null) {
-                            append(" • Code ")
-                            append(message.predefinedCode)
-                        }
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -481,13 +464,13 @@ private fun ChatBubble(message: IncidentMessageEntity, currentUserId: Long?) {
                     ) {
                         Icon(
                             imageVector = if (isMesh) Icons.AutoMirrored.Outlined.BluetoothSearching else Icons.Outlined.Cloud,
-                            contentDescription = if (isMesh) "BLE Mesh" else "Online",
+                            contentDescription = null,
                             tint = if (isMesh) AgapStatus.info else GreenOnline,
                             modifier = Modifier.size(11.dp)
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(
-                            text = if (isMesh) "BLE MESH" else "ONLINE",
+                            text = if (isMesh) "Nearby phones" else "Internet",
                             style = MaterialTheme.typography.labelSmall,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,

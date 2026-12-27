@@ -65,9 +65,9 @@ fun OperationalMessagesScreen(
         topBar = {
             AgapTopBar(
                 title = when {
-                    isAdmin -> "RESPONDER CHANNELS"
-                    isResponder -> "MY COMMAND CHANNELS"
-                    else -> "OPERATIONAL MESSAGES"
+                    isAdmin -> "Messages"
+                    isResponder -> "Messages with Command"
+                    else -> "Messages"
                 },
                 showBackButton = showBackButton,
                 onBackClick = onNavigateBack
@@ -187,6 +187,13 @@ fun OperationalMessagesScreen(
     }
 }
 
+/** Adds the emergency type when the subtitle does not already name it. */
+internal fun OperationalContactItem.details(): String {
+    val type = incidentType ?: return subtitle
+    return if (subtitle.contains(type, ignoreCase = true)) subtitle
+    else "${type.lowercase().replaceFirstChar { it.titlecase() }} • $subtitle"
+}
+
 @Composable
 private fun OperationalContactCard(
     contact: OperationalContactItem,
@@ -240,21 +247,12 @@ private fun OperationalContactCard(
                             fontWeight = FontWeight.Bold,
                             color = textColor
                         )
-                        if (contact.incidentType != null) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "(${contact.incidentType})",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = RedPrimary,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
                     }
 
                     Spacer(modifier = Modifier.height(2.dp))
 
                     Text(
-                        text = contact.subtitle,
+                        text = contact.details(),
                         style = MaterialTheme.typography.bodySmall,
                         color = subTextColor
                     )

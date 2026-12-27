@@ -22,13 +22,16 @@ import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -58,7 +61,35 @@ data class OperationalChatUiState(
     val feedbackMessage: String? = null
 )
 
+private fun OperationalChatUiState.isAssignedTo(incident: IncidentEntity): Boolean {
+    val serverId = incident.serverIncidentId ?: incident.incidentId.toLongOrNull()
+    return serverId != null && serverId in responderIncidentIds
+}
+
+/** The incident whose messages this account may read right now, or null. */
+internal fun OperationalChatUiState.readableIncidentKey(): String? {
+    val incident = activeIncident ?: return null
+    val allowed = when (userRole.uppercase()) {
+        "ADMIN" -> true
+        "RESPONDER" -> isAssignedTo(incident)
+        else -> false
+    }
+    return incident.incidentId.takeIf { allowed && it.isNotBlank() }
+}
+
+/**
+ * Messages of the readable incident. The incident and the permission come from the same state, so
+ * messages appear whichever of the two arrives last.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
+internal fun readableMessages(
+    states: Flow<OperationalChatUiState>,
+    observe: (String) -> Flow<List<IncidentMessageEntity>>
+): Flow<List<IncidentMessageEntity>> = states
+    .map { it.readableIncidentKey() }
+    .distinctUntilChanged()
+    .flatMapLatest { key -> if (key == null) flowOf(emptyList()) else observe(key) }
+
 @HiltViewModel
 class OperationalChatViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -76,7 +107,6 @@ class OperationalChatViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(OperationalChatUiState())
     val uiState: StateFlow<OperationalChatUiState> = _uiState.asStateFlow()
 
-    private val activeIncidentKey = MutableStateFlow<String?>(null)
     private var autoSyncJob: Job? = null
     private var lastAdminIncidentIds: Set<Long> = emptySet()
 
@@ -180,14 +210,15 @@ class OperationalChatViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            activeIncidentKey.flatMapLatest { key ->
-                if (key.isNullOrBlank() || !canReadSelectedConversation(_uiState.value)) {
-                    flowOf(emptyList())
-                } else {
-                    incidentMessagingRepository.observeMessages(key)
-                }
-            }.collect { list ->
+            readableMessages(_uiState, incidentMessagingRepository::observeMessages).collect { list ->
                 _uiState.update { it.copy(messages = list) }
+            }
+        }
+
+        // Ask the server as soon as a conversation opens, not at the next periodic refresh.
+        viewModelScope.launch {
+            _uiState.map { it.readableIncidentKey() }.distinctUntilChanged().collectLatest { key ->
+                if (key != null) refreshCurrentMessagesNow()
             }
         }
 
@@ -198,7 +229,6 @@ class OperationalChatViewModel @Inject constructor(
         _uiState.update { state ->
             val resolvedIncidentId = contact.incidentId
             val incident = findIncident(state.activeIncidents, resolvedIncidentId)
-            updateObservedIncidentKey(incident?.incidentId ?: resolvedIncidentId)
             state.copy(
                 selectedContactId = contact.id,
                 selectedContact = contact,
@@ -238,7 +268,7 @@ class OperationalChatViewModel @Inject constructor(
                     }
                     return@launch
                 }
-                if (role == "RESPONDER" && !isResponderAssignedTo(state, incident)) {
+                if (role == "RESPONDER" && !state.isAssignedTo(incident)) {
                     _uiState.update {
                         it.copy(feedbackMessage = "This incident is no longer assigned to your unit")
                     }
@@ -289,7 +319,9 @@ class OperationalChatViewModel @Inject constructor(
         if (!networkMonitor.isOnlineNow()) return
         val state = _uiState.value
         val incident = state.activeIncident ?: return
-        if (!canReadSelectedConversation(state)) return
+        if (state.readableIncidentKey() == null) return
+        // Replies that waited for a connection go first, so the list below already includes them.
+        runCatching { incidentMessagingRepository.flushPendingReplies() }
         runCatching { incidentMessagingRepository.refreshOnlineMessages(incident) }
     }
 
@@ -392,8 +424,6 @@ class OperationalChatViewModel @Inject constructor(
             else -> false
         }
 
-        updateObservedIncidentKey(if (readable) incident?.incidentId ?: resolvedIncidentId else null)
-
         return state.copy(
             contacts = contacts,
             selectedContactId = selected?.id,
@@ -474,20 +504,6 @@ class OperationalChatViewModel @Inject constructor(
         }
     }
 
-    private fun canReadSelectedConversation(state: OperationalChatUiState): Boolean {
-        val incident = state.activeIncident ?: return false
-        return when (state.userRole.uppercase()) {
-            "ADMIN" -> true
-            "RESPONDER" -> isResponderAssignedTo(state, incident)
-            else -> false
-        }
-    }
-
-    private fun isResponderAssignedTo(state: OperationalChatUiState, incident: IncidentEntity): Boolean {
-        val serverId = incident.serverIncidentId ?: incident.incidentId.toLongOrNull()
-        return serverId != null && serverId in state.responderIncidentIds
-    }
-
     private fun currentAdminIncidentIds(): Set<Long> {
         val ids = _uiState.value.activeIncidents.mapNotNullTo(linkedSetOf()) { incident ->
             incident.serverIncidentId ?: incident.incidentId.toLongOrNull()
@@ -496,12 +512,7 @@ class OperationalChatViewModel @Inject constructor(
         return ids
     }
 
-    private fun updateObservedIncidentKey(key: String?) {
-        if (activeIncidentKey.value != key) activeIncidentKey.value = key
-    }
-
     private fun clearConversationSelection() {
-        updateObservedIncidentKey(null)
         _uiState.update {
             it.copy(
                 contacts = emptyList(),
