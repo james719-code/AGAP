@@ -10,7 +10,7 @@ AGAP (Accelerated Geolocation-based Assistance and Protection) is a dual-channel
 - `backend/`: Go `1.25.0`, Chi `v5.3.1`, JWT `v5.3.1`, Gorilla WebSocket `v1.5.3`, pure-Go SQLite `modernc.org/sqlite v1.56.0` (no CGO/GCC required).
 - `frontend/`: Node `22` (CI), React `19.2.8`, TypeScript `~6.0.2`, Vite `8.2.0`, Tailwind CSS `4.3.3`, Leaflet `1.9.4`, ESLint `10.8.0`.
 - `android/`: JDK `21`, AGP `8.9.2`, Kotlin `2.1.10`, KSP `2.1.10-1.0.30`, `compileSdk`/`targetSdk` `36`, `minSdk` `24`, Compose BOM `2024.09.00`, Hilt `2.56.1`, Room `2.7.0-alpha13`, OSMDroid `6.1.18`.
-- `functions/`: Node `>=22`, `pg 8.16.3`, `@google-cloud/firestore 9.4.1`, `@libsql/client 0.15.15`, `bcryptjs 3.0.3`. CI pins `firebase-tools@15.15.0`, `supabase@2.122.1`, `wrangler@4.165.0`, `vercel@66.2.0`.
+- `functions/`: Node `>=22`, `pg 8.16.3`, `@google-cloud/firestore 9.4.1`, `@libsql/client 0.15.15`, `bcryptjs 3.0.3`. CI pins `firebase-tools@15.15.0`, `supabase@2.122.1`, `wrangler@4.165.0`.
 - `remotion/`: Remotion `4.0.544`, React `19.3.1`, TypeScript `5.9.3`.
 
 ## Commands
@@ -31,7 +31,7 @@ Run from repository root unless noted. On Linux/macOS/CI in `android/`, replace 
 - Remotion studio: `npm --prefix remotion run dev`
 
 ### Build
-- Frontend (CI / Vercel root): `npm --prefix frontend run build -- --base=/`
+- Frontend (CI / production root): `npm --prefix frontend run build -- --base=/`
 - Frontend (default config): `npm --prefix frontend run build` (`vite.config.ts` sets `base: '/agap/'`)
 - Backend: `cd backend && go build ./cmd/server` *(not run in CI)*
 - Android debug APK: `cd android && .\gradlew.bat :app:assembleDebug`
@@ -88,7 +88,7 @@ Run from repository root unless noted. On Linux/macOS/CI in `android/`, replace 
 - **Android hosted URL validation:** When `AGAP_API_PROVIDER` is not `go`, `android/app/build.gradle.kts` fails the build unless `AGAP_API_URL` is an `https://` URL ending in `/api/v1` with no userinfo, query, or fragment.
 - **Android `offlineDebug` isolation:** Fixtures and test credentials (`test.citizen` / `test.responder` / `test.admin`) belong exclusively in `src/offlineDebug`. Never leak them into `debug` or `release`.
 - **Backend port mismatch:** `backend/internal/config/config.go` defaults `PORT` to `8080`, while `scripts/dev.ps1` / `scripts/dev.sh` / `scripts/run.ps1` / `scripts/stop.*` reference `8088` (without setting `PORT`). Rely on `config.go` (`8080`) or explicit `PORT`.
-- **Frontend Vite base path:** `frontend/vite.config.ts` defaults to `base: '/agap/'`, while Vercel/Netlify/CI build with `--base=/`. Preserve SPA fallback behavior for both root and `/agap/` deployments.
+- **Frontend Vite base path:** `frontend/vite.config.ts` defaults to `base: '/agap/'`, while Cloudflare/Netlify/CI build with `--base=/`. Preserve SPA fallback behavior for both root and `/agap/` deployments.
 - **CI path routing gaps:** `scripts/ci/detect-changes.mjs` skips `backend/` Go changes (except `backend/internal/repository/sqlite/migrations/`, which triggers `hosted`), does not run `frontend` ESLint, and triggers both `android` and `web` on `.github/workflows/` or `scripts/ci/` edits.
 - **BLE Protocol v2 parity:** Changes to packet encoding/decoding must stay consistent with `docs/protocols/ble-protocol-v2.md` and `docs/protocols/ble-protocol-v2-test-vectors.json` across `backend/internal/domain/` and `android/.../core/bluetooth/`.
 - **Production backend guards:** `ENV=production` rejects default JWT/AES secrets and wildcard CORS (`*`), and disables `/info` explorer by default. Keep `REQUIRE_TELEMETRY_HMAC` default `false` unless all clients send `X-AGAP-Signature`.
@@ -110,7 +110,7 @@ Do **not** edit directly:
 Run the checks matching the areas you touched (mirrors `.github/workflows/ci.yml` plus local-only gaps):
 
 1. **`scripts/ci/` or `.github/workflows/`:** `node --test scripts/ci/tests/*.test.mjs`
-2. **`frontend/`, `vercel.json`, or `netlify.toml`:** `npm --prefix frontend test`, `npm --prefix frontend run lint`, and `npm --prefix frontend run build -- --base=/`
+2. **`frontend/`, `functions/cloudflare/wrangler.web.toml`, or `netlify.toml`:** `npm --prefix frontend test`, `npm --prefix frontend run lint`, and `npm --prefix frontend run build -- --base=/`
 3. **`android/`:** `cd android && .\gradlew.bat :app:testDebugUnitTest :app:verifyDesignSystem :app:assembleDebug` (add `-Dorg.gradle.java.home=$JAVA_HOME` on Linux/macOS)
 4. **`functions/` or `backend/internal/repository/sqlite/migrations/`:** `npm --prefix functions run prepare:deploy`, Firestore emulator contract test command above, and `wrangler deploy --config functions/cloudflare/wrangler.gateway.toml --dry-run`
 5. **`backend/`:** `cd backend && go test ./...` and `go build ./cmd/server`

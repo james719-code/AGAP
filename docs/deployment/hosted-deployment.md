@@ -1,16 +1,15 @@
 # AGAP free-tier deployment guide
 
-**Vercel serves the Command Center. Cloudflare supplies one public API URL. Supabase runs the primary API and stores its data.** The optional standby runs on a separate Netlify site with Firebase Firestore. GitHub Actions tests and selectively deploys the hosted services and publishes Android releases.
+**Cloudflare serves the Command Center and supplies one public API URL. Supabase runs the primary API and stores its data.** The optional standby runs on a separate Netlify site with Firebase Firestore. GitHub Actions tests and selectively deploys the hosted services and publishes Android releases.
 
 ## Recommended: deployment from GitHub Actions (no local provider login)
 
-Create the Supabase project and enable the Cloudflare `workers.dev` subdomain. Create the provider tokens in your own provider accounts. Neither Vercel nor Cloudflare needs to be connected to the GitHub repository. Vercel can be initialized by the workflow, using its project name derived from the configured frontend origin.
+Create the Supabase project and enable the Cloudflare `workers.dev` subdomain. Create the provider tokens in your own provider accounts. Cloudflare does not need to be connected to the GitHub repository. The workflow creates the website Worker on its first deployment.
 
 In GitHub **Settings → Secrets and variables → Actions**, add these repository secrets:
 
 | Secret | Value |
 | --- | --- |
-| `VERCEL_TOKEN` | [Vercel access token](https://vercel.com/account/tokens) with access to the Hobby team |
 | `SUPABASE_ACCESS_TOKEN` | [Supabase personal access token](https://supabase.com/dashboard/account/tokens) |
 | `SUPABASE_DB_PASSWORD` | Owner database password (used by the migration CLI) |
 | `CLOUDFLARE_API_TOKEN` | [Cloudflare token](https://dash.cloudflare.com/profile/api-tokens) allowing Workers deployment on the selected account |
@@ -31,20 +30,17 @@ Add these repository variables (non-secret values):
 
 | Variable | Example / source |
 | --- | --- |
-| `VERCEL_ORG_ID` | Vercel Team Settings → General → Team ID |
-| `VERCEL_PROJECT_ID` | Omit/delete the variable initially. The workflow resolves or creates by project name; after creation, use the actual `prj_...` ID. |
 | `SUPABASE_PROJECT_ID` | Supabase Settings → General → Reference ID |
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Workers & Pages → Account ID |
 | `AGAP_API_URL` | `https://agap-gateway.YOUR-SUBDOMAIN.workers.dev/api/v1` |
-| `AGAP_ALLOWED_ORIGINS` | `https://agap-bicol.vercel.app` (your intended production domain, no trailing slash) |
+| `AGAP_ALLOWED_ORIGINS` | `https://agap-bicol.YOUR-SUBDOMAIN.workers.dev`. The website address must come first; separate any others with commas, with no trailing slashes. |
 | `AGAP_BACKEND` | `supabase` for primary (or `firestore` / `maintenance` when intentionally switching) |
 | `AGAP_API_PROVIDER` | Optional, defaults to `cloudflare` when API URL is set |
-| `VERCEL_PROJECT_NAME` | Optional, inferred from the `.vercel.app` origin; required if only custom domains are configured |
 | `AGAP_FIRESTORE_ORIGIN` | Optional standby function origin, required for `firestore` mode |
 
-Push to the default branch (`main`) or choose **Actions → Build, test, and deploy → Run workflow → all** for the first deployment. The workflow runs Android, frontend, and hosted contract tests before the production gate; then applies reviewed migrations, deploys Supabase, verifies its health, deploys the gateway, checks its health, deploys the tested frontend files, and publishes the APK. The Vercel project ID appears in the Actions run summary. Later pushes deploy only changed components; workflow changes trigger a full run and failed or superseded pushes are included in the next successful push's change comparison. Manual targets permit retry or intentional configuration-only redeployment; use `all` for coordinated setup and recovery. Pull requests do not deploy or receive deployment credentials.
+Push to the default branch (`main`) or choose **Actions → Build, test, and deploy → Run workflow → all** for the first deployment. The workflow runs Android, frontend, and hosted contract tests before the production gate; then applies reviewed migrations, deploys Supabase, verifies its health, deploys the gateway, checks its health, deploys the tested frontend files, and publishes the APK. Later pushes deploy only changed components; workflow changes trigger a full run and failed or superseded pushes are included in the next successful push's change comparison. Manual targets permit retry or intentional configuration-only redeployment; use `all` for coordinated setup and recovery. Pull requests do not deploy or receive deployment credentials.
 
-Schema deployment does not import existing Turso data or create an administrator account. Follow the data preparation instructions below once, using a reviewed snapshot. Do not run the manual provider deployments as well. Database migrations are forward-only; a runtime health failure stops later stages but does not undo an already-applied migration. Correct the fault and rerun or use the targeted rollback instructions. [Vercel CLI CI](https://vercel.com/guides/how-can-i-use-github-actions-with-vercel) · [Cloudflare CI](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) · [Supabase CI](https://supabase.com/docs/guides/functions/deploy)
+Schema deployment does not import existing Turso data or create an administrator account. Follow the data preparation instructions below once, using a reviewed snapshot. Do not run the manual provider deployments as well. Database migrations are forward-only; a runtime health failure stops later stages but does not undo an already-applied migration. Correct the fault and rerun or use the targeted rollback instructions. [Cloudflare CI](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) · [Supabase CI](https://supabase.com/docs/guides/functions/deploy)
 
 ## Alternative: manual provider deployment and data-migration reference
 
@@ -54,7 +50,7 @@ Start with synthetic incidents on a controlled pilot. Free-tier quotas and pause
 
 1. Create a **Supabase Free** project in **Singapore**. In the project dashboard, record the project reference from your URL and open **Connect**. You will use both the **Session pooler** and **Transaction pooler** connection strings.
 2. Create or sign in to a **Cloudflare Free** account. Enable its `workers.dev` subdomain in **Workers & Pages** when prompted. The gateway deployment will print the full hostname.
-3. Create a Vercel Hobby project using the recommended GitHub workflow, or use another static host for a manual alternative. Record the production frontend origin.
+3. Record the website address: `https://agap-bicol.YOUR-SUBDOMAIN.workers.dev`, or your own domain once it is attached to that Worker.
 4. Enable Actions on the GitHub repository. A public repository lets people download the APK without a GitHub sign-in. If you move or fork AGAP, update `frontend/src/config/android-release.json` to match the repository publishing the APK.
 5. Generate one random gateway secret and save it in your password manager. For example, run `node -p "require('node:crypto').randomBytes(32).toString('hex')"` in a private terminal. Use the **same value** in Supabase, Cloudflare, and the optional standby. Keep runtime credentials and database snapshots outside the public repository.
 
@@ -209,13 +205,12 @@ Open **GitHub repository → Settings → Secrets and variables → Actions**. A
 |---|---|---|
 | Variables | `AGAP_API_PROVIDER` | `cloudflare` |
 | Variables | `AGAP_API_URL` | `https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev/api/v1` |
-| Variables | `VERCEL_ORG_ID` | Vercel team ID |
-| Variables | `VERCEL_PROJECT_ID` | Optional project ID |
-| Secrets | `VERCEL_TOKEN` | Vercel access token |
+| Variables | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account ID |
+| Secrets | `CLOUDFLARE_API_TOKEN` | Cloudflare token with Workers deployment access |
 
 The web workflow maps the repository settings into Vite at build time. The APK release job uses GitHub’s built-in token. See the Action credentials table at the beginning of this guide for all required configuration.
 
-When the workflow is present on the default branch, open **Actions → Build, test, and deploy → Run workflow**. Choose the default branch, run **web** to publish the tested build to Vercel, and run **android** to publish `AGAP.apk`. The landing page links to the latest release asset. The workflow publishes a debug APK for pilot testing. [Run a GitHub workflow](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow) · [AGAP release workflow](ci-cd.md)
+When the workflow is present on the default branch, open **Actions → Build, test, and deploy → Run workflow**. Choose the default branch, run **web** to publish the tested build to Cloudflare, and run **android** to publish `AGAP.apk`. The landing page links to the latest release asset. The workflow publishes a debug APK for pilot testing. [Run a GitHub workflow](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow) · [AGAP release workflow](ci-cd.md)
 
 For a manual web build, put these public values in `frontend/.env.local`. GitHub-driven deployments already supply them from the Actions variables above.
 
@@ -325,6 +320,6 @@ Optional `AGAP_ROUTING_PACKAGE` belongs in the Supabase function secrets and sta
 
 ## Verify before inviting testers
 
-- Check the Worker’s `/health`. A `503` in maintenance is expected. Outside maintenance, check the active backend and its configuration, including the shared secret and Supabase CA. If Netlify works on the home page but a deep link fails, confirm the web build used `--base=/` and included `_redirects`.
-- Use the Vercel web URL to sign in as your new AGAP administrator. Register a pilot account on Android, approve it in the web app, submit a synthetic incident, and confirm both clients see the same incident. Download `AGAP.apk` from the public GitHub release to verify the published build.
+- Check the Worker’s `/health`. A `503` in maintenance is expected. Outside maintenance, check the active backend and its configuration, including the shared secret and Supabase CA. If Netlify works on the home page but a deep link fails, confirm the web build used `--base=/` and that `netlify.toml` still has the `/index.html` redirect.
+- Use the website address to sign in as your new AGAP administrator. Register a pilot account on Android, approve it in the web app, submit a synthetic incident, and confirm both clients see the same incident. Download `AGAP.apk` from the public GitHub release to verify the published build.
 - Review live usage under synthetic load. Cloudflare Workers Free allows 100,000 requests/day, Supabase Free includes 500,000 Edge Function invocations/month and 5 GB/month uncached egress, and Netlify Free shares 300 monthly credits between the sites. Netlify counts compute when the standby runs. Use the pilot targets of 8,000 API requests/day, 3 GB/month of uncached Supabase egress, and 200 Netlify credits/month. [Cloudflare limits](https://developers.cloudflare.com/workers/platform/limits/) · [Supabase limits](https://supabase.com/pricing) · [Netlify credits](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/how-credits-work/)

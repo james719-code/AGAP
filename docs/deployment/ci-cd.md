@@ -8,11 +8,11 @@ and deleted files count as changes.
 | Changed paths | Automatic work |
 | --- | --- |
 | `android/**` | Android unit tests, then an installable debug APK; successful default-branch pushes publish a GitHub release |
-| `frontend/**`, root `netlify.toml` or root `vercel.json` | Frontend tests, TypeScript checks, and Vite production build |
+| `frontend/**`, root `netlify.toml` or `functions/cloudflare/wrangler.web.toml` | Frontend tests, TypeScript checks, and Vite production build; deploy the website |
 | Both applications | Both jobs |
 | Supabase functions and shared API | PostgreSQL and Firestore contract tests; deploy Supabase API |
 | Supabase SQL migrations | Hosted tests; migrate database and deploy API |
-| `functions/cloudflare/**` | Hosted tests; deploy the gateway |
+| Other `functions/cloudflare/**` | Hosted tests; deploy the gateway |
 | Workflow and CI script changes | All tests and production targets |
 | Other paths | Routing tests |
 
@@ -20,13 +20,13 @@ All applicable test and build jobs must succeed before any deployment or release
 Production deploys automatically on default-branch pushes; pull requests and
 feature branches run checks and produce build artifacts only.
 
-## Vercel, Supabase, and Cloudflare setup
+## Supabase and Cloudflare setup
 
-Follow the [hosted deployment runbook](hosted-deployment.md) for credentials and the initial database role. The Vercel project is created without Git integration if it does not exist, and the tested Vite artifact is deployed with its SPA routing configuration. The Supabase and Cloudflare deployments use their provider tokens directly.
+Follow the [hosted deployment runbook](hosted-deployment.md) for credentials and the initial database role. The tested Vite build is published as the `agap-bicol` static-assets Worker, created on the first deployment. The first `AGAP_ALLOWED_ORIGINS` entry must be its address. The Supabase and Cloudflare deployments use their provider tokens directly.
 In **Actions → Build, test, and deploy → Run workflow**, choose `all` for initial setup or a single target for a deliberate redeployment.
 
-The web build uses Vite's root base for Vercel and includes the SPA rewrite for
-direct links. Local and existing `/agap/` builds keep their configured base.
+The web build uses Vite's root base for Cloudflare. `wrangler.web.toml` makes
+direct links load the app. Local and existing `/agap/` builds keep their configured base.
 
 ## Android configuration and downloads
 
@@ -118,5 +118,6 @@ If the old commit cannot be fetched after a force push, detection fails rather
 than guessing. Inspect the Actions logs, fix the failure, and rerun the job.
 GitHub's normal Actions failure notifications apply.
 
-To roll back the web site, promote a known-good deployment in Vercel, or revert
+To roll back the web site, roll back the
+`agap-bicol` Worker under **Deployments** in the Cloudflare dashboard, or revert
 the change on the default branch. Database migrations are forward-only; repair them with a reviewed new migration.

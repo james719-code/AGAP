@@ -2,7 +2,7 @@
 
 This document provides a reference for developers building, deploying, and monitoring the AGAP Go Telemetry & Dispatch Backend Engine.
 
-This is the optional **self-hosted Go/SQLite** deployment. For the primary hosted setup using GitHub Actions, Vercel, Supabase, and Cloudflare, see [the hosted deployment runbook](hosted-deployment.md). You do not need the SSH/nginx scripts for that setup.
+This is the optional **self-hosted Go/SQLite** deployment. For the primary hosted setup using GitHub Actions, Supabase, and Cloudflare, see [the hosted deployment runbook](hosted-deployment.md). You do not need the SSH/nginx scripts for that setup.
 
 ---
 
