@@ -8,11 +8,11 @@ and deleted files count as changes.
 | Changed paths | Automatic work |
 | --- | --- |
 | `android/**` | Android unit tests, then an installable debug APK; successful default-branch pushes publish a GitHub release |
-| `frontend/**`, root `netlify.toml` or `functions/cloudflare/wrangler.web.toml` | Frontend tests, TypeScript checks, and Vite production build; deploy the website |
+| `frontend/**` or root `netlify.toml` | Frontend tests, TypeScript checks, and Vite production build; deploy the website |
 | Both applications | Both jobs |
 | Supabase functions and shared API | PostgreSQL and Firestore contract tests; deploy Supabase API |
 | Supabase SQL migrations | Hosted tests; migrate database and deploy API |
-| Other `functions/cloudflare/**` | Hosted tests; deploy the gateway |
+| `functions/cloudflare/**` | Hosted tests; deploy the gateway |
 | Workflow and CI script changes | All tests and production targets |
 | Other paths | Routing tests |
 
@@ -22,11 +22,11 @@ feature branches run checks and produce build artifacts only.
 
 ## Supabase and Cloudflare setup
 
-Follow the [hosted deployment runbook](hosted-deployment.md) for credentials and the initial database role. The tested Vite build is published as the `agap-bicol` static-assets Worker, created on the first deployment. The first `AGAP_ALLOWED_ORIGINS` entry must be its address. The Supabase and Cloudflare deployments use their provider tokens directly.
+Follow the [hosted deployment runbook](hosted-deployment.md) for credentials and the initial database role. The tested Vite build is published to the `agap-ph` Cloudflare Pages project, which must already exist. The first `AGAP_ALLOWED_ORIGINS` entry must be its address. The Supabase and Cloudflare deployments use their provider tokens directly.
 In **Actions → Build, test, and deploy → Run workflow**, choose `all` for initial setup or a single target for a deliberate redeployment.
 
-The web build uses Vite's root base for Cloudflare. `wrangler.web.toml` makes
-direct links load the app. Local and existing `/agap/` builds keep their configured base.
+The web build uses Vite's root base for Cloudflare. Pages loads the app for
+direct links because the build has no `404.html`; do not add one. Local and existing `/agap/` builds keep their configured base.
 
 ## Android configuration and downloads
 
@@ -119,5 +119,5 @@ than guessing. Inspect the Actions logs, fix the failure, and rerun the job.
 GitHub's normal Actions failure notifications apply.
 
 To roll back the web site, roll back the
-`agap-bicol` Worker under **Deployments** in the Cloudflare dashboard, or revert
+`agap-ph` Pages project under **Deployments** in the Cloudflare dashboard, or revert
 the change on the default branch. Database migrations are forward-only; repair them with a reviewed new migration.

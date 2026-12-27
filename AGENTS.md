@@ -110,7 +110,7 @@ Do **not** edit directly:
 Run the checks matching the areas you touched (mirrors `.github/workflows/ci.yml` plus local-only gaps):
 
 1. **`scripts/ci/` or `.github/workflows/`:** `node --test scripts/ci/tests/*.test.mjs`
-2. **`frontend/`, `functions/cloudflare/wrangler.web.toml`, or `netlify.toml`:** `npm --prefix frontend test`, `npm --prefix frontend run lint`, and `npm --prefix frontend run build -- --base=/`
+2. **`frontend/` or `netlify.toml`:** `npm --prefix frontend test`, `npm --prefix frontend run lint`, and `npm --prefix frontend run build -- --base=/`
 3. **`android/`:** `cd android && .\gradlew.bat :app:testDebugUnitTest :app:verifyDesignSystem :app:assembleDebug` (add `-Dorg.gradle.java.home=$JAVA_HOME` on Linux/macOS)
 4. **`functions/` or `backend/internal/repository/sqlite/migrations/`:** `npm --prefix functions run prepare:deploy`, Firestore emulator contract test command above, and `wrangler deploy --config functions/cloudflare/wrangler.gateway.toml --dry-run`
 5. **`backend/`:** `cd backend && go test ./...` and `go build ./cmd/server`

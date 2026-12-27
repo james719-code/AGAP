@@ -4,7 +4,7 @@
 
 ## Recommended: deployment from GitHub Actions (no local provider login)
 
-Create the Supabase project and enable the Cloudflare `workers.dev` subdomain. Create the provider tokens in your own provider accounts. Cloudflare does not need to be connected to the GitHub repository. The workflow creates the website Worker on its first deployment.
+Create the Supabase project and enable the Cloudflare `workers.dev` subdomain. Create the provider tokens in your own provider accounts. Cloudflare does not need to be connected to the GitHub repository. Create the website project once with `npx wrangler@4.165.0 pages project create agap-ph --production-branch main`. Pages names are shared by everyone, so a copy of AGAP needs its own name in `scripts/ci/deploy-config.mjs` and `ci.yml`.
 
 In GitHub **Settings → Secrets and variables → Actions**, add these repository secrets:
 
@@ -12,7 +12,7 @@ In GitHub **Settings → Secrets and variables → Actions**, add these reposito
 | --- | --- |
 | `SUPABASE_ACCESS_TOKEN` | [Supabase personal access token](https://supabase.com/dashboard/account/tokens) |
 | `SUPABASE_DB_PASSWORD` | Owner database password (used by the migration CLI) |
-| `CLOUDFLARE_API_TOKEN` | [Cloudflare token](https://dash.cloudflare.com/profile/api-tokens) allowing Workers deployment on the selected account |
+| `CLOUDFLARE_API_TOKEN` | [Cloudflare token](https://dash.cloudflare.com/profile/api-tokens) with **Workers Scripts: Edit** and **Cloudflare Pages: Edit** on the selected account |
 | `AGAP_GATEWAY_SECRET` | A random 32-byte secret, identical for Cloudflare, Supabase, and any standby |
 | `AGAP_POSTGRES_URL` | Dedicated `agap_api` transaction pooler connection URL (see below) |
 | `AGAP_POSTGRES_CA_PEM` | Contents of the Supabase database CA certificate downloaded from Database Settings → SSL Configuration |
@@ -33,7 +33,7 @@ Add these repository variables (non-secret values):
 | `SUPABASE_PROJECT_ID` | Supabase Settings → General → Reference ID |
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Workers & Pages → Account ID |
 | `AGAP_API_URL` | `https://agap-gateway.YOUR-SUBDOMAIN.workers.dev/api/v1` |
-| `AGAP_ALLOWED_ORIGINS` | `https://agap-bicol.YOUR-SUBDOMAIN.workers.dev`. The website address must come first; separate any others with commas, with no trailing slashes. |
+| `AGAP_ALLOWED_ORIGINS` | `https://agap-ph.pages.dev`. The website address must come first; separate any others with commas, with no trailing slashes. |
 | `AGAP_BACKEND` | `supabase` for primary (or `firestore` / `maintenance` when intentionally switching) |
 | `AGAP_API_PROVIDER` | Optional, defaults to `cloudflare` when API URL is set |
 | `AGAP_FIRESTORE_ORIGIN` | Optional standby function origin, required for `firestore` mode |
@@ -50,7 +50,7 @@ Start with synthetic incidents on a controlled pilot. Free-tier quotas and pause
 
 1. Create a **Supabase Free** project in **Singapore**. In the project dashboard, record the project reference from your URL and open **Connect**. You will use both the **Session pooler** and **Transaction pooler** connection strings.
 2. Create or sign in to a **Cloudflare Free** account. Enable its `workers.dev` subdomain in **Workers & Pages** when prompted. The gateway deployment will print the full hostname.
-3. Record the website address: `https://agap-bicol.YOUR-SUBDOMAIN.workers.dev`, or your own domain once it is attached to that Worker.
+3. Record the website address: `https://agap-ph.pages.dev`, or your own domain once it is attached to that Pages project.
 4. Enable Actions on the GitHub repository. A public repository lets people download the APK without a GitHub sign-in. If you move or fork AGAP, update `frontend/src/config/android-release.json` to match the repository publishing the APK.
 5. Generate one random gateway secret and save it in your password manager. For example, run `node -p "require('node:crypto').randomBytes(32).toString('hex')"` in a private terminal. Use the **same value** in Supabase, Cloudflare, and the optional standby. Keep runtime credentials and database snapshots outside the public repository.
 
@@ -206,7 +206,7 @@ Open **GitHub repository → Settings → Secrets and variables → Actions**. A
 | Variables | `AGAP_API_PROVIDER` | `cloudflare` |
 | Variables | `AGAP_API_URL` | `https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev/api/v1` |
 | Variables | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account ID |
-| Secrets | `CLOUDFLARE_API_TOKEN` | Cloudflare token with Workers deployment access |
+| Secrets | `CLOUDFLARE_API_TOKEN` | Cloudflare token with Workers and Pages edit access |
 
 The web workflow maps the repository settings into Vite at build time. The APK release job uses GitHub’s built-in token. See the Action credentials table at the beginning of this guide for all required configuration.
 

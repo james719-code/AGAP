@@ -13,7 +13,7 @@ For a high-level project overview and repository layout, see the [root README](.
 
 ## Deployment & Operations (`docs/deployment/`)
 
-- [Hosted Free-Tier Deployment Runbook](deployment/hosted-deployment.md) — primary hosted stack: Cloudflare Workers (web and gateway), Supabase Postgres (primary API/DB), and optional Netlify + Firebase Firestore standby.
+- [Hosted Free-Tier Deployment Runbook](deployment/hosted-deployment.md) — primary hosted stack: Cloudflare Pages (web), Cloudflare Workers (gateway), Supabase Postgres (primary API/DB), and optional Netlify + Firebase Firestore standby.
 - [CI/CD Pipeline](deployment/ci-cd.md) — GitHub Actions change routing, builds, tests, deploys, and Android APK releases.
 - [Self-Hosted Go Backend & API Explorer](deployment/backend-deployment-and-api-explorer.md) — optional self-hosted Go/SQLite deployment, systemd/nginx setup, and embedded `/info` explorer.
 
