@@ -2,6 +2,7 @@
 
 package com.travelingsalesman.agap.ui.screens.responder
 
+import com.travelingsalesman.agap.ui.components.BottomBarRise
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -150,7 +151,7 @@ fun ResponderMapScreen(
                     showStatusDot = true
                 )
             },
-            snackbarHost = { SnackbarHost(snackbarHostState) },
+            snackbarHost = { SnackbarHost(snackbarHostState, Modifier.padding(bottom = BottomBarRise)) },
             containerColor = MaterialTheme.colorScheme.background
         ) { innerPadding ->
             PullToRefreshBox(
@@ -166,14 +167,19 @@ fun ResponderMapScreen(
                         start = AgapSpacing.lg,
                         end = AgapSpacing.lg,
                         top = AgapSpacing.md,
-                        bottom = AgapSpacing.md
+                        bottom = AgapSpacing.md + BottomBarRise
                     ),
                     verticalArrangement = Arrangement.spacedBy(AgapSpacing.lg)
                 ) {
                     item {
                         OperationalWorkspaceHeader(
-                            title = uiState.myUnit?.unitCallsign ?: "Responder unit",
-                            subtitle = uiState.myUnit?.agencyId?.let { "Agency #$it" } ?: "Awaiting unit information",
+                            // Offline, the saved assignment still names the unit.
+                            title = uiState.myUnit?.unitCallsign
+                                ?: activeDispatches.firstNotNullOfOrNull { it.unitCallsign }
+                                ?: "Responder unit",
+                            subtitle = uiState.myUnit?.agencyId?.let { "Agency #$it" }
+                                ?: activeDispatches.firstNotNullOfOrNull { it.agencyName }
+                                ?: "Unit details load when you are online",
                             role = "Field responder",
                             icon = Icons.Outlined.Shield,
                             isOnline = uiState.isOnline,

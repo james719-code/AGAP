@@ -3,7 +3,10 @@ package com.travelingsalesman.agap.data.repository
 import com.travelingsalesman.agap.core.util.Result
 import com.travelingsalesman.agap.core.util.UserMessageResolver
 import com.travelingsalesman.agap.core.network.NetworkMonitor
+import com.travelingsalesman.agap.data.local.AuthTokenManager
+import com.travelingsalesman.agap.data.local.dao.DispatchDao
 import com.travelingsalesman.agap.data.local.dao.ResponderDao
+import com.travelingsalesman.agap.data.local.entity.CachedDispatchEntity
 import com.travelingsalesman.agap.data.local.entity.ResponderUnitEntity
 import com.travelingsalesman.agap.data.remote.ResponderApiService
 import com.travelingsalesman.agap.data.remote.dto.DispatchDto
@@ -14,6 +17,7 @@ import com.travelingsalesman.agap.data.remote.dto.normalizeResponderStatusValue
 import com.travelingsalesman.agap.data.remote.dto.withNormalizedStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
 import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -40,10 +44,47 @@ class AssignmentVerificationDeniedException(
     val statusCode: Int
 ) : Exception("Assignment verification denied: HTTP $statusCode")
 
+/** Keeps a responder's own assignments apart from any other dispatch list saved for the account. */
+internal const val MY_ASSIGNMENTS_SCOPE = "RESPONDER_SELF"
+
+internal fun DispatchDto.toCached(userId: Long) = CachedDispatchEntity(
+    ownerUserId = userId,
+    ownerScope = MY_ASSIGNMENTS_SCOPE,
+    dispatchId = id,
+    incidentId = incidentId,
+    unitId = unitId,
+    status = status,
+    dispatchedAt = dispatchedAt,
+    acceptedAt = acceptedAt,
+    departedAt = departedAt,
+    arrivedAt = arrivedAt,
+    completedAt = completedAt,
+    unitCallsign = unitCallsign,
+    agencyName = agencyName,
+    responderName = responderName
+)
+
+internal fun CachedDispatchEntity.toDto() = DispatchDto(
+    id = dispatchId,
+    incidentId = incidentId,
+    unitId = unitId,
+    status = status,
+    dispatchedAt = dispatchedAt,
+    acceptedAt = acceptedAt,
+    departedAt = departedAt,
+    arrivedAt = arrivedAt,
+    completedAt = completedAt,
+    unitCallsign = unitCallsign,
+    agencyName = agencyName,
+    responderName = responderName
+)
+
 @Singleton
 class ResponderRepositoryImpl @Inject constructor(
     private val responderApiService: ResponderApiService,
     private val responderDao: ResponderDao,
+    private val dispatchDao: DispatchDao,
+    private val authTokenManager: AuthTokenManager,
     private val networkMonitor: NetworkMonitor
 ) : ResponderRepository {
 
@@ -185,29 +226,47 @@ class ResponderRepositoryImpl @Inject constructor(
         }
     }
 
+    /**
+     * The responder's own assignments. When the server cannot be reached this returns the last list
+     * it confirmed, which survives a restart. Only a 401 or 403 removes that saved list.
+     */
     override suspend fun getMyDispatches(): Result<List<DispatchDto>> {
+        val userId = authTokenManager.userId.firstOrNull()
         if (!networkMonitor.canAccessDataService()) {
-            return Result.Error("Internet is unavailable; using the last verified assignments")
+            return savedAssignments(userId)
+                ?: Result.Error("Connect to the internet once to load your assignments")
         }
 
         return try {
             val response = responderApiService.getMyDispatches()
             if (response.isSuccessful && response.body() != null) {
-                Result.Success(response.body()!!)
+                val dispatches = response.body()!!
+                if (userId != null) {
+                    dispatchDao.replaceDispatchesForOwner(
+                        userId, MY_ASSIGNMENTS_SCOPE, dispatches.map { it.toCached(userId) }
+                    )
+                }
+                Result.Success(dispatches)
             } else {
                 val message = "Failed to fetch assigned dispatches: ${response.code()}"
                 if (response.code() == 401 || response.code() == 403) {
+                    userId?.let { dispatchDao.deleteDispatchesForOwner(it, MY_ASSIGNMENTS_SCOPE) }
                     Result.Error(AssignmentVerificationDeniedException(response.code()), message)
                 } else {
-                    Result.Error(message)
+                    savedAssignments(userId) ?: Result.Error(message)
                 }
             }
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (e: Exception) {
-            Result.Error(UserMessageResolver.network("Load assigned dispatches", e))
+            savedAssignments(userId) ?: Result.Error(UserMessageResolver.network("Load assigned dispatches", e))
         }
     }
+
+    private suspend fun savedAssignments(userId: Long?): Result<List<DispatchDto>>? = userId
+        ?.let { dispatchDao.getDispatchesForOwner(it, MY_ASSIGNMENTS_SCOPE) }
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { saved -> Result.Success(saved.map { it.toDto() }) }
 
     private suspend fun fetchCachedResponderFallback(id: Long, errorMessage: String): Result<ResponderUnitDto> {
         val cached = responderDao.getResponderById(id)

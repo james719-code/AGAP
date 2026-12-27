@@ -325,6 +325,8 @@ class ResponderMapViewModel @Inject constructor(
                     }
                     fetchMyDispatches()
                 }
+                // Offline, the assignments saved on this phone still open.
+                is Result.Error -> fetchMyDispatches()
                 else -> {}
             }
         }

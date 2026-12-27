@@ -8,6 +8,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.travelingsalesman.agap.data.local.dao.AdminAlertDao
 import com.travelingsalesman.agap.data.local.dao.AgencyDao
 import com.travelingsalesman.agap.data.local.dao.CatalogDao
+import com.travelingsalesman.agap.data.local.dao.DispatchDao
 import com.travelingsalesman.agap.data.local.dao.EmergencyTypeDao
 import com.travelingsalesman.agap.data.local.dao.IncidentDao
 import com.travelingsalesman.agap.data.local.dao.MessageDao
@@ -24,6 +25,7 @@ import com.travelingsalesman.agap.data.local.entity.CachedAgencyServiceAreaEntit
 import com.travelingsalesman.agap.data.local.entity.CachedAgencyTypeEntity
 import com.travelingsalesman.agap.data.local.entity.CachedBarangayEntity
 import com.travelingsalesman.agap.data.local.entity.CachedCatalogVersionEntity
+import com.travelingsalesman.agap.data.local.entity.CachedDispatchEntity
 import com.travelingsalesman.agap.data.local.entity.CachedEmergencySubtypeEntity
 import com.travelingsalesman.agap.data.local.entity.EmergencyTypeEntity
 import com.travelingsalesman.agap.data.local.entity.IncidentEntity
@@ -43,6 +45,8 @@ import com.travelingsalesman.agap.data.local.migration.MIGRATION_11_12
 import com.travelingsalesman.agap.data.local.migration.MIGRATION_12_13
 import com.travelingsalesman.agap.data.local.migration.MIGRATION_13_14
 import com.travelingsalesman.agap.data.local.migration.MIGRATION_14_15
+import com.travelingsalesman.agap.data.local.migration.MIGRATION_15_16
+import com.travelingsalesman.agap.data.local.migration.MIGRATION_16_17
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -60,6 +64,7 @@ import com.travelingsalesman.agap.data.local.entity.PendingSyncEntity
         IncidentEntity::class,
         AgencyEntity::class,
         ResponderUnitEntity::class,
+        CachedDispatchEntity::class,
         PredefinedMessageEntity::class,
         EmergencyTypeEntity::class,
         com.travelingsalesman.agap.data.local.entity.UserProfileEntity::class,
@@ -78,7 +83,7 @@ import com.travelingsalesman.agap.data.local.entity.PendingSyncEntity
         NotificationEntity::class,
         AdminAlertEntity::class
     ],
-    version = 16,
+    version = 17,
     exportSchema = true
 )
 abstract class AgapDatabase : RoomDatabase() {
@@ -88,6 +93,7 @@ abstract class AgapDatabase : RoomDatabase() {
     abstract fun profileDao(): com.travelingsalesman.agap.data.local.dao.ProfileDao
     abstract fun agencyDao(): AgencyDao
     abstract fun responderDao(): ResponderDao
+    abstract fun dispatchDao(): DispatchDao
     abstract fun predefinedMessageDao(): PredefinedMessageDao
     abstract fun emergencyTypeDao(): EmergencyTypeDao
     abstract fun reportDao(): ReportDao
@@ -130,7 +136,9 @@ object DatabaseModule {
             MIGRATION_11_12,
             MIGRATION_12_13,
             MIGRATION_13_14,
-            MIGRATION_14_15
+            MIGRATION_14_15,
+            MIGRATION_15_16,
+            MIGRATION_16_17
         )
         // Development databases older than the first supported migration can
         // still recover instead of crashing; normal v8+ upgrades are preserved.
@@ -155,6 +163,9 @@ object DatabaseModule {
 
     @Provides
     fun provideResponderDao(db: AgapDatabase): ResponderDao = db.responderDao()
+
+    @Provides
+    fun provideDispatchDao(db: AgapDatabase): DispatchDao = db.dispatchDao()
 
     @Provides
     fun providePredefinedMessageDao(db: AgapDatabase): PredefinedMessageDao = db.predefinedMessageDao()

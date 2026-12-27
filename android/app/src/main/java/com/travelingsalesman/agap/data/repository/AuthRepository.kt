@@ -408,7 +408,10 @@ class AuthRepositoryImpl @Inject constructor(
                 timber.log.Timber.w("Hosted sign-out could not reach the server")
             }
         }
-        authTokenManager.userId.firstOrNull()?.let { userProfileRepository.clearUser(it) }
+        authTokenManager.userId.firstOrNull()?.let {
+            userProfileRepository.clearUser(it)
+            database.dispatchDao().deleteDispatchesForOwner(it, MY_ASSIGNMENTS_SCOPE)
+        }
         // Login requires the network. Never leave the app stranded behind the
         // FORCE_BLE_MESH network gate after the authenticated session ends.
         serverConfigManager.resetBleOnlyToAuto(reason = "logout")
