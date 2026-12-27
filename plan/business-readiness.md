@@ -17,7 +17,7 @@ The repository is public. `LICENSE` now reserves all rights. It names "The Fello
 
 ## 2. Must fix before business use
 
-- [ ] **Web hosting:** move from Vercel Hobby (personal or non-commercial use only) to Vercel Pro or another suitable host.
+- [x] **Web hosting:** moved from Vercel Hobby (personal or non-commercial use only) to Cloudflare Pages on December 27, 2026.
 - [ ] **Map tiles:** replace the public OpenStreetMap tile server with a provider that allows business and offline use, or host our own tiles.
 - [ ] **Android tile cache:** replace the 50-year expiry with one the chosen provider allows.
 - [ ] **Road data:** stop using public Overpass servers as the app's backend; host our own OpenStreetMap extract.
