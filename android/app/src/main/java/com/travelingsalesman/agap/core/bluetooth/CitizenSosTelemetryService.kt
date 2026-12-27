@@ -282,7 +282,7 @@ class CitizenSosTelemetryService : Service() {
 
         val notification: Notification = NotificationCompat.Builder(this, channelId)
             .setContentTitle("🚨 AGAP SOS Live Tracking Active")
-            .setContentText("Sharing live GPS position with emergency responders")
+            .setContentText("Responders see your location when your phone can find it")
             .setSmallIcon(android.R.drawable.stat_sys_upload)
             .setContentIntent(pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_HIGH)

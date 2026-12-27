@@ -82,7 +82,7 @@ fun NotificationsScreen(
     Scaffold(
         topBar = {
             AgapTopBar(
-                title = if (isCitizen) "PERSONAL ACTIVITY & TELEMETRY" else "OFFICIAL ALERTS & NOTIFICATIONS",
+                title = if (isCitizen) "My activity" else "Notifications",
                 showBackButton = true,
                 onBackClick = onNavigateBack,
                 notificationCount = uiState.notifications.count { !it.isRead },

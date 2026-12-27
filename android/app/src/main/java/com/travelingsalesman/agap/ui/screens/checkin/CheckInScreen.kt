@@ -59,6 +59,7 @@ import com.travelingsalesman.agap.ui.components.AgapTopBar
 import com.travelingsalesman.agap.ui.components.EmergencyTypeOption
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
+import com.travelingsalesman.agap.ui.theme.AgapStatus
 import java.util.Calendar
 import java.util.Date
 import kotlinx.coroutines.delay
@@ -125,16 +126,30 @@ internal fun CheckInContent(
     onAllowNotifications: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val notices: @Composable () -> Unit = {
+        if (!uiState.canNotify) {
+            Notice("Notifications are off, so AGAP cannot remind you to check in.", "Turn on", onAllowNotifications)
+        }
+        if (!uiState.canBeExact) {
+            Notice(
+                "Android may send reminders and the SOS about 10 minutes late, or more if the phone is saving battery. " +
+                    "Allow alarms for AGAP to keep them on time.",
+                "Allow alarms", onAllowExactAlarms
+            )
+        }
+    }
+    if (timer == null) {
+        CheckInSetup(emergencyTypes, uiState.isBusy, onArm, notices, modifier)
+        return
+    }
     Column(
         modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .imePadding()
             .padding(AgapSpacing.lg),
         verticalArrangement = Arrangement.spacedBy(AgapSpacing.lg)
     ) {
-        when (timer?.status) {
-            null -> CheckInSetup(emergencyTypes, uiState.isBusy, onArm)
+        when (timer.status) {
             CheckInStatus.ARMED -> RunningTimer(timer, uiState.isBusy, onCheckIn, onExtend)
             CheckInStatus.RAISING -> StatusText("Sending your SOS", "You did not check in, so AGAP is sending your SOS now.")
             CheckInStatus.RAISED -> {
@@ -150,18 +165,7 @@ internal fun CheckInContent(
                     "or it may still send an SOS."
             )
         }
-        if (timer == null || timer.status == CheckInStatus.ARMED) {
-            if (!uiState.canNotify) {
-                Notice("Notifications are off, so AGAP cannot remind you to check in.", "Turn on", onAllowNotifications)
-            }
-            if (!uiState.canBeExact) {
-                Notice(
-                    "Android may send reminders and the SOS about 10 minutes late, or more if the phone is saving battery. " +
-                        "Allow alarms for AGAP to keep them on time.",
-                    "Allow alarms", onAllowExactAlarms
-                )
-            }
-        }
+        if (timer.status == CheckInStatus.ARMED) notices()
     }
 }
 
@@ -170,7 +174,9 @@ internal fun CheckInContent(
 private fun CheckInSetup(
     emergencyTypes: List<EmergencyTypeOption>,
     isBusy: Boolean,
-    onArm: (Long, String, String) -> Unit
+    onArm: (Long, String, String) -> Unit,
+    notices: @Composable () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     var dueAtMs by rememberSaveable { mutableLongStateOf(0L) }
@@ -178,68 +184,83 @@ private fun CheckInSetup(
     var typeCode by rememberSaveable { mutableStateOf("MEDICAL") }
     var note by rememberSaveable { mutableStateOf("") }
 
-    StatusText(
-        "When will you be safe?",
-        "Check in by then. If you do not, AGAP waits 5 more minutes and sends an SOS with your last known position."
-    )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
-        listOf(30 to "30 min", 60 to "1 hour", 120 to "2 hours", 240 to "4 hours").forEach { (minutes, label) ->
-            FilterChip(
-                selected = chosenMinutes == minutes,
-                onClick = {
-                    chosenMinutes = minutes
-                    dueAtMs = System.currentTimeMillis() + minutes * MINUTE_MS
-                },
-                label = { Text(label) }
+    // The button stays on screen, so a small phone never hides it below the form.
+    Column(modifier.fillMaxSize().imePadding()) {
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(AgapSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(AgapSpacing.lg)
+        ) {
+            StatusText(
+                "When will you be safe?",
+                "Check in by then. If you do not, AGAP waits 5 more minutes and sends an SOS with your last known position."
             )
-        }
-        FilterChip(
-            selected = dueAtMs > 0L && chosenMinutes == null,
-            onClick = {
-                pickTime(context) {
-                    chosenMinutes = null
-                    dueAtMs = it
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
+                listOf(30 to "30 min", 60 to "1 hour", 120 to "2 hours", 240 to "4 hours").forEach { (minutes, label) ->
+                    FilterChip(
+                        selected = chosenMinutes == minutes,
+                        onClick = {
+                            chosenMinutes = minutes
+                            dueAtMs = System.currentTimeMillis() + minutes * MINUTE_MS
+                        },
+                        label = { Text(label) }
+                    )
                 }
-            },
-            label = { Text("Pick a time") }
-        )
-    }
-    if (dueAtMs > 0L) {
-        Text("Check in by ${dayAndTime(dueAtMs)}", style = MaterialTheme.typography.titleLarge)
-    }
+                FilterChip(
+                    selected = dueAtMs > 0L && chosenMinutes == null,
+                    onClick = {
+                        pickTime(context) {
+                            chosenMinutes = null
+                            dueAtMs = it
+                        }
+                    },
+                    label = { Text("Pick a time") }
+                )
+            }
+            if (dueAtMs > 0L) {
+                Text("Check in by ${dayAndTime(dueAtMs)}", style = MaterialTheme.typography.titleLarge)
+            }
 
-    Text("Ask for", style = MaterialTheme.typography.titleMedium)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
-        emergencyTypes.forEach { type ->
-            FilterChip(
-                selected = type.code.equals(typeCode, ignoreCase = true),
-                onClick = { typeCode = type.code },
-                label = { Text(type.displayName) }
+            Text("Ask for", style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
+                emergencyTypes.forEach { type ->
+                    FilterChip(
+                        selected = type.code.equals(typeCode, ignoreCase = true),
+                        onClick = { typeCode = type.code },
+                        label = { Text(type.displayName) }
+                    )
+                }
+            }
+
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it.take(CheckInTimer.MAX_NOTE_LENGTH) },
+                label = { Text("Note for responders (optional)") },
+                placeholder = { Text("Walking home from work") },
+                modifier = Modifier.fillMaxWidth()
             )
+            Text(
+                "Without internet, only this phone runs the timer. If it is off or broken, nothing is sent.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            notices()
         }
+        Button(
+            onClick = {
+                // Counted from this tap, not from when the choice was made.
+                val due = chosenMinutes?.let { System.currentTimeMillis() + it * MINUTE_MS } ?: dueAtMs
+                onArm(due, typeCode, note)
+            },
+            enabled = dueAtMs > 0L && !isBusy,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AgapSpacing.lg, vertical = AgapSpacing.md)
+                .heightIn(min = 56.dp)
+        ) { Text(if (dueAtMs > 0L) "Start timer" else "Choose a time first") }
     }
-
-    OutlinedTextField(
-        value = note,
-        onValueChange = { note = it.take(CheckInTimer.MAX_NOTE_LENGTH) },
-        label = { Text("Note for responders (optional)") },
-        placeholder = { Text("Walking home from work") },
-        modifier = Modifier.fillMaxWidth()
-    )
-    Text(
-        "Without internet, only this phone runs the timer. If it is off or broken, nothing is sent.",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    Button(
-        onClick = {
-            // Counted from this tap, not from when the choice was made.
-            val due = chosenMinutes?.let { System.currentTimeMillis() + it * MINUTE_MS } ?: dueAtMs
-            onArm(due, typeCode, note)
-        },
-        enabled = dueAtMs > 0L && !isBusy,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
-    ) { Text("Start timer") }
 }
 
 @Composable
@@ -266,6 +287,11 @@ private fun RunningTimer(
     Button(
         onClick = onCheckIn,
         enabled = !isBusy,
+        // Green: red means danger everywhere else in the app.
+        colors = ButtonDefaults.buttonColors(
+            containerColor = AgapStatus.success,
+            contentColor = MaterialTheme.colorScheme.surface
+        ),
         modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)
     ) { Text("I'm safe", style = MaterialTheme.typography.titleLarge) }
     OutlinedButton(onClick = { onExtend(30 * MINUTE_MS) }, enabled = !isBusy, modifier = Modifier.fillMaxWidth()) {
@@ -359,12 +385,12 @@ private fun pickTime(context: Context, onPicked: (Long) -> Unit) {
     ).show()
 }
 
-private fun openExactAlarmSettings(context: Context) {
+internal fun openExactAlarmSettings(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
     openSettings(context, Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
 }
 
-private fun openNotificationSettings(context: Context) {
+internal fun openNotificationSettings(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
         openAppSettings(context)
         return
@@ -375,7 +401,7 @@ private fun openNotificationSettings(context: Context) {
     )
 }
 
-private fun openSettings(context: Context, intent: Intent) {
+internal fun openSettings(context: Context, intent: Intent) {
     try {
         context.startActivity(intent)
     } catch (e: android.content.ActivityNotFoundException) {
@@ -383,6 +409,6 @@ private fun openSettings(context: Context, intent: Intent) {
     }
 }
 
-private fun openAppSettings(context: Context) = context.startActivity(
+internal fun openAppSettings(context: Context) = context.startActivity(
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
 )

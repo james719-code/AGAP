@@ -1,5 +1,6 @@
 package com.travelingsalesman.agap.ui.screens.sent
 
+import com.travelingsalesman.agap.ui.components.BottomBarRise
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -86,7 +87,7 @@ fun SentMessagesScreen(
     Scaffold(
         topBar = {
             AgapTopBar(
-                title = if (isCitizen) "OFFICIAL ALERTS" else "ALERTS & TELEMETRY",
+                title = if (isCitizen) "Alerts" else "Sent and relayed alerts",
                 showBackButton = showBackButton,
                 onBackClick = onNavigateBack,
                 onNotificationClick = onNavigateToNotifications,
@@ -95,7 +96,7 @@ fun SentMessagesScreen(
                 pendingPacketCount = uiState.pendingDeliveryCount
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(snackbarHostState, Modifier.padding(bottom = BottomBarRise)) },
         containerColor = bgColor
     ) { innerPadding ->
         PullToRefreshBox(
@@ -117,6 +118,10 @@ fun SentMessagesScreen(
                         description = "Official advisories to keep you informed and prepared.",
                         modifier = Modifier.padding(bottom = AgapSpacing.md)
                     )
+                    OutlinedButton(
+                        onClick = onNavigateToNotifications,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = AgapSpacing.md)
+                    ) { Text("See my SOS and reports") }
                 }
 
                 // Header Metrics Card (Hidden for Citizens as they only see Announcements)
@@ -143,7 +148,7 @@ fun SentMessagesScreen(
                                         modifier = Modifier.padding(end = AgapSpacing.xs)
                                     )
                                     Text(
-                                        text = "MESSAGE TELEMETRY METRICS",
+                                        text = "Delivery summary",
                                         style = MaterialTheme.typography.titleMedium,
                                         color = textColor
                                     )
@@ -221,7 +226,7 @@ fun SentMessagesScreen(
                             LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
                                 verticalArrangement = Arrangement.spacedBy(AgapSpacing.sm),
-                                contentPadding = PaddingValues(bottom = 24.dp)
+                                contentPadding = PaddingValues(bottom = AgapSpacing.xxl + BottomBarRise)
                             ) {
                                 item {
                                     LatestAnnouncementsHeader(
@@ -314,7 +319,7 @@ fun SentMessagesScreen(
                                         onDelete = { viewModel.deletePendingPacket(packet.packetHash) }
                                     )
                                 }
-                                item { Spacer(modifier = Modifier.height(AgapSpacing.lg)) }
+                                item { Spacer(modifier = Modifier.height(AgapSpacing.lg + BottomBarRise)) }
                             }
                         }
                     }
@@ -340,7 +345,7 @@ fun SentMessagesScreen(
                                         onRelayNow = { viewModel.retryMeshQueueNow(queued.queueId) }
                                     )
                                 }
-                                item { Spacer(modifier = Modifier.height(AgapSpacing.lg)) }
+                                item { Spacer(modifier = Modifier.height(AgapSpacing.lg + BottomBarRise)) }
                             }
                         }
                     }
@@ -377,7 +382,7 @@ fun SentMessagesScreen(
                                         onDelete = { viewModel.deletePendingPacket(packet.packetHash) }
                                     )
                                 }
-                                item { Spacer(modifier = Modifier.height(AgapSpacing.lg)) }
+                                item { Spacer(modifier = Modifier.height(AgapSpacing.lg + BottomBarRise)) }
                             }
                         }
                     }
