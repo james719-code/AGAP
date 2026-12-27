@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { formatTargetLocation } from '@/lib/targetIdFormatter';
+import { hasUsableCoordinates } from '@/lib/coordinates';
 import { incidentStatusLabel, incidentStatusTone } from '@/lib/incidentPresentation';
 import { messagesForIncident } from '@/lib/workspaceSelection';
 
@@ -399,9 +400,11 @@ export const ChatPage: React.FC = () => {
               <div className="text-xs font-semibold text-foreground">
                 {formatTargetLocation(selectedIncident.target_id, selectedIncident.latitude, selectedIncident.longitude).readable}
               </div>
-              <p className="text-[11px] text-muted-foreground font-mono">
-                {selectedIncident.latitude.toFixed(5)}, {selectedIncident.longitude.toFixed(5)}
-              </p>
+              {hasUsableCoordinates(selectedIncident.latitude, selectedIncident.longitude) && (
+                <p className="text-[11px] text-muted-foreground font-mono">
+                  {selectedIncident.latitude.toFixed(5)}, {selectedIncident.longitude.toFixed(5)}
+                </p>
+              )}
               <p className="text-[10px] text-muted-foreground">
                 {formatTargetLocation(selectedIncident.target_id, selectedIncident.latitude, selectedIncident.longitude).subText}
               </p>

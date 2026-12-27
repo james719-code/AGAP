@@ -7,6 +7,7 @@ import type { Incident, ResponderUnit } from '@/types/api';
 import { Badge } from '@/components/ui/badge';
 import { useTheme } from '@/context/ThemeContext';
 import { formatTargetLocation } from '@/lib/targetIdFormatter';
+import { hasUsableCoordinates } from '@/lib/coordinates';
 import { incidentStatusLabel, incidentStatusTone } from '@/lib/incidentPresentation';
 
 interface IncidentMapProps {
@@ -18,10 +19,6 @@ interface IncidentMapProps {
   onSelectIncident?: (incident: Incident) => void;
   className?: string;
   scrollWheelZoom?: boolean;
-}
-
-function validPosition(latitude: number, longitude: number): boolean {
-  return Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180;
 }
 
 function MapViewport({ points, selected }: { points: [number, number][]; selected?: Incident }) {
@@ -44,7 +41,7 @@ function MapViewport({ points, selected }: { points: [number, number][]; selecte
   const latitude = selected?.latitude;
   const longitude = selected?.longitude;
   React.useEffect(() => {
-    if (latitude != null && longitude != null && validPosition(latitude, longitude)) {
+    if (latitude != null && longitude != null && hasUsableCoordinates(latitude, longitude)) {
       map.setView([latitude, longitude], 16, { animate: false });
     }
   }, [map, selected?.id, latitude, longitude]);
@@ -169,8 +166,8 @@ export const IncidentMap: React.FC<IncidentMapProps> = ({
   const selectedIncident = incidents.find((i) => i.id === selectedIncidentId);
 
   const points = React.useMemo<[number, number][]>(() => [
-    ...(showIncidents ? incidents.filter((item) => validPosition(item.latitude, item.longitude)).map((item): [number, number] => [item.latitude, item.longitude]) : []),
-    ...(showResponders ? responders.filter((item) => validPosition(item.current_lat, item.current_lon)).map((item): [number, number] => [item.current_lat, item.current_lon]) : []),
+    ...(showIncidents ? incidents.filter((item) => hasUsableCoordinates(item.latitude, item.longitude)).map((item): [number, number] => [item.latitude, item.longitude]) : []),
+    ...(showResponders ? responders.filter((item) => hasUsableCoordinates(item.current_lat, item.current_lon)).map((item): [number, number] => [item.current_lat, item.current_lon]) : []),
   ], [incidents, responders, showIncidents, showResponders]);
   const noActiveIncidents = showIncidents && incidents.length === 0;
 
@@ -206,7 +203,7 @@ export const IncidentMap: React.FC<IncidentMapProps> = ({
 
         {showIncidents &&
           incidents.map((inc) => {
-            if (!validPosition(inc.latitude, inc.longitude)) return null;
+            if (!hasUsableCoordinates(inc.latitude, inc.longitude)) return null;
             const isSelected = inc.id === selectedIncidentId;
             const isP2P = inc.channel === 'BLE_MESH' || inc.delivery_path === 'BLE_CLOUD_SHORTCUT';
             const sourceLabel = isP2P ? 'Bluetooth mesh' : 'Online';
@@ -286,7 +283,7 @@ export const IncidentMap: React.FC<IncidentMapProps> = ({
 
         {showResponders &&
           responders.map((resp) => {
-            if (!validPosition(resp.current_lat, resp.current_lon)) return null;
+            if (!hasUsableCoordinates(resp.current_lat, resp.current_lon)) return null;
             return (
               <Marker
                 key={resp.id}

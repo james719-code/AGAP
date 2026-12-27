@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useIncidents } from '@/hooks/useIncidents';
 import { useResponders } from '@/hooks/useResponders';
 import { useAgencies } from '@/hooks/useAgencies';
+import { useTrackMovement } from '@/hooks/useMovement';
 import { apiService } from '@/services/api';
 import type { DispatchStatus, Incident, IncidentDispatch, IncidentStatus, IncidentStatusHistory } from '@/types/api';
 import { Badge } from '@/components/ui/badge';
@@ -13,7 +14,10 @@ import { Select } from '@/components/ui/select';
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatTargetLocation } from '@/lib/targetIdFormatter';
+import { formatGpsAccuracy, hasUsableCoordinates } from '@/lib/coordinates';
 import { IncidentMap } from '@/components/map/IncidentMap';
+import { MovementLabel } from '@/components/incidents/MovementLabel';
+import { MissedCheckInDetails, MissedCheckInPill } from '@/components/incidents/MissedCheckIn';
 import { IncidentReportsModal } from '@/components/incidents/IncidentReportsModal';
 import {
   Filter,
@@ -126,9 +130,12 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
     offset: 0,
     closed_only: isArchive,
   });
+  useTrackMovement(incidents);
   const { responders } = useResponders();
   const { agencies } = useAgencies();
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(null);
+  // selectedIncident only follows status changes, so read the position from the live row.
+  const locatedIncident = incidents.find((incident) => incident.id === selectedIncident?.id) ?? selectedIncident;
   const [searchParams, setSearchParams] = useSearchParams();
   const [linkedIncidentError, setLinkedIncidentError] = useState<string | null>(null);
   const linkedIncidentId = searchParams.get('incidentId');
@@ -503,10 +510,15 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
                             </div>
                           </div>
                         </td>
-                        <td><span className={`status-pill ${tone}`}>{incidentStatusLabel(inc.status)}</span></td>
+                        <td>
+                          <span className="flex flex-wrap gap-1">
+                            <span className={`status-pill ${tone}`}>{incidentStatusLabel(inc.status)}</span>
+                            <MissedCheckInPill incident={inc} />
+                          </span>
+                        </td>
                         <td className="incident-location">
                           <span className="block truncate font-medium" title={location}>{location}</span>
-                          <span className="block font-mono text-[0.6875rem] text-muted-foreground tabular-nums">{inc.latitude?.toFixed(4)}, {inc.longitude?.toFixed(4)}</span>
+                          {hasUsableCoordinates(inc.latitude, inc.longitude) && <span className="block font-mono text-[0.6875rem] text-muted-foreground tabular-nums">{inc.latitude.toFixed(4)}, {inc.longitude.toFixed(4)}</span>}
                         </td>
                         <td>
                           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -671,7 +683,7 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
       </div>
 
       {/* Incident Detail & Status Update Dialog */}
-      {selectedIncident && (
+      {selectedIncident && locatedIncident && (
         <Dialog
           open={!!selectedIncident}
           onOpenChange={() => setSelectedIncident(null)}
@@ -683,6 +695,7 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
                   <span className="size-3 rounded-full" style={{ background: TYPE_COLORS[selectedIncident.incident_type] ?? 'var(--muted-foreground)' }} aria-hidden="true" />
                   {incidentStatusLabel(selectedIncident.incident_type)}
                   <span className={`status-pill ${incidentStatusTone(selectedIncident.status)}`}>{incidentStatusLabel(selectedIncident.status)}</span>
+                  <MissedCheckInPill incident={locatedIncident} />
                 </DialogTitle>
                 <DialogDescription className="text-sm text-muted-foreground">
                   Incident details, status history, and responder assignments
@@ -697,9 +710,11 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
                 <div className="min-w-0 space-y-4 px-4 py-4 text-xs text-foreground sm:px-6 lg:overflow-y-auto">
                   <div className="rounded-lg border border-border bg-muted p-3.5">
                     <p className="text-xs font-semibold text-muted-foreground">Reported location</p>
-                    <p className="mt-1 text-sm font-bold">{formatTargetLocation(selectedIncident.target_id, selectedIncident.latitude, selectedIncident.longitude).readable}</p>
-                    <p className="mt-1 text-xs tabular-nums text-muted-foreground">{selectedIncident.latitude?.toFixed(5)}, {selectedIncident.longitude?.toFixed(5)}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">{formatTargetLocation(selectedIncident.target_id, selectedIncident.latitude, selectedIncident.longitude).subText}</p>
+                    <p className="mt-1 text-sm font-bold">{formatTargetLocation(locatedIncident.target_id, locatedIncident.latitude, locatedIncident.longitude).readable}</p>
+                    {hasUsableCoordinates(locatedIncident.latitude, locatedIncident.longitude) && <p className="mt-1 text-xs tabular-nums text-muted-foreground">{locatedIncident.latitude.toFixed(5)}, {locatedIncident.longitude.toFixed(5)}</p>}
+                    {isIncidentDispatchable(selectedIncident) && <MovementLabel incident={locatedIncident} />}
+                    <MissedCheckInDetails incident={locatedIncident} />
+                    <p className="mt-1 text-xs text-muted-foreground">{formatTargetLocation(locatedIncident.target_id, locatedIncident.latitude, locatedIncident.longitude).subText}</p>
                   </div>
                   <div className="p-3.5 bg-card rounded-md border border-border space-y-2">
                     <div className="flex justify-between border-b border-border pb-1.5">
@@ -722,7 +737,7 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
                     </div>
                     <div className="flex justify-between border-b border-border pb-1.5">
                       <span className="text-muted-foreground">GPS Accuracy:</span>
-                      <span className="text-foreground font-medium">{selectedIncident.gps_accuracy} meters</span>
+                      <span className="text-foreground font-medium">{formatGpsAccuracy(locatedIncident.gps_accuracy)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Mesh Hop Routing:</span>
@@ -782,7 +797,7 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
                               )}
                             </div>
                             {event.notes && <div className="mt-2 text-muted-foreground">{event.notes}</div>}
-                            {typeof event.latitude === 'number' && typeof event.longitude === 'number' && (
+                            {typeof event.latitude === 'number' && typeof event.longitude === 'number' && hasUsableCoordinates(event.latitude, event.longitude) && (
                               <div className="mt-2 font-mono text-muted-foreground">
                                 {event.latitude.toFixed(5)}, {event.longitude.toFixed(5)}
                               </div>

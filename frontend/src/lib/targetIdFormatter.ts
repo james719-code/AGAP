@@ -1,5 +1,6 @@
 import type { TargetID } from '@/types/api';
 import barangayCatalog from '@/assets/data/barangays.json';
+import { hasUsableCoordinates, haversineMeters } from '@/lib/coordinates';
 
 interface BarangayCatalogEntry {
   barangay_code: string;
@@ -23,17 +24,22 @@ function titleCase(value: string): string {
   return value.toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+/** The catalog covers only part of Legazpi, so a far-away point has no nearest entry. */
+const MAX_NEAREST_BARANGAY_METERS = 3_000;
+
 function nearestBarangay(latitude?: number, longitude?: number): BarangayCatalogEntry | undefined {
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || barangays.length === 0) return undefined;
-  return barangays.reduce((nearest, candidate) => {
-    const candidateLat = candidate.representative_latitude_e7 / 1e7;
-    const candidateLon = candidate.representative_longitude_e7 / 1e7;
-    const nearestLat = nearest.representative_latitude_e7 / 1e7;
-    const nearestLon = nearest.representative_longitude_e7 / 1e7;
-    const candidateDistance = (candidateLat - latitude!) ** 2 + (candidateLon - longitude!) ** 2;
-    const nearestDistance = (nearestLat - latitude!) ** 2 + (nearestLon - longitude!) ** 2;
-    return candidateDistance < nearestDistance ? candidate : nearest;
-  });
+  if (!hasUsableCoordinates(latitude, longitude)) return undefined;
+  let nearest: BarangayCatalogEntry | undefined;
+  let nearestMeters = MAX_NEAREST_BARANGAY_METERS;
+  for (const candidate of barangays) {
+    const meters = haversineMeters(latitude!, longitude!,
+      candidate.representative_latitude_e7 / 1e7, candidate.representative_longitude_e7 / 1e7);
+    if (meters <= nearestMeters) {
+      nearest = candidate;
+      nearestMeters = meters;
+    }
+  }
+  return nearest;
 }
 
 function barangayBySpatialCode(code: string): BarangayCatalogEntry | undefined {
@@ -79,9 +85,20 @@ export function formatTargetLocation(
   const uuidSnippet = uuid ? (uuid.length > 12 ? `${uuid.slice(0, 8)}...` : uuid) : '';
 
   if (!raw) raw = psgc;
+  // Relayed and app-submitted incidents carry no area code. Without a nearby catalog
+  // entry, show the coordinates rather than naming a place that may be wrong.
+  if (!resolved && !/^\d+$/.test(barangay)) {
+    const located = hasUsableCoordinates(fallbackLat, fallbackLon);
+    return {
+      readable: located ? `Near ${fallbackLat!.toFixed(5)}, ${fallbackLon!.toFixed(5)}` : 'Location unavailable',
+      subText: `${located ? 'Outside the barangay catalog' : 'No coordinates received'}${uuidSnippet ? ` · Node: #${uuidSnippet}` : ''}`,
+      raw,
+      psgcFull: raw,
+    };
+  }
   return {
     readable: `${barangayName}${zoneText}, ${municipalityName}, ${provinceName}`,
-    subText: `${codedBarangay ? 'Catalog location' : 'Approximate nearest barangay'} · Region ${region} | PSGC: ${psgc}${uuidSnippet ? ` · Node: #${uuidSnippet}` : ''}`,
+    subText: `${codedBarangay ? 'Catalog location' : resolved ? 'Approximate nearest barangay' : 'Area code only'} · Region ${region} | PSGC: ${psgc}${uuidSnippet ? ` · Node: #${uuidSnippet}` : ''}`,
     raw,
     psgcFull: raw,
   };

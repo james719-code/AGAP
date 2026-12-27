@@ -1,4 +1,4 @@
-import type { IncidentStatus } from '@/types/api';
+import type { Incident, IncidentStatus } from '@/types/api';
 
 export const NEEDS_ASSIGNMENT_STATUSES = new Set<IncidentStatus>(['RECEIVED', 'ACKNOWLEDGED']);
 const RESPONSE_STATUSES = new Set<IncidentStatus>(['DISPATCHED', 'EN_ROUTE', 'ON_SCENE']);
@@ -17,6 +17,11 @@ export function incidentStatusTone(status: IncidentStatus): string {
   if (PENDING_STATUSES.has(status)) return 'tone-warning';
   if (status === 'RESOLVED') return 'tone-success';
   return '';
+}
+
+/** The phone and the servers both start the SOS of a missed check-in timer with these words. */
+export function isMissedCheckIn(incident: Pick<Incident, 'description'>): boolean {
+  return incident.description?.startsWith('Missed check-in') ?? false;
 }
 
 export function incidentStatusLabel(status: string): string {

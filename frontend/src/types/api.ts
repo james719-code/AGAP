@@ -197,7 +197,10 @@ export interface Incident {
   ttl: number;
   sender_device_id: string;
   status: IncidentStatus;
+  description?: string | null;
   event_timestamp: string;
+  /** When the coordinates were recorded. Missing from the Go server; can be null on hosted APIs. */
+  location_observed_at?: string | null;
   received_at: string;
   created_at: string;
   updated_at: string;

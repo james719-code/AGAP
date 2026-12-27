@@ -7,7 +7,7 @@ const source = await readFile(new URL('../src/lib/incidentPresentation.ts', impo
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2023 },
 });
-const { incidentQueueRank, incidentStatusTone, incidentStatusLabel, NEEDS_ASSIGNMENT_STATUSES } =
+const { incidentQueueRank, incidentStatusTone, incidentStatusLabel, isMissedCheckIn, NEEDS_ASSIGNMENT_STATUSES } =
   await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 
 test('unassigned received incidents appear before in-progress, queued and closed records', () => {
@@ -25,4 +25,12 @@ test('incident status tones distinguish awaiting response from progress and clos
   assert.equal(incidentStatusTone('CANCELLED'), '');
   assert.equal(incidentStatusTone('FALSE_ALARM'), '');
   assert.equal(incidentStatusLabel('EN_ROUTE'), 'En route');
+});
+
+test('only the SOS of a missed check-in timer is labelled as one', () => {
+  assert.equal(isMissedCheckIn({ description: 'Missed check-in. The person did not check in by 2026-12-27 21:30.' }), true);
+  assert.equal(isMissedCheckIn({ description: 'They said they had a Missed check-in' }), false);
+  assert.equal(isMissedCheckIn({ description: '' }), false);
+  assert.equal(isMissedCheckIn({ description: null }), false);
+  assert.equal(isMissedCheckIn({}), false);
 });

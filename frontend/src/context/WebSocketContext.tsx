@@ -42,6 +42,7 @@ export interface IncidentLocationUpdate {
   incidentId: number;
   latitude: number;
   longitude: number;
+  gpsAccuracy: number;
   updatedAt: string;
 }
 
@@ -205,12 +206,13 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           }
 
           if (envelope?.type === 'INCIDENT_LOCATION_UPDATED') {
-            const loc = payload as { incident_id?: number; latitude?: number; longitude?: number };
+            const loc = payload as { incident_id?: number; latitude?: number; longitude?: number; gps_accuracy?: number };
             if (Number.isFinite(Number(loc.incident_id))) {
               setLastIncidentLocationUpdate({
                 incidentId: Number(loc.incident_id),
                 latitude: Number(loc.latitude ?? 0),
                 longitude: Number(loc.longitude ?? 0),
+                gpsAccuracy: Number(loc.gps_accuracy ?? 0),
                 updatedAt: new Date().toISOString(),
               });
             }

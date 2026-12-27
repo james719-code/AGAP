@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { FileText, AlertCircle, MapPin, Clock, ShieldAlert, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { formatCoordinates } from '@/lib/coordinates';
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { apiService } from '@/services/api';
@@ -143,18 +144,16 @@ export const IncidentReportsModal: React.FC<IncidentReportsModalProps> = ({
                 </div>
               </div>
 
-              {report.latitude !== undefined && report.longitude !== undefined && (
-                <div className="flex items-center gap-1.5 text-xs text-foreground">
-                  <MapPin className="h-3.5 w-3.5 text-[#D15033] shrink-0" />
-                  <span>
-                    {report.latitude.toFixed(6)}, {report.longitude.toFixed(6)}
-                    {report.gps_accuracy_meters ? ` (±${Math.round(report.gps_accuracy_meters)}m)` : ''}
-                  </span>
-                  {report.selected_barangay_code && (
-                    <span className="text-muted-foreground text-[11px]"> • {report.selected_barangay_code}</span>
-                  )}
-                </div>
-              )}
+              <div className="flex items-center gap-1.5 text-xs text-foreground">
+                <MapPin className="h-3.5 w-3.5 text-[#D15033] shrink-0" />
+                <span>
+                  {formatCoordinates(report.latitude, report.longitude)}
+                  {report.gps_accuracy_meters ? ` (±${Math.round(report.gps_accuracy_meters)}m)` : ''}
+                </span>
+                {report.selected_barangay_code && (
+                  <span className="text-muted-foreground text-[11px]"> • {report.selected_barangay_code}</span>
+                )}
+              </div>
 
               {report.description && (
                 <div className="border-l-2 border-[#1F91A8]/40 pl-3 text-xs text-foreground">

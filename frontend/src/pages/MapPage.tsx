@@ -3,27 +3,21 @@ import { Link } from 'react-router-dom';
 import { useIncidents } from '@/hooks/useIncidents';
 import { useResponders } from '@/hooks/useResponders';
 import { useAgencies } from '@/hooks/useAgencies';
+import { useTrackMovement } from '@/hooks/useMovement';
 import { incidentStatusLabel, incidentStatusTone } from '@/lib/incidentPresentation';
 import { IncidentMap, MapLegend } from '@/components/map/IncidentMap';
+import { MovementLabel } from '@/components/incidents/MovementLabel';
+import { MissedCheckInDetails, MissedCheckInPill } from '@/components/incidents/MissedCheckIn';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Search, Filter, AlertTriangle, X, RefreshCw, MapPin } from 'lucide-react';
 import type { Incident } from '@/types/api';
 import { formatTargetLocation } from '@/lib/targetIdFormatter';
+import { hasUsableCoordinates, haversineMeters } from '@/lib/coordinates';
 import { apiService } from '@/services/api';
 import { usesHostedApi } from '@/services/backend';
 import { eligibleResponders, isIncidentDispatchable, requiredAgencyType } from '@/lib/dispatchEligibility';
 import { retainUnitSelection } from '@/lib/workspaceSelection';
-
-function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371e3;
-  const φ1 = (lat1 * Math.PI) / 180;
-  const φ2 = (lat2 * Math.PI) / 180;
-  const Δφ = ((lat2 - lat1) * Math.PI) / 180;
-  const Δλ = ((lon2 - lon1) * Math.PI) / 180;
-  const a = Math.sin(Δφ / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
 
 export const MapPage: React.FC = () => {
   const {
@@ -33,6 +27,7 @@ export const MapPage: React.FC = () => {
     refetch: refetchIncidents,
     isWsConnected,
   } = useIncidents({ limit: 200, offset: 0 });
+  useTrackMovement(incidents);
   const { responders, loading: respondersLoading, error: respondersError, refetch: refetchResponders } = useResponders();
   const { agencies, loading: agenciesLoading, error: agenciesError, refetch: refetchAgencies } = useAgencies();
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(null);
@@ -85,9 +80,9 @@ export const MapPage: React.FC = () => {
   );
 
   const nearestUnitInfo = React.useMemo(() => {
-    if (!selectedIncident?.latitude || !selectedIncident?.longitude) return null;
+    if (!selectedIncident || !hasUsableCoordinates(selectedIncident.latitude, selectedIncident.longitude)) return null;
     const candidates = availableResponders.filter(
-      (r) => Number.isFinite(r.current_lat) && Number.isFinite(r.current_lon)
+      (r) => hasUsableCoordinates(r.current_lat, r.current_lon)
     );
     if (candidates.length === 0) return null;
 
@@ -312,11 +307,14 @@ export const MapPage: React.FC = () => {
               <div className="flex flex-wrap gap-1.5">
                 <span className={`status-pill ${incidentStatusTone(selectedIncident.status)}`}>{incidentStatusLabel(selectedIncident.status)}</span>
                 <span className={`status-pill ${selectedIsP2P ? 'tone-warning' : 'tone-info'}`}>{selectedIsP2P ? 'Bluetooth mesh' : 'Online'}</span>
+                <MissedCheckInPill incident={selectedIncident} />
               </div>
+              <MissedCheckInDetails incident={selectedIncident} />
 
               <div>
                 <p className="text-sm font-semibold">{formatTargetLocation(selectedIncident.target_id, selectedIncident.latitude, selectedIncident.longitude).readable}</p>
-                <p className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">{selectedIncident.latitude?.toFixed(5)}, {selectedIncident.longitude?.toFixed(5)}</p>
+                {hasUsableCoordinates(selectedIncident.latitude, selectedIncident.longitude) && <p className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">{selectedIncident.latitude.toFixed(5)}, {selectedIncident.longitude.toFixed(5)}</p>}
+                <MovementLabel incident={selectedIncident} />
               </div>
 
               <dl className="grid grid-cols-2 gap-2 text-xs">

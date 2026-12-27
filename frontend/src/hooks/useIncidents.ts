@@ -174,7 +174,7 @@ export function useIncidents(initialFilter: IncidentFilter = {}, options: UseInc
       if (!exists) return prev;
       return prev.map((inc) =>
         inc.id === lastIncidentLocationUpdate.incidentId
-          ? { ...inc, latitude: lastIncidentLocationUpdate.latitude, longitude: lastIncidentLocationUpdate.longitude }
+          ? { ...inc, latitude: lastIncidentLocationUpdate.latitude, longitude: lastIncidentLocationUpdate.longitude, gps_accuracy: lastIncidentLocationUpdate.gpsAccuracy }
           : inc
       );
     });
