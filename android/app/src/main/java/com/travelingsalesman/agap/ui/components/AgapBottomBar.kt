@@ -94,8 +94,12 @@ sealed class BottomNavItem(
 
 private val BarHeight = 72.dp
 private val SosDiameter = 64.dp
-/** How far the SOS button rises above the bar's top edge. */
-private val SosRise = 28.dp
+/**
+ * How far the SOS button rises above the bar's top edge. Pages scroll behind that strip, so each
+ * one adds this much space at its end to keep the last item clear of the button.
+ */
+internal val BottomBarRise = 28.dp
+private val SosRise = BottomBarRise
 /** Gap between the SOS button and the edge of its cradle. */
 private val CradleGap = 6.dp
 private val BarCorner = 24.dp

@@ -1,5 +1,7 @@
 package com.travelingsalesman.agap.ui.components
 
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Badge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -56,7 +58,8 @@ fun AgapTopBar(
     onBackClick: () -> Unit = {},
     onProfileClick: (() -> Unit)? = null,
     onThemeToggle: (() -> Unit)? = null,
-    onNotificationClick: () -> Unit = {},
+    /** Null hides the bell, so it never shows on a page where it would do nothing. */
+    onNotificationClick: (() -> Unit)? = null,
     onMessageClick: (() -> Unit)? = null,
     notificationCount: Int = 0,
     pendingPacketCount: Int = 0,
@@ -185,35 +188,23 @@ fun AgapTopBar(
                 else -> "Notifications, $notificationCount unread notifications"
             }
 
-            IconButton(onClick = onNotificationClick) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
+            if (onNotificationClick != null) IconButton(onClick = onNotificationClick) {
+                BadgedBox(
+                    badge = {
+                        if (notificationCount > 0) {
+                            Badge(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.clearAndSetSemantics {}
+                            ) { Text(if (notificationCount > 9) "9+" else notificationCount.toString()) }
+                        }
+                    }
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Notifications,
                         contentDescription = notificationDescription,
                         tint = textColor
                     )
-                    if (notificationCount > 0) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = AgapSpacing.sm, end = AgapSpacing.sm)
-                                .size(16.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .clearAndSetSemantics {},
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (notificationCount > 9) "9+" else notificationCount.toString(),
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Black
-                            )
-                        }
-                    }
                 }
             }
 
