@@ -2,5 +2,9 @@ name = "agap-api"
 main = "index.mjs"
 compatibility_date = "2026-11-04"
 
+# Check-in timers: raises any missed check-in every minute.
+[triggers]
+crons = ["* * * * *"]
+
 [vars]
 AGAP_ALLOWED_ORIGINS = "http://localhost:5173"

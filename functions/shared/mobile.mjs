@@ -17,16 +17,16 @@ const incidentByKey = 'SELECT id FROM incidents WHERE packet_hash = ? OR inciden
 
 function incidentWrites(packet, report = false) {
   const { uuid, key, target, type, channel, delivery, latitude, longitude, altitude, accuracy,
-    hops, ttl, device, observed, owner, description, packetId } = packet;
+    hops, ttl, device, observed, positionAt = null, owner, description, packetId } = packet;
   const [spatial, suffix] = target.split('::');
   const [region = '', province = '', muni = '', barangay = '', zone = ''] = suffix ? spatial.split('-') : [];
   const fields = [uuid, key, target, region, province, muni, barangay, zone, type, channel, delivery,
-    latitude, longitude, altitude, accuracy, hops, ttl, device, observed, owner, description];
+    latitude, longitude, altitude, accuracy, hops, ttl, device, observed, owner, description, positionAt];
   return [
     { sql: `INSERT INTO incidents (incident_uuid, packet_hash, target_id_raw, region_code, province_code,
       municipality_code, barangay_code, zone_code, incident_type, channel, delivery_path,
       latitude, longitude, altitude, gps_accuracy, hop_count, ttl, sender_device_id, event_timestamp,
-      citizen_id, description, received_at)
+      citizen_id, description, location_observed_at, received_at)
       SELECT ${marks(fields)}, ${sqliteNow} WHERE NOT EXISTS (
         SELECT 1 FROM incidents WHERE packet_hash = ? OR incident_uuid = ?
         UNION ALL SELECT 1 FROM mesh_packets WHERE packet_uuid = ? AND incident_id IS NOT NULL
@@ -47,6 +47,8 @@ function incidentWrites(packet, report = false) {
       args: [packetId, owner, device, key, observed, key, uuid] },
   ];
 }
+
+const notFuture = (time) => Date.parse(time) <= Date.now() + 5 * 60_000;
 
 export async function uplinkInput(body, user) {
   const packetId = reportKey(body.packet_uuid, 'packet_uuid');
@@ -71,13 +73,33 @@ export async function uplinkInput(body, user) {
     hops: number(body.hop_count ?? 0, 'hop_count', 0, 255, true),
     ttl: number(body.ttl ?? 10, 'ttl', 0, 255, true),
     observed: body.timestamp ? date(body.timestamp, 'timestamp') : now(), description: '',
+    // When the coordinates were recorded: later than the SOS once the person has moved.
+    // A future time would block every genuine update after it, so it is ignored.
+    positionAt: body.location_observed_at && notFuture(date(body.location_observed_at, 'location_observed_at'))
+      ? date(body.location_observed_at, 'location_observed_at') : null,
   };
 }
+
+/**
+ * A phone re-issues its SOS over the mesh when the person moves. Only a packet naming the
+ * device that raised the incident may move it, and only forward in time. Older gateways send
+ * no position time and may be holding a stale packet, so theirs never do.
+ */
+export const carriesRelayedPosition = ({ channel, device, latitude, longitude, positionAt }) =>
+  channel === 'BLE_MESH' && device !== '' && positionAt != null && (latitude !== 0 || longitude !== 0);
+
+const relayedMove = ({ latitude, longitude, accuracy, device, positionAt, packetId, key, uuid }) => ({
+  sql: `UPDATE incidents SET latitude = ?, longitude = ?, gps_accuracy = ?, location_observed_at = ?, updated_at = ?
+    WHERE id = COALESCE((SELECT incident_id FROM mesh_packets WHERE packet_uuid = ?), (${incidentByKey}))
+    AND status NOT IN (${terminal}) AND sender_device_id = ?
+    AND COALESCE(location_observed_at, event_timestamp) < ?`,
+  args: [latitude, longitude, accuracy, positionAt, now(), packetId, key, uuid, device, positionAt],
+});
 
 async function uplink(db, body, user) {
   const packet = await uplinkInput(body, user);
   const { packetId, key, uuid } = packet;
-  const results = await db.batch([...incidentWrites(packet), {
+  const results = await db.batch([...incidentWrites(packet), ...(carriesRelayedPosition(packet) ? [relayedMove(packet)] : []), {
     sql: `SELECT i.*, ? AS packet_uuid FROM incidents i WHERE i.id = COALESCE(
       (SELECT incident_id FROM mesh_packets WHERE packet_uuid = ?), (${incidentByKey}))`,
     args: [packetId, packetId, key, uuid],
@@ -122,8 +144,8 @@ export function reportInput(body, user) {
   return { report, packet };
 }
 
-async function submitReport(db, body, user) {
-  const { report, packet } = reportInput(body, user);
+/** Stores a report and its incident, once per report_uuid and transport_token. Returns the report row. */
+export async function acceptReport(db, { report, packet }) {
   const { uuid, key, owner, device } = packet;
   const values = Object.values(report);
   const lookupReport = `SELECT * FROM incident_reports WHERE transport_token = ? OR report_uuid = ?
@@ -148,14 +170,24 @@ async function submitReport(db, body, user) {
           report.immediate_danger, key, uuid, owner, device, owner] },
       { sql: `UPDATE incidents SET citizen_id = ?, updated_at = ${sqliteNow} WHERE citizen_id IS NULL AND id = (
         SELECT incident_id FROM incident_reports WHERE transport_token = ? AND reporter_user_id = ?)`, args: [owner, key, owner] },
+      // A relayed SOS cannot carry the person's own words, so their report adds them.
+      ...(report.description ? [{ sql: `UPDATE incidents SET description = ?, updated_at = ${sqliteNow}
+        WHERE COALESCE(description, '') = '' AND citizen_id = ? AND id = (
+        SELECT incident_id FROM incident_reports WHERE transport_token = ? AND reporter_user_id = ?)`,
+        args: [report.description, owner, key, owner] }] : []),
     ] : []),
     { sql: lookupReport, args: params },
   ], 'write');
   const row = results.at(-1).rows[0];
   if (!row || (owner && row.reporter_user_id !== owner)) deny('This report belongs to another account');
+  return row;
+}
+
+async function submitReport(db, body, user) {
+  const row = await acceptReport(db, reportInput(body, user));
   return json({
     success: true,
-    report: isAdmin(user) || owner ? reportRow(row)
+    report: isAdmin(user) || isCitizen(user) ? reportRow(row)
       : { report_uuid: row.report_uuid, transport_token: row.transport_token, incident_id: row.incident_id },
   }, 201);
 }

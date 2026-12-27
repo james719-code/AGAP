@@ -317,9 +317,10 @@ export async function incidentRoute(path, request, db, user, params) {
       if (method === 'PUT') {
         if (!isCitizen(user)) await requireIncidentAssignment(db, user, incidentId);
         const body = await readBody(request);
-        const updated = await query(db, `UPDATE incidents SET latitude = ?, longitude = ?, updated_at = ?
-          WHERE id = ? AND status NOT IN (${terminal})`,
-        [number(body.latitude, 'latitude', -90, 90), number(body.longitude, 'longitude', -180, 180), now(), incidentId]);
+        const updated = await query(db, `UPDATE incidents SET latitude = ?, longitude = ?, gps_accuracy = ?,
+          location_observed_at = ?, updated_at = ? WHERE id = ? AND status NOT IN (${terminal})`,
+        [number(body.latitude, 'latitude', -90, 90), number(body.longitude, 'longitude', -180, 180),
+          number(body.gps_accuracy ?? 0, 'gps_accuracy', 0, 100000), now(), now(), incidentId]);
         if (!updated.rowsAffected) throw new HttpError(409, 'Incident is closed');
         return json({ status: 'ok', incident_id: incidentId });
       }

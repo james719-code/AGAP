@@ -232,8 +232,10 @@ export async function firestoreIncidents(path, request, db, user, params) {
       if (action === 'status' || !isCitizen(user)) await requireAssignment(tx, user, row.id);
       if (action === 'location') {
         if (!isOpen(row)) throw new HttpError(409, 'Incident is closed');
+        const stamp = now();
         await tx.update('incidents', row, { latitude: number(body.latitude, 'latitude', -90, 90),
-          longitude: number(body.longitude, 'longitude', -180, 180), updated_at: now() });
+          longitude: number(body.longitude, 'longitude', -180, 180),
+          gps_accuracy: number(body.gps_accuracy ?? 0, 'gps_accuracy', 0, 100000), location_observed_at: stamp, updated_at: stamp });
         return json({ status: 'ok', incident_id: incidentId });
       }
       const status = oneOf(body.status, Object.keys(transitions), 'status');

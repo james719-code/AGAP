@@ -32,6 +32,8 @@ index('incident_status_history', asc('incident_id', 'created_at', 'id'));
 index('incident_messages', asc('incident_id', 'sent_at', 'id'));
 index('incident_reports', asc('incident_id', 'id'));
 index('incident_reports', [...asc('reporter_user_id'), ...desc('id')]);
+index('check_in_timers', asc('status', 'raise_at'));
+index('check_in_timers', [...asc('user_id'), ...desc('id')]);
 index('admin_alerts', [...asc('is_active'), ...desc('is_pinned', 'published_at', 'id')]);
 index('admin_alerts', desc('is_pinned', 'published_at', 'id'));
 index('admin_alerts', asc('is_active', 'expires_at'));

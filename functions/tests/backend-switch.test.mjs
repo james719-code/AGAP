@@ -89,6 +89,38 @@ async function scenario(call, database) {
   const changes = await api('/sync/changes', 'GET', undefined, citizen.token);
   assert.equal(changes.incidents[0].id, key);
   assert.deepEqual((await api(`/sync/changes?since=${encodeURIComponent(changes.server_time)}`, 'GET', undefined, citizen.token)).incidents, []);
+  await api(`/incidents/${key}/location`, 'PUT', { latitude: 13.1, longitude: 123.1, gps_accuracy: 8 }, citizen.token);
+  const moved = await api(`/incidents/${key}`, 'GET', undefined, citizen.token);
+  assert.deepEqual([moved.latitude, moved.longitude, moved.gps_accuracy], [13.1, 123.1, 8]);
+  await api(`/incidents/${key}/location`, 'PUT', { latitude: 13, longitude: 123 }, citizen.token);
+  assert.equal((await api(`/incidents/${key}`, 'GET', undefined, citizen.token)).gps_accuracy, 0);
+  // A re-issued SOS from the mesh moves the incident, but only forward in time and only for its own device.
+  const relayed = async (minutesFromNow, values = {}) => {
+    const result = await api('/telemetry/uplink', 'POST', { ...packet, latitude: 13.2, longitude: 123.2, gps_accuracy: 15,
+      location_observed_at: new Date(Date.now() + minutesFromNow * 60_000).toISOString(), ...values }, admin.token);
+    assert.equal(result.deduplicated, true);
+    return result.incident.latitude;
+  };
+  const { event_timestamp: raisedAt } = await api(`/incidents/${key}`, 'GET', undefined, citizen.token);
+  assert.equal(await relayed(-10), 13, 'older than the last online position');
+  assert.equal(await relayed(60), 13, 'a future time is not trusted');
+  assert.equal(await relayed(1, { sender_device_id: 'device-another-citizen' }), 13);
+  assert.equal(await relayed(1, { sender_device_id: '' }), 13);
+  assert.equal(await relayed(1, { location_observed_at: undefined, timestamp: new Date().toISOString() }), 13, 'older gateway');
+  assert.equal(await relayed(1, { latitude: 0, longitude: 0 }), 13);
+  assert.equal(await relayed(2), 13.2);
+  assert.equal(await relayed(1, { latitude: 13.3 }), 13.2, 'arrived out of order');
+  const relocated = await api(`/incidents/${key}`, 'GET', undefined, citizen.token);
+  assert.deepEqual([relocated.latitude, relocated.gps_accuracy, relocated.event_timestamp], [13.2, 15, raisedAt]);
+  assert.equal((await api('/incidents?type=MEDICAL', 'GET', undefined, citizen.token)).total, 1);
+  // An SOS without a location is accepted, and a later relayed position completes it.
+  const unlocated = await api('/incident-reports', 'POST', { report_uuid: 'no-location', transport_token: 'nolocation',
+    submission_type: 'QUICK_SOS', emergency_type: 'FIRE', location_source: 'UNKNOWN', latitude: null, longitude: null }, citizen.token, 201);
+  assert.deepEqual([unlocated.report.latitude, unlocated.report.location_source], [null, 'UNKNOWN']);
+  const located = await api('/telemetry/uplink', 'POST', { ...packet, packet_uuid: 'nolocation', packet_hash: 'nolocation',
+    target_id: { raw: 'BLE-BLE-BLE-BLE::nolocation' }, incident_type: 'FIRE', latitude: 13.4, longitude: 123.4,
+    location_observed_at: new Date(Date.now() + 60_000).toISOString() }, admin.token);
+  assert.deepEqual([located.deduplicated, located.incident.id, located.incident.latitude], [true, unlocated.report.incident_id, 13.4]);
   const agency = await api('/agencies', 'POST', { code: 'T-MED', name: 'Testing', type: 'MEDICAL', region_code: '05',
     province_code: '05', muni_code: '12', barangay_code: '01' }, admin.token, 201);
   const unit = await api('/rescue-units', 'POST', { agency_id: agency.id, target_id: 'test-unit', unit_callsign: 'T-01' }, admin.token, 201);
@@ -216,7 +248,7 @@ test('Firestore migration resumes, switches the gateway and supports the hosted 
   await live('/api/v1/users/me', 'GET', undefined, admin.token, 401);
   const { incidentId } = await scenario(live, 'firestore');
   const recovery = await exportFirestore(db);
-  assert.equal(recovery.tables.incidents.length, 1);
+  assert.equal(recovery.tables.incidents.length, 2);
   await importPostgres(pg, recovery, { replace: true });
   assert.equal((await exportPostgres(pg)).digest, recovery.digest);
   const relogin = await primary('/api/v1/auth/login', 'POST', { username: 'admin', password: 'test-password' });

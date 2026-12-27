@@ -15,6 +15,7 @@ export function uniqueFields(table, row) {
     if (values.some((value) => value == null)) return [];
     if (condition === 'idx_users_device_id_unique_nonempty' && !row.device_id.trim()) return [];
     if (condition === 'idx_incident_messages_incident_sender_client_message' && !row.client_message_id.trim()) return [];
+    if (condition === 'idx_check_in_timers_one_active_per_user' && !['ARMED', 'RAISING'].includes(row.status)) return [];
     if (condition === 'idx_incident_dispatches_one_active_per_unit' && !activeStatuses.includes(row.status)) return [];
     return [[fields, ...values]];
   });

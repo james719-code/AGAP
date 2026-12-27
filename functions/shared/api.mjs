@@ -1,5 +1,6 @@
 import { authenticate, authRoute } from './auth.mjs';
-import { HttpError, first, id, json, noContent, now, rows } from './http.mjs';
+import { HttpError, first, id, json, noContent, now, rows, sameSecret } from './http.mjs';
+import { checkInRoute, runCheckIns, workerPath, workerRoute } from './check-ins.mjs';
 import { incidentRoute, unitRoute } from './incidents.mjs';
 import { accountRoute, directoryRoute, registryRoute } from './registries.mjs';
 import { authorizeRoute, isCitizen } from './access.mjs';
@@ -49,6 +50,7 @@ export function createApi({
       await first(db, 'SELECT access_hash FROM hosted_sessions LIMIT 1');
       return json({ status: 'ok', db: databaseType, uptime: uptime(), provider });
     }
+    if (pathname === workerPath) return workerRoute(request, gatewaySecret, () => runCheckIns(getTimedDatabase()));
     if (!pathname.startsWith('/api/v1/')) throw new HttpError(404, 'Endpoint not found');
     const path = pathname.slice('/api/v1'.length);
     const db = getTimedDatabase();
@@ -92,7 +94,7 @@ export function createApi({
         ({ name, count: (await first(db, `SELECT COUNT(*) AS count FROM ${name}`)).count })));
       return json({ tables });
     }
-    for (const handler of [mobileRoute, accountRoute, registryRoute, directoryRoute, reportRoute, incidentRoute, unitRoute]) {
+    for (const handler of [mobileRoute, checkInRoute, accountRoute, registryRoute, directoryRoute, reportRoute, incidentRoute, unitRoute]) {
       const response = await handler(path, request, db, user, url.searchParams);
       if (response) return response;
     }
@@ -133,7 +135,7 @@ export function createHttpHandler(route, { origins = '', mounts = noMounts, gate
   const allowedOrigins = new Set(origins.split(',').map((item) => item.trim()).filter(Boolean));
 
   return async (request) => {
-    if (gatewaySecret !== null && (!gatewaySecret || request.headers.get('x-agap-gateway') !== gatewaySecret)) {
+    if (gatewaySecret !== null && !sameSecret(request.headers.get('x-agap-gateway'), gatewaySecret)) {
       return json({ error: 'Endpoint not found' }, 404);
     }
     const url = new URL(request.url);

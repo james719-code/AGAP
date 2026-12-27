@@ -3,6 +3,10 @@ main = "gateway.mjs"
 compatibility_date = "2026-11-04"
 workers_dev = true
 
+# Check-in timers: asks the active backend every minute to raise any missed check-in.
+[triggers]
+crons = ["* * * * *"]
+
 [vars]
 AGAP_BACKEND = "maintenance"
 AGAP_ALLOWED_ORIGINS = "http://localhost:5173"

@@ -227,10 +227,14 @@ export async function accountRoute(path, request, db, user, params) {
     }
     if (method === 'DELETE') {
       if (target === user.id) throw new HttpError(409, 'You cannot delete your own account');
-      const [result] = await db.batch([
-        { sql: 'DELETE FROM users WHERE id = ?', args: [target] },
+      const [result, , timer] = await db.batch([
+        // Deleting the account would delete its armed check-in timer, and with it the alert.
+        { sql: `DELETE FROM users WHERE id = ? AND NOT EXISTS (
+          SELECT 1 FROM check_in_timers WHERE user_id = ? AND status IN ('ARMED', 'RAISING'))`, args: [target, target] },
         audit(user.id, 'DELETE', 'USER', target),
+        { sql: "SELECT id FROM check_in_timers WHERE user_id = ? AND status IN ('ARMED', 'RAISING')", args: [target] },
       ], 'write');
+      if (timer.rows.length) throw new HttpError(409, 'This account has an active check-in timer. Try again after it ends.');
       if (!result.rowsAffected) throw new HttpError(404, 'User not found');
       return noContent();
     }

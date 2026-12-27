@@ -4,6 +4,8 @@ import { authenticateFirestore, eq, fields, firestoreAuth } from './firestore-au
 import { firestoreAccounts, firestoreDirectory, firestoreRegistry } from './firestore-directory.mjs';
 import { firestoreIncidents, firestoreUnits, unitView } from './firestore-incidents.mjs';
 import { firestoreMobile } from './firestore-mobile.mjs';
+import { firestoreCheckIns, runFirestoreCheckIns } from './firestore-check-ins.mjs';
+import { workerPath, workerRoute } from './check-ins.mjs';
 import { HttpError, id, json, now } from './http.mjs';
 
 export function createFirestoreApi({ getStore, verifyPassword, hashPassword, routingPackage, ...options }) {
@@ -15,6 +17,7 @@ export function createFirestoreApi({ getStore, verifyPassword, hashPassword, rou
       if (!migration?.digest) throw new HttpError(503, 'Firestore standby is not ready');
       return json({ status: 'ok', db: 'firestore', uptime: uptime(), provider: 'firebase' });
     }
+    if (pathname === workerPath) return workerRoute(request, options.gatewaySecret, () => runFirestoreCheckIns(db));
     if (!pathname.startsWith('/api/v1/')) throw new HttpError(404, 'Endpoint not found');
     const path = pathname.slice('/api/v1'.length);
     if (authPaths.includes(path)) return firestoreAuth(path, request, db, { verifyPassword, hashPassword });
@@ -37,7 +40,7 @@ export function createFirestoreApi({ getStore, verifyPassword, hashPassword, rou
     if (path === '/system/db/tables' && request.method === 'GET') {
       return json({ tables: await Promise.all(dashboardTables.map(async (name) => ({ name, count: await db.count(name) }))) });
     }
-    for (const handler of [firestoreMobile, firestoreAccounts, firestoreRegistry, firestoreDirectory, firestoreIncidents, firestoreUnits]) {
+    for (const handler of [firestoreMobile, firestoreCheckIns, firestoreAccounts, firestoreRegistry, firestoreDirectory, firestoreIncidents, firestoreUnits]) {
       const response = await handler(path, request, db, user, url.searchParams);
       if (response) return response;
     }

@@ -2,7 +2,7 @@ import { deny, isAdmin, isCitizen } from './access.mjs';
 import { eq } from './firestore-auth.mjs';
 import { createFirestoreIncident, firestoreDispatches, incidentView, openStatuses, ownFirestoreUnit, scope } from './firestore-incidents.mjs';
 import { date } from './incidents.mjs';
-import { reportInput, reportKey, reportRow, uplinkInput } from './mobile.mjs';
+import { carriesRelayedPosition, reportInput, reportKey, reportRow, uplinkInput } from './mobile.mjs';
 import { HttpError, boolean, id, json, noContent, now, number, oneOf, pageNumber, readBody, string, withBooleans } from './http.mjs';
 
 const byId = [['id', 'asc']];
@@ -12,7 +12,7 @@ const meshTypes = ['CREATED', 'RECEIVED', 'RELAYED', 'TARGET_REACHED', 'UPLINKED
 
 async function acceptPacket(tx, packet, create = true) {
   const { uuid, key, target, type, channel, delivery, latitude, longitude, altitude, accuracy,
-    hops, ttl, device, observed, owner, description, packetId } = packet;
+    hops, ttl, device, observed, positionAt = null, owner, description, packetId } = packet;
   const prior = await tx.find('mesh_packets', [eq('packet_uuid', packetId)]);
   let current = prior?.incident_id ? await tx.get('incidents', prior.incident_id) : null;
   current ||= await tx.find('incidents', [eq('packet_hash', key)]) || await tx.find('incidents', [eq('incident_uuid', uuid)]);
@@ -23,7 +23,7 @@ async function acceptPacket(tx, packet, create = true) {
     current = await createFirestoreIncident(tx, { incident_uuid: uuid, packet_hash: key, target_id_raw: target,
       region_code: region, province_code: province, municipality_code: municipality, barangay_code: barangay, zone_code: zone,
       incident_type: type, channel, delivery_path: delivery, latitude, longitude, altitude, gps_accuracy: accuracy,
-      hop_count: hops, ttl, sender_device_id: device, event_timestamp: observed, citizen_id: owner, description, received_at: now() });
+      hop_count: hops, ttl, sender_device_id: device, event_timestamp: observed, location_observed_at: positionAt, citizen_id: owner, description, received_at: now() });
   }
   if (current) {
     if (!prior) await tx.insert('mesh_packets', { packet_uuid: packetId, packet_type: 'SOS', incident_id: current.id,
@@ -37,16 +37,25 @@ async function acceptPacket(tx, packet, create = true) {
 
 async function uplink(db, body, user) {
   const packet = await uplinkInput(body, user);
-  const { current, deduplicated } = await db.transaction((tx) => acceptPacket(tx, packet));
+  const { current, deduplicated } = await db.transaction(async (tx) => {
+    const accepted = await acceptPacket(tx, packet);
+    const row = accepted.current;
+    if (row && carriesRelayedPosition(packet) && openStatuses.includes(row.status) && row.sender_device_id === packet.device &&
+        (row.location_observed_at ?? row.event_timestamp) < packet.positionAt) {
+      accepted.current = await tx.update('incidents', row, { latitude: packet.latitude, longitude: packet.longitude,
+        gps_accuracy: packet.accuracy, location_observed_at: packet.positionAt, updated_at: now() });
+    }
+    return accepted;
+  });
   if (!current) throw new HttpError(409, 'Conflicting packet identity');
   return { success: true, status: deduplicated ? 'deduplicated' : 'accepted', deduplicated,
     ...(isAdmin(user) || current.citizen_id === user.id ? { incident: incidentView({ ...current, packet_uuid: packet.packetId }) } : {}) };
 }
 
-async function submitReport(db, body, user) {
-  const { report, packet } = reportInput(body, user);
+/** Stores a report and its incident, once per report_uuid and transport_token. Returns the report row. */
+export async function acceptReport(db, { report, packet }) {
   const { uuid, key, owner, device } = packet;
-  const row = await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     let existing = await tx.find('incident_reports', [eq('transport_token', key)]) ||
       await tx.find('incident_reports', [eq('report_uuid', uuid)]);
     if (existing?.reporter_user_id != null && owner && existing.reporter_user_id !== owner) deny('This report belongs to another account');
@@ -71,9 +80,17 @@ async function submitReport(db, body, user) {
       linked = await tx.update('incidents', linked, { citizen_id: linked.citizen_id ?? owner,
         visible_to: [...(linked.visible_to || []), owner], updated_at: now() });
     }
+    // A relayed SOS cannot carry the person's own words, so their report adds them.
+    if (owner && linked?.citizen_id === owner && !linked.description && report.description) {
+      await tx.update('incidents', linked, { description: report.description, updated_at: now() });
+    }
     return existing;
   });
-  return json({ success: true, report: isAdmin(user) || owner ? reportRow(row)
+}
+
+async function submitReport(db, body, user) {
+  const row = await acceptReport(db, reportInput(body, user));
+  return json({ success: true, report: isAdmin(user) || isCitizen(user) ? reportRow(row)
     : { report_uuid: row.report_uuid, transport_token: row.transport_token, incident_id: row.incident_id } }, 201);
 }
 

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { schema } from '../shared/schema.mjs';
 
-export const transient = new Set(['hosted_sessions', 'hosted_login_attempts', 'refresh_tokens']);
+export const transient = new Set(['hosted_sessions', 'hosted_login_attempts', 'refresh_tokens', 'check_in_worker']);
 export const snapshotTables = Object.keys(schema).filter((table) => !transient.has(table));
 export const quote = (name) => `"${name.replaceAll('"', '""')}"`;
 const keys = (table, row) => JSON.stringify(schema[table].keys.map((key) => row[key]));
@@ -14,6 +14,8 @@ function timestamp(value) {
 
 export function snapshotRow(table, row) {
   return Object.fromEntries(Object.keys(schema[table].defaults).map((field) => {
+    // Firestore documents written before this column existed do not carry it.
+    if (table === 'incidents' && field === 'location_observed_at' && row[field] == null) return [field, null];
     if (!Object.hasOwn(row, field)) throw new Error(`Missing column ${table}.${field}`);
     const value = row[field];
     if (typeof value === 'number' && (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value)))) {

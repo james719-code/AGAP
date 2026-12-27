@@ -1,3 +1,5 @@
+import { sendWorkerRun } from './scheduler.mjs';
+
 const methods = ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'];
 
 export function createGateway(upstreamFetch = fetch) {
@@ -60,4 +62,7 @@ export function createGateway(upstreamFetch = fetch) {
   };
 }
 
-export default { fetch: createGateway() };
+export default {
+  fetch: createGateway(),
+  scheduled: (_event, env) => sendWorkerRun(env),
+};

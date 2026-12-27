@@ -102,6 +102,10 @@ export async function firestoreAccounts(path, request, db, user, params) {
     if (method === 'DELETE' && admin && !admin[2]) {
       if (target === user.id) throw new HttpError(409, 'You cannot delete your own account');
       await db.transaction(async (tx) => {
+        // Deleting the account would delete its armed check-in timer, and with it the alert.
+        if (await tx.find('check_in_timers', [eq('user_id', target), ['status', 'in', ['ARMED', 'RAISING']]])) {
+          throw new HttpError(409, 'This account has an active check-in timer. Try again after it ends.');
+        }
         const visible = await tx.list('incidents', { where: [['visible_to', 'array-contains', target]], limit: 401 });
         for (const row of visible) {
           await tx.update('incidents', row, { visible_to: row.visible_to.filter((id) => id !== target) });

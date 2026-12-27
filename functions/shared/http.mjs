@@ -83,6 +83,14 @@ export async function readBody(request) {
   throw new HttpError(400, 'Expected a JSON object');
 }
 
+/** Compares two secrets without stopping at the first difference. */
+export function sameSecret(given, expected) {
+  if (!given || !expected || given.length !== expected.length) return false;
+  let difference = 0;
+  for (let index = 0; index < expected.length; index++) difference |= given.charCodeAt(index) ^ expected.charCodeAt(index);
+  return difference === 0;
+}
+
 export const query = (db, sql, args = []) => db.execute({ sql, args });
 export const rows = async (db, sql, args) => (await query(db, sql, args)).rows;
 export const first = async (db, sql, args) => (await rows(db, sql, args))[0];
