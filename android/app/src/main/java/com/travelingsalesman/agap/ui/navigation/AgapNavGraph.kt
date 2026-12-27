@@ -1,5 +1,15 @@
 package com.travelingsalesman.agap.ui.navigation
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.PaddingValues
+import com.travelingsalesman.agap.ui.components.BottomBarRise
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -53,6 +63,7 @@ object AgapDestinations {
     const val NOTIFICATIONS_ROUTE = "notifications"
     const val REPORT_FLOW_ROUTE = "report_flow"
     const val CHECK_IN_ROUTE = "check_in"
+    const val SETTINGS_ROUTE = "settings"
     const val OFFLINE_MAP_PICKER_ROUTE = "offline_map_picker"
 
     fun incidentDetail(incidentId: String) = "incident_detail/$incidentId"
@@ -62,6 +73,18 @@ object AgapDestinations {
         if (!contactId.isNullOrBlank()) params.add("contactId=$contactId")
         return if (params.isNotEmpty()) "operational_chat?${params.joinToString("&")}" else "operational_chat"
     }
+}
+
+/**
+ * Lets a page reach the bar itself instead of stopping above the raised SOS button. The bar already
+ * covers the phone's navigation area, so pages must not leave room for that a second time.
+ */
+@Composable
+internal fun Modifier.behindBottomBar(scaffoldPadding: PaddingValues, barShown: Boolean): Modifier {
+    if (!barShown) return padding(scaffoldPadding)
+    val bottom = (scaffoldPadding.calculateBottomPadding() - BottomBarRise).coerceAtLeast(0.dp)
+    return padding(top = scaffoldPadding.calculateTopPadding(), bottom = bottom)
+        .consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
 }
 
 @Suppress("UNUSED_PARAMETER")
@@ -76,6 +99,7 @@ internal fun AuthenticatedNavGraph(
     val currentRoute = navBackStackEntry?.destination?.route
 
     val homeViewModel: com.travelingsalesman.agap.ui.screens.home.HomeViewModel = hiltViewModel()
+    var scrollHomeToTop by remember { mutableStateOf(false) }
     val profileViewModel: com.travelingsalesman.agap.ui.screens.profile.ProfileViewModel = hiltViewModel()
     val profileUiState by profileViewModel.uiState.collectAsStateWithLifecycle()
 
@@ -101,6 +125,7 @@ internal fun AuthenticatedNavGraph(
     Scaffold(
         bottomBar = {
             if (showBottomBar) {
+                // Home and SOS share a page, so tapping either one there goes back up to the SOS dial.
                 AgapBottomBar(
                     currentRoute = currentRoute,
                     userRole = profileUiState.role,
@@ -113,6 +138,8 @@ internal fun AuthenticatedNavGraph(
                                 launchSingleTop = true
                                 restoreState = true
                             }
+                        } else if (targetRoute == AgapDestinations.HOME_ROUTE) {
+                            scrollHomeToTop = true
                         }
                     },
                     onSosClick = {
@@ -125,6 +152,7 @@ internal fun AuthenticatedNavGraph(
                                 restoreState = true
                             }
                         }
+                        scrollHomeToTop = true
                     }
                 )
             }
@@ -135,7 +163,7 @@ internal fun AuthenticatedNavGraph(
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            modifier = Modifier.padding(paddingValues),
+            modifier = Modifier.behindBottomBar(paddingValues, showBottomBar),
             enterTransition = { fadeIn(animationSpec = tween(200)) + slideInHorizontally(animationSpec = tween(200)) { width -> width / 4 } },
             exitTransition = { fadeOut(animationSpec = tween(200)) + slideOutHorizontally(animationSpec = tween(200)) { width -> -width / 4 } },
             popEnterTransition = { fadeIn(animationSpec = tween(200)) + slideInHorizontally(animationSpec = tween(200)) { width -> -width / 4 } },
@@ -194,6 +222,8 @@ internal fun AuthenticatedNavGraph(
                     onNavigateToNotifications = {
                         navController.navigate(AgapDestinations.NOTIFICATIONS_ROUTE)
                     },
+                    scrollToTop = scrollHomeToTop,
+                    onScrolledToTop = { scrollHomeToTop = false },
                     viewModel = homeViewModel
                 )
             }
@@ -394,12 +424,8 @@ internal fun AuthenticatedNavGraph(
                     onNavigateToMessages = if (isOperationalRole) {
                         { navController.navigate(AgapDestinations.OPERATIONAL_MESSAGES_ROUTE) }
                     } else null,
-                    onSwitchView = { targetRoute ->
-                        navController.navigate(targetRoute) {
-                            popUpTo(AgapDestinations.HOME_ROUTE) {
-                                inclusive = false
-                            }
-                        }
+                    onOpen = { route ->
+                        navController.navigate(route) { launchSingleTop = true }
                     },
                     onLogout = {
                         navController.navigate(AgapDestinations.LOGIN_ROUTE) {
@@ -411,6 +437,12 @@ internal fun AuthenticatedNavGraph(
                     onNavigateToDetailedProfile = {
                         navController.navigate(AgapDestinations.CITIZEN_PROFILE_ROUTE)
                     }
+                )
+            }
+
+            composable(AgapDestinations.SETTINGS_ROUTE) {
+                com.travelingsalesman.agap.ui.screens.settings.SettingsScreen(
+                    onNavigateBack = { navController.popBackStack() }
                 )
             }
 

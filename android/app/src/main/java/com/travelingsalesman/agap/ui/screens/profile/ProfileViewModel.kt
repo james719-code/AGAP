@@ -55,9 +55,7 @@ data class ProfileUiState(
     val emergencyContacts: List<EmergencyContactDto> = emptyList(),
     val userDevices: List<UserDeviceDto> = emptyList(),
     val currentDeviceId: String? = null,
-    val isDeletingDevice: Boolean = false,
-    val preferences: EmergencyPreferences = EmergencyPreferences(),
-    val isDarkMode: Boolean = true
+    val isDeletingDevice: Boolean = false
 )
 
 @HiltViewModel
@@ -68,7 +66,6 @@ class ProfileViewModel @Inject constructor(
     private val telemetryRepository: TelemetryRepository,
     private val relayScheduler: BleRelayScheduler,
     @Suppress("unused") private val userProfileRepository: UserProfileRepository,
-    private val preferencesManager: EmergencyPreferencesManager,
     private val authTokenManager: AuthTokenManager,
     private val checkInManager: com.travelingsalesman.agap.core.checkin.CheckInManager
 ) : ViewModel() {
@@ -122,18 +119,6 @@ class ProfileViewModel @Inject constructor(
                 cloudPending + meshPending
             }.distinctUntilChanged().collect { count ->
                 _uiState.update { it.copy(pendingPacketCount = count) }
-            }
-        }
-
-        viewModelScope.launch {
-            preferencesManager.preferences.collect { preferences ->
-                _uiState.update { it.copy(preferences = preferences) }
-            }
-        }
-
-        viewModelScope.launch {
-            authTokenManager.isDarkMode.collect { isDark ->
-                _uiState.update { it.copy(isDarkMode = isDark) }
             }
         }
 
@@ -536,30 +521,6 @@ class ProfileViewModel @Inject constructor(
                 Result.Loading -> Unit
             }
         }
-    }
-
-    fun updateAutoSendGps(enabled: Boolean) = viewModelScope.launch {
-        preferencesManager.updateAutoSendGps(enabled)
-    }
-
-    fun updateBleFallback(enabled: Boolean) = viewModelScope.launch {
-        preferencesManager.updateBleFallback(enabled)
-    }
-
-    fun updateVibrationAlert(enabled: Boolean) = viewModelScope.launch {
-        preferencesManager.updateVibrationAlert(enabled)
-    }
-
-    fun updateSilentMode(enabled: Boolean) = viewModelScope.launch {
-        preferencesManager.updateSilentMode(enabled)
-    }
-
-    fun updateOfflineSharing(enabled: Boolean) = viewModelScope.launch {
-        preferencesManager.updateOfflineSharing(enabled)
-    }
-
-    fun updateDarkMode(enabled: Boolean) = viewModelScope.launch {
-        authTokenManager.setDarkMode(enabled)
     }
 
     private fun fetchAgency(agencyId: Long) {

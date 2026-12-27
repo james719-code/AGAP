@@ -119,8 +119,6 @@ internal fun EmergencyReadinessCard(
     completed: Int,
     total: Int,
     emergencyContacts: Int,
-    autoGps: Boolean,
-    bleFallback: Boolean,
     pendingSync: Int
 ) {
     val readinessColor = when {
@@ -152,11 +150,7 @@ internal fun EmergencyReadinessCard(
             Column(verticalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
                     ReadinessMetric(Icons.Outlined.Call, emergencyContacts.toString(), "Contacts", emergencyContacts > 0, AgapStatus.success, Modifier.weight(1f))
-                    ReadinessMetric(Icons.Outlined.LocationOn, if (autoGps) "On" else "Off", "Auto GPS", autoGps, AgapStatus.info, Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
-                    ReadinessMetric(Icons.Outlined.Bluetooth, if (bleFallback) "On" else "Off", "Relay preference", bleFallback, AgapStatus.info, Modifier.weight(1f))
-                    ReadinessMetric(Icons.Outlined.Sync, pendingSync.toString(), "Pending", true, if (pendingSync == 0) AgapStatus.success else AgapStatus.warning, Modifier.weight(1f))
+                    ReadinessMetric(Icons.Outlined.Sync, pendingSync.toString(), "Waiting to send", true, if (pendingSync == 0) AgapStatus.success else AgapStatus.warning, Modifier.weight(1f))
                 }
             }
         }

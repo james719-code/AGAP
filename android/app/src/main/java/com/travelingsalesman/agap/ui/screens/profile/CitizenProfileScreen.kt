@@ -106,9 +106,7 @@ fun CitizenProfileScreen(
         !profile?.phone.isNullOrBlank(),
         !profile?.email.isNullOrBlank(),
         medicalNotes.isNotBlank(),
-        uiState.emergencyContacts.isNotEmpty(),
-        uiState.preferences.autoSendGps,
-        uiState.preferences.enableBleFallback
+        uiState.emergencyContacts.isNotEmpty()
     )
     val readinessCount = readinessChecks.count { it }
     val readinessProgress = readinessCount / readinessChecks.size.toFloat()
@@ -188,8 +186,6 @@ fun CitizenProfileScreen(
                         completed = readinessCount,
                         total = readinessChecks.size,
                         emergencyContacts = uiState.emergencyContacts.size,
-                        autoGps = uiState.preferences.autoSendGps,
-                        bleFallback = uiState.preferences.enableBleFallback,
                         pendingSync = uiState.pendingPacketCount
                     )
                 }
@@ -282,58 +278,6 @@ fun CitizenProfileScreen(
                     )
                 }
 
-                item {
-                    ProfileSection(
-                        title = "Emergency preferences",
-                        subtitle = "Control how AGAP prepares and relays emergency alerts.",
-                        icon = Icons.Outlined.Security
-                    ) {
-                        PreferenceRow(
-                            icon = Icons.Outlined.NearMe,
-                            title = "Auto-send GPS",
-                            subtitle = "Attach your current location to new SOS alerts.",
-                            checked = uiState.preferences.autoSendGps,
-                            accent = MaterialTheme.colorScheme.primary,
-                            onCheckedChange = viewModel::updateAutoSendGps
-                        )
-                        SectionDivider()
-                        PreferenceRow(
-                            icon = Icons.Outlined.Bluetooth,
-                            title = "BLE fallback",
-                            subtitle = "Allow store-and-forward mesh relay when internet is unavailable.",
-                            checked = uiState.preferences.enableBleFallback,
-                            accent = AgapStatus.info,
-                            onCheckedChange = viewModel::updateBleFallback
-                        )
-                        SectionDivider()
-                        PreferenceRow(
-                            icon = Icons.Outlined.Vibration,
-                            title = "Vibration alerts",
-                            subtitle = "Use haptic feedback for important status changes.",
-                            checked = uiState.preferences.vibrationAlert,
-                            accent = AgapStatus.warning,
-                            onCheckedChange = viewModel::updateVibrationAlert
-                        )
-                        SectionDivider()
-                        PreferenceRow(
-                            icon = Icons.AutoMirrored.Outlined.VolumeOff,
-                            title = "Silent mode",
-                            subtitle = "Suppress alert sounds while keeping visual updates.",
-                            checked = uiState.preferences.silentMode,
-                            accent = AgapStatus.warning,
-                            onCheckedChange = viewModel::updateSilentMode
-                        )
-                        SectionDivider()
-                        PreferenceRow(
-                            icon = Icons.Outlined.Share,
-                            title = "Offline sharing",
-                            subtitle = "Allow supported AGAP data to be shared while offline.",
-                            checked = uiState.preferences.offlineSharing,
-                            accent = AgapStatus.info,
-                            onCheckedChange = viewModel::updateOfflineSharing
-                        )
-                    }
-                }
                 item {
                     RegisteredDevicesSection(
                         devices = uiState.userDevices,

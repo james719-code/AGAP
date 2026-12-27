@@ -1,5 +1,13 @@
 package com.travelingsalesman.agap.ui.screens.guest
 
+import kotlinx.coroutines.flow.first
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
+import com.travelingsalesman.agap.ui.navigation.behindBottomBar
+import com.travelingsalesman.agap.ui.components.BottomBarRise
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
@@ -95,6 +103,7 @@ fun GuestExperience(
     val navController = rememberNavController()
     val entry by navController.currentBackStackEntryAsState()
     var signInReason by rememberSaveable { mutableStateOf<String?>(null) }
+    var homeTarget by remember { mutableStateOf<GuestHomeTarget?>(null) }
     fun openSignIn(reason: String) { signInReason = reason }
 
     Scaffold(
@@ -116,8 +125,10 @@ fun GuestExperience(
                         launchSingleTop = true
                         restoreState = true
                     }
+                    if (route == AgapDestinations.HOME_ROUTE) homeTarget = GuestHomeTarget.TOP
                 },
                 onSosClick = {
+                    homeTarget = GuestHomeTarget.SOS_DIAL
                     navController.navigate(AgapDestinations.HOME_ROUTE) {
                         popUpTo(AgapDestinations.HOME_ROUTE)
                         launchSingleTop = true
@@ -126,9 +137,14 @@ fun GuestExperience(
             )
         }
     ) { padding ->
-        NavHost(navController, startDestination = AgapDestinations.HOME_ROUTE, modifier = Modifier.padding(padding)) {
+        NavHost(navController, startDestination = AgapDestinations.HOME_ROUTE, modifier = Modifier.behindBottomBar(padding, barShown = true)) {
             composable(AgapDestinations.HOME_ROUTE) {
-                GuestHome(onRequireSignIn = ::openSignIn, onSignIn = onSignIn)
+                GuestHome(
+                    onRequireSignIn = ::openSignIn,
+                    onSignIn = onSignIn,
+                    target = homeTarget,
+                    onTargetReached = { homeTarget = null }
+                )
             }
             composable(AgapDestinations.CITIZEN_MAP_ROUTE) {
                 GuestMap(isDarkMode = isDarkMode, onSignIn = onSignIn)
@@ -167,9 +183,27 @@ fun GuestExperience(
     }
 }
 
+private enum class GuestHomeTarget { TOP, SOS_DIAL }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GuestHome(onRequireSignIn: (String) -> Unit, onSignIn: () -> Unit) {
+private fun GuestHome(
+    onRequireSignIn: (String) -> Unit,
+    onSignIn: () -> Unit,
+    target: GuestHomeTarget?,
+    onTargetReached: () -> Unit
+) {
+    val scrollState = rememberScrollState()
+    var dialTop by remember { mutableIntStateOf(0) }
+    LaunchedEffect(target) {
+        if (target != null) try {
+            scrollState.animateScrollTo(
+                if (target == GuestHomeTarget.TOP) 0 else snapshotFlow { dialTop }.first { it > 0 }
+            )
+        } finally {
+            onTargetReached()
+        }
+    }
     val emergencyTypes = remember { defaultEmergencyTypeOptions() }
     var selectedType by rememberSaveable { mutableStateOf("MEDICAL") }
     var practicedType by rememberSaveable { mutableStateOf<String?>(null) }
@@ -180,8 +214,8 @@ private fun GuestHome(onRequireSignIn: (String) -> Unit, onSignIn: () -> Unit) {
             Modifier
                 .widthIn(max = 600.dp)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = AgapSpacing.lg),
+                .verticalScroll(scrollState)
+                .padding(top = AgapSpacing.lg, bottom = AgapSpacing.lg + BottomBarRise),
             verticalArrangement = Arrangement.spacedBy(AgapSpacing.section)
         ) {
             // A real emergency comes first: hotlines work without an account.
@@ -192,7 +226,11 @@ private fun GuestHome(onRequireSignIn: (String) -> Unit, onSignIn: () -> Unit) {
 
             WelcomeCard(onSignIn = onSignIn, modifier = Modifier.padding(horizontal = AgapSpacing.lg))
 
-            Box(Modifier.padding(horizontal = AgapSpacing.lg)) {
+            Box(
+                Modifier
+                    .onGloballyPositioned { dialTop = it.positionInParent().y.toInt() }
+                    .padding(horizontal = AgapSpacing.lg)
+            ) {
                 EmergencySosJoystick(
                     emergencyTypes = emergencyTypes,
                     selectedTypeCode = selectedType,
@@ -461,7 +499,7 @@ private fun GuestMap(isDarkMode: Boolean, onSignIn: () -> Unit) {
         Surface(
             onClick = onSignIn,
             // Bottom placement keeps the map attribution at the top visible.
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(AgapSpacing.lg),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = BottomBarRise).padding(AgapSpacing.lg),
             shape = AgapShape.pill,
             color = MaterialTheme.colorScheme.surface,
             shadowElevation = 6.dp
@@ -498,7 +536,7 @@ private fun GuestLockedScreen(
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier.widthIn(max = 520.dp).verticalScroll(rememberScrollState()).padding(AgapSpacing.xxl),
+            Modifier.widthIn(max = 520.dp).verticalScroll(rememberScrollState()).padding(AgapSpacing.xxl).padding(bottom = BottomBarRise),
             verticalArrangement = Arrangement.spacedBy(AgapSpacing.lg),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -551,7 +589,7 @@ private fun SignInButton(onSignIn: () -> Unit) {
 private fun GuestProfile(isDarkMode: Boolean, onDarkModeChange: (Boolean) -> Unit, onSignIn: () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier.widthIn(max = 600.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(AgapSpacing.lg),
+            Modifier.widthIn(max = 600.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(AgapSpacing.lg).padding(bottom = BottomBarRise),
             verticalArrangement = Arrangement.spacedBy(AgapSpacing.xl)
         ) {
             Surface(
