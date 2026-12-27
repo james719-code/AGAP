@@ -328,6 +328,43 @@ class BleMeshPacketCodecTest {
     }
 
     @Test
+    fun decode_positionOutsideTheWorld_keepsTheSosWithoutIt() {
+        val outside = listOf(200.0 to 123.74, 13.14 to -200.0, 90.0000001 to 0.0, 0.0 to -180.0000001)
+        for ((latitude, longitude) in outside) for (origin in listOf(null, "device-7")) {
+            val decoded = decodeSosAt(latitude, longitude, origin)
+            assertEquals("MEDICAL", decoded.emergencyType)
+            assertEquals(origin, decoded.originDeviceId)
+            assertEquals(LocationSource.UNKNOWN, decoded.locationSource)
+            assertEquals(0.0, decoded.latitude, 0.0)
+            assertEquals(0.0, decoded.longitude, 0.0)
+            assertEquals(BleMeshPacketCodec.UNKNOWN_ACCURACY, decoded.horizontalAccuracyMeters)
+        }
+    }
+
+    @Test
+    fun decode_positionAtTheEdgeOfTheWorld_isKept() {
+        for ((latitude, longitude) in listOf(90.0 to 180.0, -90.0 to -180.0)) {
+            val decoded = decodeSosAt(latitude, longitude)
+            assertEquals(LocationSource.GPS, decoded.locationSource)
+            assertEquals(latitude, decoded.latitude, 0.0)
+            assertEquals(longitude, decoded.longitude, 0.0)
+            assertEquals(5, decoded.horizontalAccuracyMeters)
+        }
+    }
+
+    private fun decodeSosAt(latitude: Double, longitude: Double, origin: String? = null): BleMeshPacket =
+        requireNotNull(
+            BleMeshPacketCodec.decode(
+                BleMeshPacketCodec.encodeEmergencyPacket(
+                    packetType = BleMeshPacketType.SOS, emergencyType = "MEDICAL", immediateDanger = true,
+                    subjectRelation = "SELF", hopCount = 0, locationSource = LocationSource.GPS,
+                    transportToken = byteArrayOf(1, 2, 3, 4, 5, 6), latitude = latitude, longitude = longitude,
+                    horizontalAccuracyMeters = 5, originDeviceId = origin
+                )
+            )
+        )
+
+    @Test
     fun decode_unsupportedVersion_returnsNull() {
         val token = byteArrayOf(1, 2, 3, 4, 5, 6)
         val encoded = BleMeshPacketCodec.encodeEmergencyPacket(

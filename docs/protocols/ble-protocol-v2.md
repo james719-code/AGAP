@@ -103,6 +103,8 @@ Every emergency packet explicitly specifies its `location_source`:
 3. **`BARANGAY_REFERENCE` (`10`)**: Representative centroid coordinate of selected Barangay from offline cache. `accuracy` is set to `255`.
 4. **`UNKNOWN` (`11`)**: Location unavailable. `latE7` & `lonE7` are set to `0, 0`. `accuracy` is set to `255`. Receivers **MUST NEVER** plot `(0,0)` on maps.
 
+A latitude beyond ±90 or a longitude beyond ±180 is not a place. Receivers keep and relay such an SOS as `UNKNOWN`, without the position.
+
 > [!CAUTION]
 > Devices must never silently substitute sample, default home, or relay device coordinates for an emergency location.
 

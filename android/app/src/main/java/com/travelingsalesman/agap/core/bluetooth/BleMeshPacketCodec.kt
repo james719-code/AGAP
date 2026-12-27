@@ -331,7 +331,14 @@ object BleMeshPacketCodec {
                     (eCode shl 4) or (if (isImmediateDanger) 0x02 else 0x00) or (locCode and 0x01)
                 } else 0
             )
-            return decoded
+            // A place that does not exist is no position, but the SOS itself may be real.
+            val isOnEarth = latE7 in -MAX_LATITUDE_E7..MAX_LATITUDE_E7 && lonE7 in -MAX_LONGITUDE_E7..MAX_LONGITUDE_E7
+            return if (isOnEarth) decoded else decoded.copy(
+                locationSource = LocationSource.UNKNOWN,
+                latitude = 0.0,
+                longitude = 0.0,
+                horizontalAccuracyMeters = UNKNOWN_ACCURACY
+            )
         } else if (data.size == RESPONSE_PACKET_LENGTH) {
             val crcCalc = crc16(data, 0, 11)
             val crcExpected = ByteBuffer.wrap(data, 11, 2).order(ByteOrder.BIG_ENDIAN).short.toInt() and 0xFFFF
@@ -429,5 +436,7 @@ object BleMeshPacketCodec {
     }
 
     private const val MAX_ORIGIN_DEVICE_ID_BYTES = 32
+    private const val MAX_LATITUDE_E7 = 900_000_000
+    private const val MAX_LONGITUDE_E7 = 1_800_000_000
     const val UNKNOWN_ACCURACY = 255
 }
