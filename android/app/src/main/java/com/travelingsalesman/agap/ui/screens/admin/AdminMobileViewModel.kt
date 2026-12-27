@@ -12,6 +12,7 @@ import com.travelingsalesman.agap.core.routing.OfflineRouteEngine
 import com.travelingsalesman.agap.core.routing.OfflineRouteResult
 import com.travelingsalesman.agap.core.routing.RouteCoordinate
 import com.travelingsalesman.agap.core.util.Result
+import com.travelingsalesman.agap.core.util.whileObserved
 import com.travelingsalesman.agap.data.local.entity.IncidentEntity
 import com.travelingsalesman.agap.data.remote.dto.ResponderUnitDto
 import com.travelingsalesman.agap.data.remote.dto.normalizeResponderStatusValue
@@ -173,19 +174,8 @@ class AdminMobileViewModel @Inject constructor(
 
     private fun observeLocation() {
         viewModelScope.launch {
-            // Permission can be granted (or a one-time grant renewed) after this
-            // screen starts, so retry instead of giving up on the first failure.
-            while (true) {
-                try {
-                    locationRepository.getLocationUpdates().collect { location ->
-                        _uiState.update { it.copy(userLocation = location) }
-                    }
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // Location permission may not be granted yet.
-                }
-                kotlinx.coroutines.delay(5_000L)
+            _uiState.whileObserved(locationRepository.getLocationUpdates()).collect { location ->
+                _uiState.update { it.copy(userLocation = location) }
             }
         }
     }

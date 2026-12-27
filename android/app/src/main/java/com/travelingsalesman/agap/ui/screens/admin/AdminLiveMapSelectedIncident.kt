@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.travelingsalesman.agap.data.local.entity.IncidentEntity
 import com.travelingsalesman.agap.data.local.entity.ResponderUnitEntity
+import com.travelingsalesman.agap.ui.components.coordinateText
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
 import com.travelingsalesman.agap.ui.theme.AgapStatus
@@ -307,7 +308,7 @@ internal fun SelectedIncidentCardV2(
                     Spacer(Modifier.width(AgapSpacing.sm))
 
                     Text(
-                        text = "%.5f, %.5f".format(Locale.ROOT, incident.latitude, incident.longitude),
+                        text = coordinateText(incident.latitude, incident.longitude),
                         color = MapTextMuted,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.weight(1f)

@@ -4,6 +4,7 @@ import android.location.Location
 import com.travelingsalesman.agap.data.local.entity.IncidentEntity
 import com.travelingsalesman.agap.data.local.entity.ResponderUnitEntity
 import com.travelingsalesman.agap.data.remote.dto.ResponderUnitDto
+import com.travelingsalesman.agap.ui.screens.report.hasValidIncidentCoordinates
 import java.util.Locale
 import kotlin.math.max
 
@@ -28,6 +29,7 @@ internal fun distanceText(
     incident: IncidentEntity
 ): String? {
     val user = userLocation ?: return null
+    if (!hasValidIncidentCoordinates(incident.latitude, incident.longitude)) return null
 
     val result = FloatArray(1)
     Location.distanceBetween(

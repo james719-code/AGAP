@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.travelingsalesman.agap.ui.components.coordinateText
 import com.travelingsalesman.agap.ui.components.AgapTopBar
 import com.travelingsalesman.agap.ui.components.StatusBadge
 import com.travelingsalesman.agap.ui.map.OsmdroidMapView
@@ -169,7 +170,7 @@ fun CitizenMapScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "GPS: %.4f, %.4f".format(incident.latitude, incident.longitude),
+                                text = coordinateText(incident.latitude, incident.longitude, decimals = 4),
                                 color = subTextColor,
                                 fontSize = 12.sp
                             )

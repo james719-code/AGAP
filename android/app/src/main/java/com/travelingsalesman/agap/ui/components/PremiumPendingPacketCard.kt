@@ -191,7 +191,7 @@ fun PremiumPendingPacketCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "%.5f, %.5f".format(Locale.US, packet.latitude, packet.longitude),
+                            text = coordinateText(packet.latitude, packet.longitude),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.Medium

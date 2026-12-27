@@ -338,7 +338,7 @@ private fun DetailedIncidentCard(
                         )
                         Spacer(modifier = Modifier.width(AgapSpacing.xs))
                         Text(
-                            text = "%.5f, %.5f".format(Locale.US, incident.latitude, incident.longitude),
+                            text = coordinateText(incident.latitude, incident.longitude),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.Medium

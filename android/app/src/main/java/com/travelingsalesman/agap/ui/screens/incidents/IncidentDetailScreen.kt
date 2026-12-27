@@ -36,6 +36,7 @@ import com.travelingsalesman.agap.data.local.entity.IncidentMessageEntity
 import com.travelingsalesman.agap.data.local.entity.PredefinedMessageEntity
 import com.travelingsalesman.agap.data.local.TransmissionMode
 import com.travelingsalesman.agap.data.remote.dto.DispatchDto
+import com.travelingsalesman.agap.ui.components.coordinateText
 import com.travelingsalesman.agap.ui.components.AgapTopBar
 import com.travelingsalesman.agap.ui.components.StatusBadge
 import com.travelingsalesman.agap.ui.map.OsmdroidMapView
@@ -245,13 +246,11 @@ fun IncidentDetailScreen(
                                 HorizontalDivider(modifier = Modifier.padding(vertical = AgapSpacing.xs), color = borderCol.copy(alpha = 0.5f))
                                 DetailRow("Target Agency", targetAgencyTypeForIncident(incident), textColor, subTextColor)
                                 HorizontalDivider(modifier = Modifier.padding(vertical = AgapSpacing.xs), color = borderCol.copy(alpha = 0.5f))
-                                DetailRow("Latitude", "%.6f".format(incident.latitude), textColor, subTextColor)
-                                HorizontalDivider(modifier = Modifier.padding(vertical = AgapSpacing.xs), color = borderCol.copy(alpha = 0.5f))
-                                DetailRow("Longitude", "%.6f".format(incident.longitude), textColor, subTextColor)
+                                DetailRow("Coordinates", coordinateText(incident.latitude, incident.longitude, decimals = 6), textColor, subTextColor)
                                 HorizontalDivider(modifier = Modifier.padding(vertical = AgapSpacing.xs), color = borderCol.copy(alpha = 0.5f))
                                 DetailRow("Altitude", "%.2f m".format(incident.altitude), textColor, subTextColor)
                                 HorizontalDivider(modifier = Modifier.padding(vertical = AgapSpacing.xs), color = borderCol.copy(alpha = 0.5f))
-                                DetailRow("GPS Accuracy", "%.2f m".format(incident.gpsAccuracy), textColor, subTextColor)
+                                DetailRow("GPS Accuracy", if (incident.gpsAccuracy > 0.0) "Within %.0f m".format(incident.gpsAccuracy) else "Not reported", textColor, subTextColor)
                                 HorizontalDivider(modifier = Modifier.padding(vertical = AgapSpacing.xs), color = borderCol.copy(alpha = 0.5f))
                                 val timeFormat = remember { SimpleDateFormat("MMM d, HH:mm:ss", Locale.getDefault()) }
                                 DetailRow("Time", timeFormat.format(Date(incident.timestamp)), textColor, subTextColor)

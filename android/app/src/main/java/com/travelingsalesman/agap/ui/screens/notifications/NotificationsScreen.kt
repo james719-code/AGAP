@@ -28,6 +28,7 @@ import com.travelingsalesman.agap.data.local.entity.AdminAlertEntity
 import com.travelingsalesman.agap.data.local.entity.NotificationEntity
 import com.travelingsalesman.agap.data.local.entity.PendingPacketEntity
 import com.travelingsalesman.agap.data.local.entity.RelayQueueEntity
+import com.travelingsalesman.agap.ui.components.coordinateText
 import com.travelingsalesman.agap.ui.components.*
 import com.travelingsalesman.agap.ui.components.StatusBadge
 import com.travelingsalesman.agap.ui.theme.*
@@ -651,7 +652,7 @@ private fun PendingPacketCard(
             )
 
             Text(
-                text = "Hash: ${packet.packetHash.take(18)}... | Lat: %.4f, Lon: %.4f".format(packet.latitude, packet.longitude),
+                text = "Hash: ${packet.packetHash.take(18)}... | ${coordinateText(packet.latitude, packet.longitude, decimals = 4)}",
                 color = subTextColor,
                 style = MaterialTheme.typography.bodySmall
             )

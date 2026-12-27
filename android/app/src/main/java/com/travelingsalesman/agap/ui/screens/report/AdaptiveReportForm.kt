@@ -210,7 +210,7 @@ private fun LocationStatus(uiState: ReportUiState) {
         else -> Triple(
             "GPS location ready",
             uiState.accuracyMeters?.let { "Estimated accuracy: within ${it.toInt()} metres." }
-                ?: "Your report will use your current GPS location.",
+                ?: "This may be an older position. Refresh it, or mark the spot on the map.",
             AgapStatus.success
         )
     }
