@@ -1,11 +1,13 @@
 package com.travelingsalesman.agap.ui.screens.responder
 
 import android.location.Location
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.travelingsalesman.agap.core.bluetooth.BleMeshManager
 import com.travelingsalesman.agap.core.bluetooth.BleMeshState
 import com.travelingsalesman.agap.core.util.Result
+import com.travelingsalesman.agap.core.util.whileObserved
 import com.travelingsalesman.agap.core.notification.EmergencyNotificationCoordinator
 import com.travelingsalesman.agap.core.network.NetworkMonitor
 import com.travelingsalesman.agap.core.routing.OfflineRouteEngine
@@ -21,8 +23,14 @@ import com.travelingsalesman.agap.data.repository.IncidentRepository
 import com.travelingsalesman.agap.data.repository.NotificationRepository
 import com.travelingsalesman.agap.data.repository.ResponderRepository
 import com.travelingsalesman.agap.data.repository.TelemetryRepository
+import com.travelingsalesman.agap.location.HeadingProvider
+import com.travelingsalesman.agap.location.HeadingReading
+import com.travelingsalesman.agap.location.IncidentMotion
 import com.travelingsalesman.agap.location.LocationRepository
+import com.travelingsalesman.agap.location.MovementTracker
+import com.travelingsalesman.agap.ui.screens.report.hasValidIncidentCoordinates
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +45,8 @@ import javax.inject.Inject
 
 data class ResponderMapUiState(
     val incidents: List<IncidentEntity> = emptyList(),
+    /** Movement seen since this screen opened, by incident ID. */
+    val incidentMotion: Map<String, IncidentMotion> = emptyMap(),
     val assignedDispatches: List<DispatchDto> = emptyList(),
     val responders: List<ResponderUnitDto> = emptyList(),
     val myUnit: ResponderUnitDto? = null,
@@ -84,7 +94,8 @@ class ResponderMapViewModel @Inject constructor(
     private val bleMeshManager: BleMeshManager,
     private val emergencyNotifications: EmergencyNotificationCoordinator,
     private val networkMonitor: NetworkMonitor,
-    private val offlineRouteEngine: OfflineRouteEngine
+    private val offlineRouteEngine: OfflineRouteEngine,
+    private val headingProvider: HeadingProvider
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ResponderMapUiState())
@@ -99,6 +110,7 @@ class ResponderMapViewModel @Inject constructor(
     private var lastRouteIncidentId: String? = null
     private var dispatchSnapshotInitialized = false
     private val assignmentIncidentHydrationsInFlight = mutableSetOf<Long>()
+    private val movementTracker = MovementTracker()
 
     init {
         viewModelScope.launch {
@@ -197,21 +209,46 @@ class ResponderMapViewModel @Inject constructor(
                 previousIncidentIds = currentIds
                 incidentObservationInitialized = true
 
-                _uiState.update { it.copy(incidents = mergedIncidents) }
+                val motion = trackMovement(mergedIncidents)
+                _uiState.update { it.copy(incidents = mergedIncidents, incidentMotion = motion) }
             }
         }
 
         // Observe responder location
         viewModelScope.launch {
-            try {
-                locationRepository.getLocationUpdates().collect { loc ->
-                    _uiState.update { it.copy(userLocation = loc) }
-                }
-            } catch (e: Exception) {
-                // Location permissions
+            _uiState.whileObserved(locationRepository.getLocationUpdates()).collect { loc ->
+                _uiState.update { it.copy(userLocation = loc) }
             }
         }
     }
+
+    private fun trackMovement(incidents: List<IncidentEntity>): Map<String, IncidentMotion> {
+        val nowMs = SystemClock.elapsedRealtime()
+        movementTracker.retainOnly(incidents.mapTo(mutableSetOf()) { it.incidentId })
+        incidents.forEach { incident ->
+            if (hasValidIncidentCoordinates(incident.latitude, incident.longitude)) {
+                movementTracker.observe(
+                    incidentId = incident.incidentId,
+                    latitude = incident.latitude,
+                    longitude = incident.longitude,
+                    accuracyMeters = incident.gpsAccuracy,
+                    // IncidentEntity.timestamp is when the SOS was sent, not when the position was taken.
+                    seenAtMs = nowMs
+                )
+            } else {
+                movementTracker.observeMissing(incident.incidentId)
+            }
+        }
+        return buildMap {
+            incidents.forEach { incident ->
+                movementTracker.motion(incident.incidentId)?.let { put(incident.incidentId, it) }
+            }
+        }
+    }
+
+    /** Phone headings for the direction arrow. Kept out of [uiState] because they change constantly. */
+    fun headings(displayRotation: () -> Int): Flow<HeadingReading> =
+        headingProvider.headings(displayRotation) { _uiState.value.userLocation }
 
     private fun observeNotifications() {
         viewModelScope.launch {
@@ -576,7 +613,7 @@ class ResponderMapViewModel @Inject constructor(
      * frequently, so A* is deliberately not run for every location sample.
      */
     fun calculateRouteTo(incident: IncidentEntity?) {
-        if (incident == null) {
+        if (incident == null || !hasValidIncidentCoordinates(incident.latitude, incident.longitude)) {
             routeJob?.cancel()
             lastRouteIncidentId = null
             lastRouteStart = null

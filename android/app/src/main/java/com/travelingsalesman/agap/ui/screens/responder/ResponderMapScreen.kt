@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.travelingsalesman.agap.data.local.entity.IncidentEntity
 import com.travelingsalesman.agap.data.remote.dto.DispatchDto
 import com.travelingsalesman.agap.ui.components.AgapTopBar
+import com.travelingsalesman.agap.ui.components.DirectionArrowCard
 import com.travelingsalesman.agap.ui.components.IncidentCard
 import com.travelingsalesman.agap.ui.components.IncidentCardVariant
 import com.travelingsalesman.agap.ui.components.StatusBadge
@@ -77,6 +78,21 @@ fun ResponderMapScreen(
     }
     val targetIncident = targetDispatch?.let { incidentById[it.incidentId] }
 
+    // With a single assignment there is no doubt about which incident to point to.
+    val directionIncident = targetIncident
+        ?: activeDispatches.singleOrNull()?.let { incidentById[it.incidentId] }
+    val directionCard: @Composable (Modifier) -> Unit = { cardModifier ->
+        directionIncident?.let { incident ->
+            DirectionArrowCard(
+                incident = incident,
+                userLocation = uiState.userLocation,
+                motion = uiState.incidentMotion[incident.incidentId],
+                headings = viewModel::headings,
+                modifier = cardModifier
+            )
+        }
+    }
+
     val nearbyIncidents = remember(uiState.incidents, activeDispatches) {
         val assignedIds = activeDispatches.map { it.incidentId }.toSet()
         uiState.incidents.filter { 
@@ -117,6 +133,7 @@ fun ResponderMapScreen(
             uiState = uiState,
             targetIncident = targetIncident,
             activeRoute = activeRoute,
+            directionCard = directionCard,
             onDismiss = { showFullMap = false }
         )
     } else {
@@ -205,6 +222,10 @@ fun ResponderMapScreen(
                             onUpdateStatus = { status -> viewModel.updateDispatchStatus(dispatch, status) }
                         )
                     }
+                    }
+
+                    if (directionIncident != null) {
+                        item { directionCard(Modifier) }
                     }
 
                     item {
@@ -450,6 +471,7 @@ private fun ResponderFullMapOverlay(
     uiState: ResponderMapUiState,
     targetIncident: IncidentEntity?,
     activeRoute: com.travelingsalesman.agap.core.routing.OfflineRouteResult?,
+    directionCard: @Composable (Modifier) -> Unit,
     onDismiss: () -> Unit
 ) {
     Scaffold(
@@ -461,21 +483,25 @@ private fun ResponderFullMapOverlay(
             )
         }
     ) { padding ->
-        OsmdroidMapView(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            userLocation = uiState.userLocation,
-            incidents = uiState.incidents,
-            responders = emptyList(),
-            targetIncident = targetIncident,
-            routePoints = activeRoute?.points.orEmpty(),
-            routeIsRoadRoute = activeRoute?.isRoadRoute ?: true,
-            autoFitRoute = activeRoute != null,
-            showIncidents = true,
-            showResponders = true,
-            zoomLevel = 17.0,
-            isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f,
-            isOnline = uiState.isOnline
-        )
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            OsmdroidMapView(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                userLocation = uiState.userLocation,
+                incidents = uiState.incidents,
+                responders = emptyList(),
+                targetIncident = targetIncident,
+                routePoints = activeRoute?.points.orEmpty(),
+                routeIsRoadRoute = activeRoute?.isRoadRoute ?: true,
+                autoFitRoute = activeRoute != null,
+                showIncidents = true,
+                showResponders = true,
+                zoomLevel = 17.0,
+                isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f,
+                isOnline = uiState.isOnline
+            )
+            // Below the map rather than over it, so map controls stay reachable.
+            directionCard(Modifier.padding(AgapSpacing.md))
+        }
     }
 }
 
