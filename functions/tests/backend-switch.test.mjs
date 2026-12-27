@@ -77,6 +77,11 @@ async function scenario(call, database) {
   const events = { events: [{ packet_hash: packet.packet_hash, event_type: 'RELAYED', recorded_at: '2026-11-19T00:00:00Z' }] };
   assert.equal((await api('/mesh/events/batch', 'POST', events, admin.token)).recorded, 1);
   assert.equal((await api('/mesh/events/batch', 'POST', events, admin.token)).recorded, 0);
+  // Packet types the database does not store are skipped, and the rest of the batch is recorded.
+  const history = { events: ['STATUS:6', 'ACK', 'ANNOUNCEMENT', 'INCIDENT_REPORT', 'STATUS', 'SOS'].map((packet_type) => (
+    { ...events.events[0], packet_type, event_type: 'RECEIVED' })) };
+  assert.equal((await api('/mesh/events/batch', 'POST', history, admin.token)).recorded, 3);
+  assert.equal((await api('/mesh/events/batch', 'POST', history, admin.token)).recorded, 0);
   const attempts = await Promise.all(Array.from({ length: 2 }, () => api('/telemetry/uplink', 'POST', packet, admin.token)));
   assert.equal(attempts.filter((result) => !result.deduplicated).length, 1);
   const report = { report_uuid: 'test-report', transport_token: 'testpacket', emergency_type: 'MEDICAL',

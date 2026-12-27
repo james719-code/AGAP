@@ -187,6 +187,12 @@ test('Android reports, BLE retries and incremental sync respect account ownershi
   const events = [{ packet_hash: packet.packet_hash, packet_type: 'SOS', event_type: 'RELAYED', recorded_at: packet.timestamp }];
   assert.equal((await expectJson(await api(responder.token, '/mesh/events/batch', 'POST', { events }), 200)).recorded, 1);
   assert.equal((await expectJson(await api(responder.token, '/mesh/events/batch', 'POST', { events }), 200)).recorded, 0);
+  // A phone's history also holds types the database does not store. They must not hold up the others.
+  const history = ['STATUS:6', 'ACK', 'ANNOUNCEMENT', 'INCIDENT_REPORT', 'STATUS', 'SOS'].map((packet_type) => (
+    { packet_hash: packet.packet_hash, packet_type, event_type: 'RECEIVED', recorded_at: packet.timestamp }));
+  assert.equal((await expectJson(await api(responder.token, '/mesh/events/batch', 'POST', { events: history }), 200)).recorded, 3);
+  assert.deepEqual(sqlite.prepare(`SELECT p.packet_type FROM mesh_delivery_events e JOIN mesh_packets p ON p.id = e.packet_id
+    WHERE e.event_type = 'RECEIVED' ORDER BY e.id`).all().map((row) => row.packet_type), ['ACK', 'STATUS', 'SOS']);
   const upload = () => api(responder.token, '/telemetry/uplink', 'POST', packet);
   assert.equal((await expectJson(await upload(), 200)).deduplicated, false);
   assert.equal((await expectJson(await upload(), 200)).deduplicated, true);

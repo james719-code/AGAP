@@ -2,13 +2,12 @@ import { deny, isAdmin, isCitizen } from './access.mjs';
 import { eq } from './firestore-auth.mjs';
 import { createFirestoreIncident, firestoreDispatches, incidentView, openStatuses, ownFirestoreUnit, scope } from './firestore-incidents.mjs';
 import { date } from './incidents.mjs';
-import { carriesRelayedPosition, reportInput, reportKey, reportRow, uplinkInput } from './mobile.mjs';
+import { carriesRelayedPosition, recordableMeshEvents, reportInput, reportKey, reportRow, uplinkInput } from './mobile.mjs';
 import { HttpError, boolean, id, json, noContent, now, number, oneOf, pageNumber, readBody, string, withBooleans } from './http.mjs';
 
 const byId = [['id', 'asc']];
 const newest = (field) => [[field, 'desc'], ['id', 'desc']];
 const num = (value, field, min, max) => value == null ? null : number(value, field, min, max);
-const meshTypes = ['CREATED', 'RECEIVED', 'RELAYED', 'TARGET_REACHED', 'UPLINKED', 'DUPLICATE_DROPPED'];
 
 async function acceptPacket(tx, packet, create = true) {
   const { uuid, key, target, type, channel, delivery, latitude, longitude, altitude, accuracy,
@@ -95,11 +94,10 @@ async function submitReport(db, body, user) {
 }
 
 async function meshEvents(db, events, user) {
-  if (!Array.isArray(events) || events.length > 200) throw new HttpError(400, 'Send at most 200 mesh events per request');
   const device = user.device_id || `account:${user.id}`;
-  const inputs = events.filter((event) => event && meshTypes.includes(event.event_type)).map((event) => {
+  const inputs = recordableMeshEvents(events).map((event) => {
     const key = reportKey(event.packet_uuid || event.packet_hash, 'packet identity');
-    const kind = oneOf(event.packet_type || 'SOS', ['SOS', 'ACK', 'STATUS'], 'packet_type');
+    const kind = event.packet_type || 'SOS';
     return { key, kind, packetId: kind === 'SOS' ? key : `${kind}:${key}`, values: {
       device_identifier: device, event_type: event.event_type, latitude: num(event.latitude, 'latitude', -90, 90),
       longitude: num(event.longitude, 'longitude', -180, 180), recorded_at: event.recorded_at ? date(event.recorded_at, 'recorded_at') : now(),

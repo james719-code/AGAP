@@ -192,14 +192,21 @@ async function submitReport(db, body, user) {
   }, 201);
 }
 
-async function meshEvents(db, events, user) {
+const meshEventTypes = ['CREATED', 'RECEIVED', 'RELAYED', 'TARGET_REACHED', 'UPLINKED', 'DUPLICATE_DROPPED'];
+const meshPacketTypes = ['SOS', 'ACK', 'STATUS'];
+
+/** Phones also send events the database has no type for. Those are skipped, so they never block the rest. */
+export function recordableMeshEvents(events) {
   if (!Array.isArray(events) || events.length > 200) throw new HttpError(400, 'Send at most 200 mesh events per request');
-  const supported = ['CREATED', 'RECEIVED', 'RELAYED', 'TARGET_REACHED', 'UPLINKED', 'DUPLICATE_DROPPED'];
+  return events.filter((event) => event && meshEventTypes.includes(event.event_type)
+    && meshPacketTypes.includes(event.packet_type || 'SOS'));
+}
+
+async function meshEvents(db, events, user) {
   const statements = [];
-  for (const event of events) {
-    if (!event || !supported.includes(event.event_type)) continue;
+  for (const event of recordableMeshEvents(events)) {
     const key = reportKey(event.packet_uuid || event.packet_hash, 'packet identity');
-    const packetType = oneOf(event.packet_type || 'SOS', ['SOS', 'ACK', 'STATUS'], 'packet_type');
+    const packetType = event.packet_type || 'SOS';
     const packetId = packetType === 'SOS' ? key : `${packetType}:${key}`;
     const device = user.device_id || `account:${user.id}`;
     const latitude = event.latitude == null ? null : number(event.latitude, 'latitude', -90, 90);
