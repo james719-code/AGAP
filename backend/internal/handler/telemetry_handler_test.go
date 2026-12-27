@@ -52,7 +52,7 @@ func (m *mockTelemetryService) ListStatusHistoryBulk(ctx context.Context, incide
 	return nil, nil
 }
 
-func (m *mockTelemetryService) UpdateIncidentLocation(ctx context.Context, incidentID int64, lat, lng float64) error {
+func (m *mockTelemetryService) UpdateIncidentLocation(ctx context.Context, incidentID int64, lat, lng, accuracyMeters float64) error {
 	return nil
 }
 

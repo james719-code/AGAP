@@ -175,7 +175,12 @@ func (h *IncidentHandler) UpdateLocation(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	if err := h.telemetrySvc.UpdateIncidentLocation(r.Context(), id, req.Latitude, req.Longitude); err != nil {
+	if req.GPSAccuracy < 0 {
+		response.JSONError(w, http.StatusBadRequest, "gps_accuracy cannot be negative")
+		return
+	}
+
+	if err := h.telemetrySvc.UpdateIncidentLocation(r.Context(), id, req.Latitude, req.Longitude, req.GPSAccuracy); err != nil {
 		if err == domain.ErrNotFound {
 			response.JSONError(w, http.StatusNotFound, "incident not found")
 			return

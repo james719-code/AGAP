@@ -264,6 +264,10 @@ func (h *AuthHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 			response.JSONError(w, http.StatusNotFound, "user not found")
 			return
 		}
+		if err == domain.ErrUserHasCheckIn {
+			response.JSONError(w, http.StatusConflict, err.Error())
+			return
+		}
 		response.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

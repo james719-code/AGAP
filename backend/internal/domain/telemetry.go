@@ -80,7 +80,10 @@ type TelemetryPacket struct {
 	AESPayload     string       `json:"aes_payload,omitempty"`
 	SenderDeviceID string       `json:"sender_device_id"`
 	Timestamp      time.Time    `json:"timestamp"`
-	ReceivedAt     time.Time    `json:"received_at"`
+	// LocationObservedAt is when the coordinates were recorded. It is later than Timestamp
+	// once the person has moved, and zero from clients that do not send it.
+	LocationObservedAt time.Time `json:"location_observed_at"`
+	ReceivedAt         time.Time `json:"received_at"`
 }
 
 type IncidentStatus string

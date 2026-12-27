@@ -13,6 +13,39 @@ import (
 	"github.com/travelingsalesman/agap/backend/internal/websocket"
 )
 
+func TestReportService_AcceptsSOSWithoutLocation(t *testing.T) {
+	db, err := sqlite.Open(filepath.Join(t.TempDir(), "no_location.db"))
+	if err != nil {
+		t.Fatalf("open DB: %v", err)
+	}
+	defer db.Close()
+	hub := websocket.NewHub()
+	go hub.Run()
+	telemetrySvc := service.NewTelemetryService(sqlite.NewTelemetryRepo(db), nil, nil, cache.NewTTLCache(time.Minute), hub)
+	reportSvc := service.NewReportService(sqlite.NewReportRepository(db), sqlite.NewAgencyRepo(db), telemetrySvc)
+	ctx := context.Background()
+
+	report, err := reportSvc.CreateOrEnrichReport(ctx, &domain.CreateReportRequest{
+		ReportUUID: "no-location", TransportToken: "a73c91f2084d", ReporterDeviceID: "device-a",
+		SubmissionType: "QUICK_SOS", SubjectRelation: "SELF", EmergencyType: "FIRE",
+		LocationSource: domain.LocationSourceUnknown, OriginChannel: "CELLULAR",
+	}, nil)
+	if err != nil {
+		t.Fatalf("SOS without a location must be accepted: %v", err)
+	}
+	if report.IncidentID == nil || report.Latitude != nil || report.LocationSource != domain.LocationSourceUnknown {
+		t.Fatalf("unexpected report: %+v", report)
+	}
+
+	if err := telemetrySvc.UpdateIncidentLocation(ctx, *report.IncidentID, 13.4, 123.4, 8); err != nil {
+		t.Fatalf("later position: %v", err)
+	}
+	incident, err := sqlite.NewTelemetryRepo(db).GetIncidentByID(ctx, *report.IncidentID)
+	if err != nil || incident.Latitude != 13.4 {
+		t.Fatalf("later position was not stored: %+v, %v", incident, err)
+	}
+}
+
 func TestReportService_CreateAndEnrichReport(t *testing.T) {
 	tmpDir := t.TempDir()
 	dbPath := filepath.Join(tmpDir, "test_report_service.db")

@@ -133,19 +133,29 @@ func (s *reportService) CreateOrEnrichReport(ctx context.Context, req *domain.Cr
 		senderDeviceID = stringValue(report.GatewayDeviceID)
 	}
 
+	// Phones label reports sent over the internet CELLULAR; incidents only know ONLINE and BLE_MESH.
+	channel := domain.ChannelOnline
+	if report.OriginChannel == string(domain.ChannelBLEMesh) {
+		channel = domain.ChannelBLEMesh
+	}
+
 	packet := &domain.TelemetryPacket{
 		IncidentUUID:   report.ReportUUID,
 		PacketUUID:     report.ReportUUID,
 		PacketHash:     report.TransportToken,
 		TargetID:       domain.TargetID{Raw: "BLE_P2P"},
 		IncidentType:   domain.IncidentType(report.EmergencyType),
-		Channel:        domain.ChannelType(report.OriginChannel),
+		Channel:        channel,
 		DeliveryPath:   domain.DeliveryDirectUplink,
 		Latitude:       lat,
 		Longitude:      lon,
 		GPSAccuracy:    acc,
 		SenderDeviceID: senderDeviceID,
 		Timestamp:      report.ObservedAt,
+	}
+
+	if req.LocationObservedAt != nil {
+		packet.LocationObservedAt = *req.LocationObservedAt
 	}
 
 	var incident *domain.Incident
@@ -171,6 +181,9 @@ func (s *reportService) CreateOrEnrichReport(ctx context.Context, req *domain.Cr
 
 	if err := s.reportRepo.CreateReport(ctx, report); err != nil {
 		return nil, err
+	}
+	if incident.Description == "" && userID != nil {
+		incident.Description = req.Description
 	}
 	if s.hub != nil {
 		s.hub.BroadcastToAdmins(websocket.EventNewIncident, incident)

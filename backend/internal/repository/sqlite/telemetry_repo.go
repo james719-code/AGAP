@@ -35,13 +35,18 @@ func (r *sqliteTelemetryRepo) SaveIncident(ctx context.Context, packet *domain.T
 		incidentUUID = packet.PacketUUID
 	}
 
+	var locationObservedAt any
+	if !packet.LocationObservedAt.IsZero() {
+		locationObservedAt = packet.LocationObservedAt.UTC().Format(time.RFC3339Nano)
+	}
+
 	query := `
 		INSERT INTO incidents (
 			incident_uuid, packet_hash, citizen_id, target_id_raw, region_code, province_code,
 			municipality_code, barangay_code, zone_code, incident_type, channel,
 			delivery_path, latitude, longitude, altitude, gps_accuracy,
 			hop_count, ttl, sender_device_id, status, event_timestamp, received_at,
-			created_at, updated_at, emergency_type_id
+			created_at, updated_at, location_observed_at, emergency_type_id
 		) VALUES (?, ?,
 			(SELECT u.id
 			 FROM users u
@@ -50,7 +55,7 @@ func (r *sqliteTelemetryRepo) SaveIncident(ctx context.Context, packet *domain.T
 			   AND (u.device_id = ? OR ud.device_hardware_id = ?)
 			 ORDER BY CASE WHEN u.device_id = ? THEN 0 ELSE 1 END
 			 LIMIT 1),
-			?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'RECEIVED', ?, ?, ?, ?,
+			?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'RECEIVED', ?, ?, ?, ?, ?,
 			(SELECT id FROM emergency_types WHERE code = ?)
 		)
 	`
@@ -65,7 +70,7 @@ func (r *sqliteTelemetryRepo) SaveIncident(ctx context.Context, packet *domain.T
 		packet.Longitude, packet.Altitude, packet.GPSAccuracy, packet.HopCount,
 		packet.TTL, packet.SenderDeviceID, eventTime.Format(time.RFC3339Nano),
 		receivedAt.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano),
-		string(packet.IncidentType),
+		locationObservedAt, string(packet.IncidentType),
 	)
 
 	if err != nil {
@@ -639,10 +644,10 @@ func (r *sqliteTelemetryRepo) UpdateIncidentStatus(ctx context.Context, incident
 	return nil
 }
 
-func (r *sqliteTelemetryRepo) UpdateIncidentLocation(ctx context.Context, incidentID int64, lat, lng float64) error {
+func (r *sqliteTelemetryRepo) UpdateIncidentLocation(ctx context.Context, incidentID int64, lat, lng, accuracyMeters float64) error {
 	now := time.Now().UTC().Format(time.RFC3339Nano)
-	query := `UPDATE incidents SET latitude = ?, longitude = ?, updated_at = ? WHERE id = ? AND status NOT IN ('RESOLVED', 'CANCELLED', 'FALSE_ALARM')`
-	res, err := r.db.ExecContext(ctx, query, lat, lng, now, incidentID)
+	query := `UPDATE incidents SET latitude = ?, longitude = ?, gps_accuracy = ?, location_observed_at = ?, updated_at = ? WHERE id = ? AND status NOT IN ('RESOLVED', 'CANCELLED', 'FALSE_ALARM')`
+	res, err := r.db.ExecContext(ctx, query, lat, lng, accuracyMeters, now, now, incidentID)
 	if err != nil {
 		return fmt.Errorf("failed to update incident location: %w", err)
 	}
@@ -651,6 +656,22 @@ func (r *sqliteTelemetryRepo) UpdateIncidentLocation(ctx context.Context, incide
 		return domain.ErrNotFound
 	}
 	return nil
+}
+
+func (r *sqliteTelemetryRepo) ApplyRelayedLocation(ctx context.Context, incidentID int64, packet *domain.TelemetryPacket) (bool, error) {
+	observed := packet.LocationObservedAt.UTC().Format(time.RFC3339Nano)
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE incidents SET latitude = ?, longitude = ?, gps_accuracy = ?, location_observed_at = ?, updated_at = ?
+		WHERE id = ? AND status NOT IN ('RESOLVED', 'CANCELLED', 'FALSE_ALARM')
+		  AND sender_device_id = ?
+		  AND julianday(COALESCE(location_observed_at, event_timestamp)) < julianday(?)
+	`, packet.Latitude, packet.Longitude, packet.GPSAccuracy, observed, time.Now().UTC().Format(time.RFC3339Nano),
+		incidentID, packet.SenderDeviceID, observed)
+	if err != nil {
+		return false, fmt.Errorf("failed to apply relayed incident location: %w", err)
+	}
+	affected, err := res.RowsAffected()
+	return affected > 0, err
 }
 
 func (r *sqliteTelemetryRepo) Ping(ctx context.Context) error {

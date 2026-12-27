@@ -40,7 +40,21 @@ func (r *reportRepository) CreateReport(ctx context.Context, report *domain.Inci
 	if err == nil {
 		report.ID = id
 	}
-	return nil
+	return describeIncident(ctx, r.db, report)
+}
+
+// describeIncident shows the person's own words on their incident, which a relayed SOS cannot
+// carry. It never replaces a description, or touches another person's incident.
+func describeIncident(ctx context.Context, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, report *domain.IncidentReport) error {
+	if report.IncidentID == nil || report.ReporterUserID == nil || report.Description == nil || *report.Description == "" {
+		return nil
+	}
+	_, err := db.ExecContext(ctx, `UPDATE incidents SET description = ?, updated_at = ?
+		WHERE id = ? AND description = '' AND (citizen_id IS NULL OR citizen_id = ?)`,
+		*report.Description, time.Now().UTC().Format(time.RFC3339Nano), *report.IncidentID, *report.ReporterUserID)
+	return err
 }
 
 func (r *reportRepository) GetReportByUUID(ctx context.Context, uuid string) (*domain.IncidentReport, error) {
@@ -143,6 +157,9 @@ func (r *reportRepository) EnrichReport(ctx context.Context, report *domain.Inci
 		`, *report.ReporterUserID, time.Now().UTC().Format(time.RFC3339Nano), *report.IncidentID); err != nil {
 			return err
 		}
+	}
+	if err := describeIncident(ctx, tx, report); err != nil {
+		return err
 	}
 
 	return tx.Commit()

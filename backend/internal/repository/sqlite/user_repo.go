@@ -306,12 +306,18 @@ func (r *sqliteUserRepo) UpdateUser(ctx context.Context, user *domain.User) (*do
 }
 
 func (r *sqliteUserRepo) DeleteUser(ctx context.Context, id int64) error {
-	res, err := r.db.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id)
+	// Deleting the account would delete its armed check-in timer, and with it the alert.
+	const activeTimer = `SELECT 1 FROM check_in_timers WHERE user_id = ? AND status IN ('ARMED', 'RAISING')`
+	res, err := r.db.ExecContext(ctx, `DELETE FROM users WHERE id = ? AND NOT EXISTS (`+activeTimer+`)`, id, id)
 	if err != nil {
 		return fmt.Errorf("failed to delete user: %w", err)
 	}
 	affected, _ := res.RowsAffected()
 	if affected == 0 {
+		var active int
+		if err := r.db.QueryRowContext(ctx, activeTimer, id).Scan(&active); err == nil {
+			return domain.ErrUserHasCheckIn
+		}
 		return domain.ErrNotFound
 	}
 	return nil

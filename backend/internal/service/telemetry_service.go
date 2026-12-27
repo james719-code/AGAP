@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/travelingsalesman/agap/backend/internal/domain"
@@ -21,7 +22,7 @@ type TelemetryService interface {
 	ListIncidents(ctx context.Context, filter repository.IncidentFilter) ([]*domain.Incident, int, error)
 	CanCitizenAccessIncident(ctx context.Context, incidentID, userID int64) (bool, error)
 	UpdateStatus(ctx context.Context, incidentID int64, status domain.IncidentStatus, changedBy *int64, notes string) error
-	UpdateIncidentLocation(ctx context.Context, incidentID int64, lat, lng float64) error
+	UpdateIncidentLocation(ctx context.Context, incidentID int64, lat, lng, accuracyMeters float64) error
 	ListStatusHistory(ctx context.Context, incidentID int64) ([]*domain.IncidentStatusHistory, error)
 
 	ListStatusHistoryBulk(ctx context.Context, incidentIDs []int64) (map[int64][]*domain.IncidentStatusHistory, error)
@@ -61,6 +62,10 @@ func (s *telemetryService) ingestPacket(ctx context.Context, packet *domain.Tele
 		packet.ReceivedAt = time.Now().UTC()
 	}
 
+	if packet.LocationObservedAt.After(time.Now().Add(maxRelayClockAhead)) {
+		packet.LocationObservedAt = time.Time{}
+	}
+
 	// Compute packet hash if not provided
 	if packet.PacketHash == "" {
 		h := sha256.New()
@@ -73,7 +78,14 @@ func (s *telemetryService) ingestPacket(ctx context.Context, packet *domain.Tele
 	// Step 1: Check In-Memory Dedup Cache
 	if s.dedupCache.Exists(packet.PacketHash) {
 		existing, err := s.repo.GetIncidentByPacketUUID(ctx, packet.PacketUUID)
+		if err != nil {
+			// A report names the relayed packet of the same SOS only by its hash.
+			existing, err = s.repo.GetIncidentByPacketHash(ctx, packet.PacketHash)
+		}
 		if err == nil {
+			if moved := s.applyRelayedLocation(ctx, existing, packet); moved != nil {
+				return moved, true, nil
+			}
 			if eventErr := s.repo.RecordMeshDeliveryEvent(ctx, meshDeliveryEventForPacket(packet, &existing.ID, domain.MeshEventDuplicateDropped)); eventErr == nil && s.hub != nil {
 				s.hub.BroadcastToAdmins(websocket.EventTelemetryUpdated, map[string]interface{}{"reason": "duplicate_dropped"})
 			}
@@ -98,6 +110,9 @@ func (s *telemetryService) ingestPacket(ctx context.Context, packet *domain.Tele
 
 	if isDuplicate {
 		if incident != nil {
+			if moved := s.applyRelayedLocation(ctx, incident, packet); moved != nil {
+				return moved, true, nil
+			}
 			if eventErr := s.repo.RecordMeshDeliveryEvent(ctx, meshDeliveryEventForPacket(packet, &incident.ID, domain.MeshEventDuplicateDropped)); eventErr == nil && s.hub != nil {
 				s.hub.BroadcastToAdmins(websocket.EventTelemetryUpdated, map[string]interface{}{"reason": "duplicate_dropped"})
 			}
@@ -120,6 +135,39 @@ func (s *telemetryService) ingestPacket(ctx context.Context, packet *domain.Tele
 	}
 
 	return incident, false, nil
+}
+
+// maxRelayClockAhead bounds how far a gateway's clock may run ahead. A later timestamp
+// would otherwise block every genuine update that follows it.
+const maxRelayClockAhead = 5 * time.Minute
+
+// applyRelayedLocation handles an SOS that was re-issued over the mesh because the person
+// moved. It returns the updated incident, or nil when the packet is a plain duplicate.
+// Older gateways send no position time and may hold a stale packet, so theirs never apply.
+func (s *telemetryService) applyRelayedLocation(ctx context.Context, incident *domain.Incident, packet *domain.TelemetryPacket) *domain.Incident {
+	if packet.Channel != domain.ChannelBLEMesh || packet.SenderDeviceID == "" ||
+		packet.LocationObservedAt.IsZero() || !hasUsablePosition(packet) {
+		return nil
+	}
+	moved, err := s.repo.ApplyRelayedLocation(ctx, incident.ID, packet)
+	if err != nil {
+		slog.Error("failed to apply relayed location", "incident_id", incident.ID, "error", err)
+		return nil
+	}
+	if !moved {
+		return nil
+	}
+	_ = s.repo.RecordMeshDeliveryEvent(ctx, meshDeliveryEventForPacket(packet, &incident.ID, domain.MeshEventUplinked))
+	s.broadcastLocation(incident, packet.Latitude, packet.Longitude, packet.GPSAccuracy)
+	if updated, err := s.repo.GetIncidentByID(ctx, incident.ID); err == nil {
+		return updated
+	}
+	return incident
+}
+
+func hasUsablePosition(packet *domain.TelemetryPacket) bool {
+	return packet.Latitude >= -90 && packet.Latitude <= 90 && packet.Longitude >= -180 && packet.Longitude <= 180 &&
+		packet.GPSAccuracy >= 0 && (packet.Latitude != 0 || packet.Longitude != 0)
 }
 
 func meshDeliveryEventForPacket(packet *domain.TelemetryPacket, incidentID *int64, eventType domain.MeshDeliveryEventType) *domain.MeshDeliveryEvent {
@@ -254,7 +302,7 @@ func (s *telemetryService) UpdateStatus(ctx context.Context, incidentID int64, s
 	return nil
 }
 
-func (s *telemetryService) UpdateIncidentLocation(ctx context.Context, incidentID int64, lat, lng float64) error {
+func (s *telemetryService) UpdateIncidentLocation(ctx context.Context, incidentID int64, lat, lng, accuracyMeters float64) error {
 	inc, err := s.repo.GetIncidentByID(ctx, incidentID)
 	if err != nil {
 		return err
@@ -262,15 +310,21 @@ func (s *telemetryService) UpdateIncidentLocation(ctx context.Context, incidentI
 	if inc.Status == domain.StatusResolved || inc.Status == domain.StatusCancelled || inc.Status == domain.StatusFalseAlarm {
 		return domain.ErrInvalidStatusTransition
 	}
-	err = s.repo.UpdateIncidentLocation(ctx, incidentID, lat, lng)
+	err = s.repo.UpdateIncidentLocation(ctx, incidentID, lat, lng, accuracyMeters)
 	if err != nil {
 		return err
 	}
+	s.broadcastLocation(inc, lat, lng, accuracyMeters)
+	return nil
+}
+
+func (s *telemetryService) broadcastLocation(inc *domain.Incident, lat, lng, accuracyMeters float64) {
 	payload := map[string]interface{}{
-		"incident_id":   incidentID,
+		"incident_id":   inc.ID,
 		"incident_uuid": inc.IncidentUUID,
 		"latitude":      lat,
 		"longitude":     lng,
+		"gps_accuracy":  accuracyMeters,
 		"updated_at":    time.Now().UTC().Format(time.RFC3339Nano),
 	}
 	if inc.CitizenID != nil {
@@ -278,7 +332,6 @@ func (s *telemetryService) UpdateIncidentLocation(ctx context.Context, incidentI
 	} else {
 		s.hub.BroadcastToAdminsAndDevice(websocket.EventIncidentLocation, payload, inc.SenderDeviceID)
 	}
-	return nil
 }
 
 func isValidIncidentTransition(from, to domain.IncidentStatus) bool {

@@ -82,6 +82,8 @@ func main() {
 	cleanupRepo := sqlite.NewCleanupRepo(dbContainer.DB)
 	cleanupSvc := service.NewCleanupService(cleanupRepo, cfg)
 	cleanupSvc.StartCronWorker(ctx)
+	checkInSvc := service.NewCheckInTimerService(sqlite.NewCheckInTimerRepo(dbContainer.DB), dbContainer.UserRepo, reportSvc)
+	checkInSvc.StartWorker(ctx)
 
 	// Demo accounts are convenient for local development. Production startup
 	// automatically suspends any account that still has the exact shipped demo
@@ -109,6 +111,7 @@ func main() {
 	routingPackageH := handler.NewRoutingPackageHandler(cfg.RoutingGraphPath)
 	maintenanceH := handler.NewMaintenanceHandler(cleanupSvc)
 	alertH := handler.NewAlertHandler(alertSvc)
+	checkInH := handler.NewCheckInTimerHandler(checkInSvc)
 
 	// 7. Setup Router & Middleware Stack
 	r := chi.NewRouter()
@@ -168,6 +171,9 @@ func main() {
 		r.Get("/users/me/incident-reports", reportH.GetMyReports)
 		r.Get("/users/me/incident-reports/{uuid}", reportH.GetMyReportByUUID)
 		r.With(respondersAndAdmins).Get("/incidents/{id}/reports", reportH.GetIncidentReports)
+
+		// Check-in timers
+		r.Route("/check-in-timers", checkInH.Routes)
 
 		// Auth & User Profile
 		r.Post("/auth/logout", authH.Logout)

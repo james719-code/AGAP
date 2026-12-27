@@ -55,4 +55,6 @@ type CreateReportRequest struct {
 	ReporterDeviceID     string             `json:"reporter_device_id,omitempty"`
 	GatewayDeviceID      string             `json:"gateway_device_id"`
 	OriginChannel        string             `json:"origin_channel"`
+	// LocationObservedAt is set by the server for a position recorded before the report.
+	LocationObservedAt *time.Time `json:"-"`
 }

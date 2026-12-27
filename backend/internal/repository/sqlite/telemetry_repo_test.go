@@ -255,3 +255,30 @@ func TestTelemetryRepo_StatusUpdate(t *testing.T) {
 		t.Fatalf("expected at least initial and dispatched history events, got %d", len(history))
 	}
 }
+
+func TestTelemetryRepo_LocationUpdateReplacesAccuracy(t *testing.T) {
+	repo := setupTestDB(t)
+	defer repo.Close()
+
+	ctx := context.Background()
+	targetID, _ := domain.ParseTargetID("05-05-12-01-04::4a8f9c12-3b4e-4f10-912a-87c2b3f10111")
+	inc, _, err := repo.SaveIncident(ctx, &domain.TelemetryPacket{
+		IncidentUUID: "inc-uuid-loc", PacketUUID: "pkt-uuid-loc", PacketHash: "hash-loc",
+		TargetID: targetID, IncidentType: domain.IncidentTypeMedical,
+		Channel: domain.ChannelOnline, DeliveryPath: domain.DeliveryDirectUplink,
+		Latitude: 13.14, Longitude: 123.74, GPSAccuracy: 900, Timestamp: time.Now().UTC(),
+	})
+	if err != nil {
+		t.Fatalf("failed to save incident: %v", err)
+	}
+	if err := repo.UpdateIncidentLocation(ctx, inc.ID, 13.15, 123.75, 6); err != nil {
+		t.Fatalf("failed to update location: %v", err)
+	}
+	updated, err := repo.GetIncidentByID(ctx, inc.ID)
+	if err != nil {
+		t.Fatalf("failed to reload incident: %v", err)
+	}
+	if updated.Latitude != 13.15 || updated.Longitude != 123.75 || updated.GPSAccuracy != 6 {
+		t.Fatalf("location update not stored: %v, %v, accuracy %v", updated.Latitude, updated.Longitude, updated.GPSAccuracy)
+	}
+}
