@@ -100,6 +100,22 @@ class BleRelayScheduler @Inject constructor(
             else -> SOS_REPORT_TTL_MS
         }
 
+        // Mark locally-created packets as already seen so receiving the same token
+        // back from another peer cannot create a relay loop.
+        if (isOriginLocal) {
+            relayDao.insertSeenPacket(
+                SeenMeshPacketEntity(
+                    transportToken = packet.transportTokenHex,
+                    packetType = packet.seenIdentity(),
+                    highestHop = packet.hopCount,
+                    firstSeenMs = now,
+                    lastSeenMs = now,
+                    expiryMs = now + ttlMs,
+                    deliveryState = "ORIGIN_LOCAL"
+                )
+            )
+        }
+
         // Update existing queued work row with latest payload & timestamp if it already exists
         relayDao.getQueuedRelay(packet.transportTokenHex, queuePacketType, now)?.let { existing ->
             BleMeshLog.d(
@@ -110,6 +126,7 @@ class BleRelayScheduler @Inject constructor(
             )
             val updated = existing.copy(
                 payloadBytesHex = payloadBytes.toMeshHex(),
+                hopCount = packet.hopCount,
                 createdAtMs = now,
                 expiryMs = now + ttlMs,
                 nextAdvertiseMs = now
@@ -145,22 +162,6 @@ class BleRelayScheduler @Inject constructor(
             "priority" to priority,
             "ttlMs" to ttlMs
         )
-
-        // Mark locally-created packets as already seen so receiving the same token
-        // back from another peer cannot create a relay loop.
-        if (isOriginLocal) {
-            relayDao.insertSeenPacket(
-                SeenMeshPacketEntity(
-                    transportToken = packet.transportTokenHex,
-                    packetType = packet.seenIdentity(),
-                    highestHop = packet.hopCount,
-                    firstSeenMs = now,
-                    lastSeenMs = now,
-                    expiryMs = now + ttlMs,
-                    deliveryState = "ORIGIN_LOCAL"
-                )
-            )
-        }
 
         return rowId
     }
@@ -224,11 +225,23 @@ class BleRelayScheduler @Inject constructor(
 }
 
 
+/**
+ * What counts as "the same packet". An SOS is re-issued with a newer minute when the
+ * person moves, so each minute is its own packet while the transport token stays fixed.
+ */
 internal fun BleMeshPacket.seenIdentity(): String {
     return when (packetType) {
+        BleMeshPacketType.SOS -> "$SOS_IDENTITY_PREFIX$creationTimeSlot"
         BleMeshPacketType.ACK, BleMeshPacketType.STATUS, BleMeshPacketType.ANNOUNCEMENT -> "${packetType.name}:$statusCode"
         else -> packetType.name
     }
 }
 
-internal fun BleMeshPacket.queueIdentity(): String = seenIdentity()
+/** One queue row per SOS, so a newer position replaces one that is still waiting. */
+internal fun BleMeshPacket.queueIdentity(): String =
+    if (packetType == BleMeshPacketType.SOS) packetType.name else seenIdentity()
+
+internal fun sosSlotFromIdentity(identity: String): Int? =
+    identity.takeIf { it.startsWith(SOS_IDENTITY_PREFIX) }?.removePrefix(SOS_IDENTITY_PREFIX)?.toIntOrNull()
+
+private const val SOS_IDENTITY_PREFIX = "SOS:"

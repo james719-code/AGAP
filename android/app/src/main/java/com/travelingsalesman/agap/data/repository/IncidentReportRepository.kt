@@ -4,6 +4,7 @@ import com.travelingsalesman.agap.core.bluetooth.BleMeshLog
 import com.travelingsalesman.agap.core.bluetooth.BleMeshPacketCodec
 import com.travelingsalesman.agap.core.bluetooth.BleMeshPacketType
 import com.travelingsalesman.agap.core.bluetooth.BleRelayScheduler
+import com.travelingsalesman.agap.core.bluetooth.meshHexToBytesOrNull
 import com.travelingsalesman.agap.core.util.Result
 import com.travelingsalesman.agap.data.local.TransmissionMode
 import com.travelingsalesman.agap.data.local.AuthTokenManager
@@ -33,7 +34,10 @@ data class SubmitReportParams(
     val description: String = "",
     val isOnline: Boolean = true,
     val submissionType: String = "DETAILED",
-    val transmissionMode: TransmissionMode = TransmissionMode.AUTO
+    val transmissionMode: TransmissionMode = TransmissionMode.AUTO,
+    /** Set together when the server may already know this report under these IDs. */
+    val reportUuid: String? = null,
+    val transportTokenHex: String? = null
 )
 
 data class SubmitReportResult(
@@ -64,8 +68,10 @@ class IncidentReportRepository @Inject constructor(
         reportDao.getRecentLocalSosHistoryFlow(limit)
 
     suspend fun submitReport(params: SubmitReportParams): Result<SubmitReportResult> {
-        val reportUuid = UUID.randomUUID().toString()
-        val tokenBytes = BleMeshPacketCodec.generateTransportToken()
+        val reportUuid = params.reportUuid ?: UUID.randomUUID().toString()
+        val tokenBytes = params.transportTokenHex?.let {
+            requireNotNull(it.meshHexToBytesOrNull()) { "Invalid transport token" }
+        } ?: BleMeshPacketCodec.generateTransportToken()
         val transportTokenHex = tokenBytes.toHex()
 
         val initialSyncState = when (params.transmissionMode) {
@@ -262,7 +268,9 @@ class IncidentReportRepository @Inject constructor(
             transportToken = tokenBytes,
             latitude = params.latitude ?: 0.0,
             longitude = params.longitude ?: 0.0,
-            horizontalAccuracyMeters = (params.accuracyMeters ?: 255f).toInt(),
+            horizontalAccuracyMeters = BleMeshPacketCodec.accuracyByte(
+                params.accuracyMeters.takeIf { params.locationSource == LocationSource.GPS }
+            ),
             originDeviceId = authTokenManager?.deviceId?.firstOrNull()
         )
 

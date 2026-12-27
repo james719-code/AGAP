@@ -151,6 +151,7 @@ class IncidentRepositoryImpl @Inject constructor(
                     emergencyType = dto.incidentType,
                     latitude = dto.latitude,
                     longitude = dto.longitude,
+                    gpsAccuracy = dto.gpsAccuracy,
                     timestamp = System.currentTimeMillis(),
                     status = dto.status,
                     packetHash = dto.packetHash,

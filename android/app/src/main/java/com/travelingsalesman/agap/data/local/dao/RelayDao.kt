@@ -16,6 +16,9 @@ interface RelayDao {
     @Query("SELECT * FROM seen_mesh_packets WHERE transportToken = :token AND packetType = :packetType LIMIT 1")
     suspend fun getSeenPacket(token: String, packetType: String): SeenMeshPacketEntity?
 
+    @Query("SELECT packetType FROM seen_mesh_packets WHERE transportToken = :token")
+    suspend fun getSeenIdentities(token: String): List<String>
+
     @Query("SELECT EXISTS(SELECT 1 FROM seen_mesh_packets WHERE transportToken = :token AND isTerminal = 1)")
     suspend fun isTokenTerminal(token: String): Boolean
 
@@ -105,6 +108,13 @@ interface RelayDao {
     @Query("DELETE FROM relay_queue WHERE queueId = :queueId")
     suspend fun removeQueueEntry(queueId: Long)
 
+    /** Keeps the row when a newer SOS position replaced the payload during the transfer. */
+    @Query("DELETE FROM relay_queue WHERE queueId = :queueId AND payloadBytesHex = :deliveredPayloadHex")
+    suspend fun removeDeliveredEntry(queueId: Long, deliveredPayloadHex: String)
+
+    @Query("UPDATE relay_queue SET payloadBytesHex = :newPayloadHex WHERE queueId = :queueId AND payloadBytesHex = :oldPayloadHex")
+    suspend fun replacePayload(queueId: Long, oldPayloadHex: String, newPayloadHex: String)
+
     @Query("DELETE FROM relay_queue")
     suspend fun clearAllRelayQueue()
 
@@ -123,6 +133,14 @@ interface RelayDao {
         token: String,
         status: String,
         timeMs: Long = System.currentTimeMillis(),
-        tombstoneExpiryMs: Long = System.currentTimeMillis() + 10_800_000L
+        tombstoneExpiryMs: Long = System.currentTimeMillis() + CLOSED_SOS_MEMORY_MS
     )
+
+    companion object {
+        /**
+         * Longer than SosLocationRelay.RESEND_WINDOW_MS: a sender that missed the closing
+         * message keeps repeating its SOS, and must not reopen it on phones that heard it.
+         */
+        const val CLOSED_SOS_MEMORY_MS = 96 * 60 * 60_000L
+    }
 }

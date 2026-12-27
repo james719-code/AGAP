@@ -22,7 +22,10 @@ data class TelemetryUplinkRequest(
     @SerialName("ttl") val ttl: Int = 10,
     @SerialName("aes_payload") val aesPayload: String,
     @SerialName("sender_device_id") val senderDeviceId: String,
-    @SerialName("timestamp") val timestamp: String
+    /** When the SOS was raised. */
+    @SerialName("timestamp") val timestamp: String,
+    /** When the coordinates were recorded; later than the SOS once the person has moved. */
+    @SerialName("location_observed_at") val locationObservedAt: String
 )
 
 @Serializable

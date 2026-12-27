@@ -713,7 +713,7 @@ class BleMeshManager @Inject constructor(
                     val shouldRemove = !isAnnouncement || uniqueRelays >= BROADCAST_SPREAD_TARGET
                 
                     if (shouldRemove) {
-                        relayDao.removeQueueEntry(queue.queueId)
+                        relayDao.removeDeliveredEntry(queue.queueId, queue.payloadBytesHex)
                         peerAttemptTimes.keys.removeAll { it.startsWith("${queue.queueId}:") }
                     } else {
                         // Mark as attempted so it goes back into the queue for other neighbors
@@ -1125,7 +1125,7 @@ class BleMeshManager @Inject constructor(
                 val shouldRemove = !isAnnouncement || uniqueRelays >= BROADCAST_SPREAD_TARGET
 
                 if (shouldRemove) {
-                    relayDao.removeQueueEntry(transfer.queue.queueId)
+                    relayDao.removeDeliveredEntry(transfer.queue.queueId, transfer.queue.payloadBytesHex)
                     peerAttemptTimes.keys.removeAll { it.startsWith("${transfer.queue.queueId}:") }
                 } else {
                     relayScheduler.markAttempted(transfer.queue)
@@ -1204,10 +1204,10 @@ class BleMeshManager @Inject constructor(
                             creationTimeSlot = packet.creationTimeSlot,
                             originDeviceId = null
                         )
-                        relayDao.enqueueRelay(
-                            transfer.queue.copy(
-                                payloadBytesHex = legacyPayload.toMeshHex()
-                            )
+                        relayDao.replacePayload(
+                            queueId = transfer.queue.queueId,
+                            oldPayloadHex = transfer.queue.payloadBytesHex,
+                            newPayloadHex = legacyPayload.toMeshHex()
                         )
                         BleMeshLog.i(
                             "GATT_RELAY_V3_LEGACY_FALLBACK",

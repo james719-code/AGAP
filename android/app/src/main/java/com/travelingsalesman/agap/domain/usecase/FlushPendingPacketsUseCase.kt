@@ -103,12 +103,16 @@ class FlushPendingPacketsUseCase @Inject constructor(
                 deliveryPath = if (cameFromBle) "BLE_CLOUD_SHORTCUT" else "DIRECT_UPLINK",
                 latitude = packet.latitude,
                 longitude = packet.longitude,
+                gpsAccuracy = packet.gpsAccuracy,
                 hopCount = packet.hopCount,
                 aesPayload = packet.encryptedPayload,
                 // Preserve the original registered opaque identity. Legacy v2
                 // packets remain anonymous; never attribute them to this gateway.
                 senderDeviceId = packet.originDeviceId.orEmpty(),
-                timestamp = Instant.ofEpochMilli(packet.timestamp).toString()
+                // A newer position replaces the waiting row but keeps its createdAt, so the
+                // SOS does not appear to have started later than it did.
+                timestamp = Instant.ofEpochMilli(minOf(packet.timestamp, packet.createdAt)).toString(),
+                locationObservedAt = Instant.ofEpochMilli(packet.timestamp).toString()
             )
 
             var attempts = 0
@@ -143,12 +147,13 @@ class FlushPendingPacketsUseCase @Inject constructor(
                                 syncedAt = System.currentTimeMillis()
                             )
                         )
-                        telemetryRepository.deletePendingPacket(packet.packetHash)
+                        val finished = telemetryRepository.deleteUploadedPacket(packet)
 
                         // This device has now completed its BLE -> cloud gateway duty
                         // for the token. Other offline phones may still carry their own
                         // copies until they hear a response or their relay TTL expires.
-                        relayDao.removeTokenFromQueue(packet.packetHash)
+                        // A newer position that arrived meanwhile stays queued.
+                        if (finished) relayDao.removeTokenFromQueue(packet.packetHash)
 
                         flushedCount++
                         uploaded = true

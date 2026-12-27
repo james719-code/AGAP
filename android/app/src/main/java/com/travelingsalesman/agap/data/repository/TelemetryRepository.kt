@@ -31,6 +31,8 @@ interface TelemetryRepository {
         limit: Int
     ): Flow<List<PendingPacketEntity>>
     suspend fun deletePendingPacket(hash: String)
+    /** False when a newer position replaced the packet while it was being uploaded. */
+    suspend fun deleteUploadedPacket(packet: PendingPacketEntity): Boolean
     suspend fun recordMeshDeliveryEvent(event: MeshDeliveryEventEntity)
     fun getMeshDeliveryEventsFlow(): Flow<List<MeshDeliveryEventEntity>>
     fun getRecentSuccessfullyRelayedPacketHashesFlow(limit: Int): Flow<List<String>>
@@ -105,6 +107,9 @@ class TelemetryRepositoryImpl @Inject constructor(
     override suspend fun deletePendingPacket(hash: String) {
         pendingPacketDao.deleteByHash(hash)
     }
+
+    override suspend fun deleteUploadedPacket(packet: PendingPacketEntity): Boolean =
+        pendingPacketDao.deleteUploaded(packet.packetHash, packet.timestamp) > 0
 
     override suspend fun recordMeshDeliveryEvent(event: MeshDeliveryEventEntity) {
         meshDeliveryEventDao.insertEvent(event)

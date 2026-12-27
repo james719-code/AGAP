@@ -52,6 +52,10 @@ interface PendingPacketDao {
     @Query("DELETE FROM pending_packets WHERE packet_hash = :hash")
     suspend fun deleteByHash(hash: String)
 
+    /** Keeps the row when a newer SOS position replaced it during the upload. */
+    @Query("DELETE FROM pending_packets WHERE packet_hash = :hash AND timestamp = :uploadedTimestamp")
+    suspend fun deleteUploaded(hash: String, uploadedTimestamp: Long): Int
+
     @Query("SELECT * FROM pending_packets WHERE packet_hash = :hash LIMIT 1")
     suspend fun getPacketByHash(hash: String): PendingPacketEntity?
 

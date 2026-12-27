@@ -17,13 +17,18 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.travelingsalesman.agap.MainActivity
+import com.travelingsalesman.agap.data.local.AuthTokenManager
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -32,6 +37,12 @@ class BleMeshService : Service() {
 
     @Inject
     lateinit var bleMeshManager: BleMeshManager
+
+    @Inject
+    lateinit var sosKeepAlive: SosKeepAlive
+
+    @Inject
+    lateinit var authTokenManager: AuthTokenManager
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var bluetoothReceiverRegistered = false
@@ -61,6 +72,7 @@ class BleMeshService : Service() {
         // onStartCommand() is the single transport-start entry point. Android
         // invokes it after onCreate(), including sticky service recreation.
         observeMeshStateForNotification()
+        keepOpenSosAlive()
         BleMeshLog.i("SERVICE_STARTED", "sdk" to Build.VERSION.SDK_INT)
     }
 
@@ -94,6 +106,26 @@ class BleMeshService : Service() {
         )
         bluetoothReceiverRegistered = true
         BleMeshLog.d("SERVICE_BT_RECEIVER_REGISTERED")
+    }
+
+    /** The relay service also runs after a phone restart, when location tracking cannot. */
+    private fun keepOpenSosAlive() {
+        serviceScope.launch(Dispatchers.IO) {
+            while (isActive) {
+                try {
+                    if (!authTokenManager.getAuthToken().isNullOrBlank() &&
+                        sosKeepAlive.repeatIfDue(authTokenManager.deviceId.firstOrNull())
+                    ) {
+                        BleMeshLog.i("SOS_REPEATED")
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    BleMeshLog.e("SOS_REPEAT_FAILED", error = e)
+                }
+                delay(SOS_REPEAT_CHECK_MS)
+            }
+        }
     }
 
     private fun observeMeshStateForNotification() {
@@ -186,6 +218,7 @@ class BleMeshService : Service() {
     companion object {
         private const val CHANNEL_ID = "agap_ble_mesh_channel"
         private const val NOTIFICATION_ID = 1001
+        private const val SOS_REPEAT_CHECK_MS = 60_000L
 
         /** Starts the relay service from either the app UI or a system broadcast. */
         fun start(context: Context) {

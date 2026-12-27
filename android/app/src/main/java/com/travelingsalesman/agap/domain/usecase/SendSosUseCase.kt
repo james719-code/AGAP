@@ -10,25 +10,36 @@ import javax.inject.Inject
 class SendSosUseCase @Inject constructor(
     private val submitIncidentReportUseCase: SubmitIncidentReportUseCase
 ) {
+    /** Without a position the SOS still goes out, marked [LocationSource.UNKNOWN]. */
     suspend operator fun invoke(
         emergencyType: String,
-        latitude: Double,
-        longitude: Double,
+        latitude: Double?,
+        longitude: Double?,
+        accuracyMeters: Float?,
         isOnline: Boolean,
-        forcedMode: TransmissionMode? = null
+        forcedMode: TransmissionMode? = null,
+        description: String = "",
+        reportUuid: String? = null,
+        transportToken: String? = null
     ): Result<TelemetryUplinkResponse> {
         val mode = forcedMode ?: TransmissionMode.AUTO
+
+        val hasPosition = latitude != null && longitude != null
 
         val params = SubmitReportParams(
             emergencyType = emergencyType,
             submissionType = "QUICK_SOS",
             subjectRelation = "SELF",
             immediateDanger = true,
-            locationSource = LocationSource.GPS,
-            latitude = latitude,
-            longitude = longitude,
+            locationSource = if (hasPosition) LocationSource.GPS else LocationSource.UNKNOWN,
+            latitude = latitude.takeIf { hasPosition },
+            longitude = longitude.takeIf { hasPosition },
+            accuracyMeters = accuracyMeters.takeIf { hasPosition },
+            description = description,
             isOnline = isOnline,
-            transmissionMode = mode
+            transmissionMode = mode,
+            reportUuid = reportUuid,
+            transportTokenHex = transportToken
         )
 
         return when (val res = submitIncidentReportUseCase(params)) {

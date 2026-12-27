@@ -108,6 +108,27 @@ class BlePacketProcessor @Inject constructor(
             return null
         }
 
+        if (packet.packetType == BleMeshPacketType.SOS && isSupersededSos(packet)) {
+            BleMeshLog.d(
+                "PROCESS_SUPERSEDED_SOS_DROP",
+                "token" to BleMeshLog.token(tokenHex),
+                "slot" to packet.creationTimeSlot
+            )
+            // Remember it so the sender gets an acknowledgement and stops retrying.
+            relayDao.insertSeenPacket(
+                SeenMeshPacketEntity(
+                    transportToken = tokenHex,
+                    packetType = identity,
+                    highestHop = packet.hopCount,
+                    firstSeenMs = now,
+                    lastSeenMs = now,
+                    expiryMs = now + BleRelayScheduler.SOS_REPORT_TTL_MS,
+                    deliveryState = "SUPERSEDED"
+                )
+            )
+            return null
+        }
+
         if (relayDao.isTokenTerminal(tokenHex) && packet.packetType != BleMeshPacketType.STATUS) {
             BleMeshLog.d(
                 "PROCESS_TERMINAL_TOKEN_DROP",
@@ -220,7 +241,20 @@ class BlePacketProcessor @Inject constructor(
         // Store a BLE-origin packet as a future gateway uplink candidate. In BLE-only
         // mode the network policy prevents this row from being uploaded; if the user
         // later switches to AUTO/Internet, the packet may bridge to the backend.
-        if (!isOwnReport && pendingPacketDao.getPacketByHash(tokenHex) == null) {
+        val waitingUpload = if (isOwnReport) null else pendingPacketDao.getPacketByHash(tokenHex)
+        val createdAtMs = MeshTimeSlot.createdAtMs(packet.creationTimeSlot, now)
+        if (waitingUpload != null && packet.hasPosition()) {
+            pendingPacketDao.insertPacket(
+                waitingUpload.copy(
+                    latitude = packet.latitude,
+                    longitude = packet.longitude,
+                    gpsAccuracy = packet.storedAccuracy(),
+                    timestamp = createdAtMs,
+                    hopCount = packet.hopCount,
+                    originDeviceId = packet.originDeviceId ?: waitingUpload.originDeviceId
+                )
+            )
+        } else if (!isOwnReport && waitingUpload == null) {
             pendingPacketDao.insertPacket(
                 PendingPacketEntity(
                     packetHash = tokenHex,
@@ -230,7 +264,9 @@ class BlePacketProcessor @Inject constructor(
                     emergencyType = packet.emergencyType,
                     latitude = packet.latitude,
                     longitude = packet.longitude,
-                    timestamp = now,
+                    gpsAccuracy = packet.storedAccuracy(),
+                    // Lets the server ignore positions that arrive out of order.
+                    timestamp = createdAtMs,
                     hopCount = packet.hopCount,
                     encryptedPayload = "BLE_MESH_V${packet.protocolVersion}_TOKEN_$tokenHex",
                     originDeviceId = packet.originDeviceId
@@ -271,6 +307,7 @@ class BlePacketProcessor @Inject constructor(
                     emergencyType = packet.emergencyType,
                     latitude = packet.latitude,
                     longitude = packet.longitude,
+                    gpsAccuracy = packet.storedAccuracy(),
                     timestamp = now,
                     status = "RECEIVED",
                     description = "Received through AGAP BLE mesh • Token ${tokenHex.take(6)}",
@@ -297,11 +334,12 @@ class BlePacketProcessor @Inject constructor(
         } else if (existingIncident.status !in TERMINAL_STATUSES) {
             // A later relay may carry the same origin coordinates; only update when
             // they actually changed.
-            if (existingIncident.latitude != packet.latitude || existingIncident.longitude != packet.longitude) {
+            if (packet.hasPosition() && (existingIncident.latitude != packet.latitude || existingIncident.longitude != packet.longitude)) {
                 incidentDao.addIncident(
                     existingIncident.copy(
                         latitude = packet.latitude,
                         longitude = packet.longitude,
+                        gpsAccuracy = packet.storedAccuracy(),
                         isDirty = true
                     )
                 )
@@ -556,14 +594,25 @@ class BlePacketProcessor @Inject constructor(
         }
     }
 
+    /** True for a position older than one already held, or the retired LOCATION_UPDATE type. */
+    private suspend fun isSupersededSos(packet: BleMeshPacket): Boolean =
+        packet.emergencyType == "LOCATION_UPDATE" ||
+            relayDao.getSeenIdentities(packet.transportTokenHex)
+                .mapNotNull(::sosSlotFromIdentity)
+                .any { MeshTimeSlot.isNewer(it, than = packet.creationTimeSlot) }
+
+    private fun BleMeshPacket.hasPosition(): Boolean =
+        locationSource != LocationSource.UNKNOWN && (latitude != 0.0 || longitude != 0.0)
+
+    /** Room and the servers store an unknown accuracy as 0. */
+    private fun BleMeshPacket.storedAccuracy(): Double =
+        horizontalAccuracyMeters.takeIf { it < BleMeshPacketCodec.UNKNOWN_ACCURACY }?.toDouble() ?: 0.0
+
     private fun isExpired(packet: BleMeshPacket): Boolean {
-        if (packet.creationTimeSlot == 0) return false
-        val nowSlot = ((System.currentTimeMillis() / 60_000L) and 0xFFFF).toInt()
-        val ageMinutes = (nowSlot - packet.creationTimeSlot + 65_536) and 0xFFFF
         val maxMinutes = if (
             packet.packetType == BleMeshPacketType.ACK || packet.packetType == BleMeshPacketType.STATUS
         ) 60 else 120
-        return ageMinutes > maxMinutes
+        return MeshTimeSlot.isExpired(packet.creationTimeSlot, maxMinutes, System.currentTimeMillis())
     }
 
 

@@ -9,10 +9,16 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class FakeRelayDao(private val terminalToken: String? = null) : RelayDao {
+open class FakeRelayDao(private val terminalToken: String? = null) : RelayDao {
     override suspend fun insertSeenPacket(seen: SeenMeshPacketEntity) = Unit
 
     override suspend fun getSeenPacket(token: String, packetType: String): SeenMeshPacketEntity? = null
+
+    override suspend fun getSeenIdentities(token: String): List<String> = emptyList()
+
+    override suspend fun removeDeliveredEntry(queueId: Long, deliveredPayloadHex: String) = Unit
+
+    override suspend fun replacePayload(queueId: Long, oldPayloadHex: String, newPayloadHex: String) = Unit
 
     override suspend fun isTokenTerminal(token: String): Boolean = token == terminalToken
 

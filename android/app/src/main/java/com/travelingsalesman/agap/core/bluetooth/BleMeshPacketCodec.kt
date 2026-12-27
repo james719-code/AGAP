@@ -103,6 +103,14 @@ object BleMeshPacketCodec {
         return crc and 0xFFFF
     }
 
+    /** Rounded up so the radius is never understated: 254 means 254 m or more, 255 means unknown. */
+    fun accuracyByte(accuracyMeters: Float?): Int =
+        if (accuracyMeters == null || accuracyMeters.isNaN() || accuracyMeters <= 0f) {
+            UNKNOWN_ACCURACY
+        } else {
+            kotlin.math.ceil(accuracyMeters).toInt().coerceAtMost(UNKNOWN_ACCURACY - 1)
+        }
+
     fun encodeEmergencyPacket(
         packetType: BleMeshPacketType,
         emergencyType: String,
@@ -421,4 +429,5 @@ object BleMeshPacketCodec {
     }
 
     private const val MAX_ORIGIN_DEVICE_ID_BYTES = 32
+    const val UNKNOWN_ACCURACY = 255
 }

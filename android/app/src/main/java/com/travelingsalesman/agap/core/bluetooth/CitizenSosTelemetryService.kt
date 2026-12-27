@@ -22,17 +22,21 @@ import com.travelingsalesman.agap.MainActivity
 import com.travelingsalesman.agap.core.network.AgapApiService
 import com.travelingsalesman.agap.core.network.NetworkMonitor
 import com.travelingsalesman.agap.data.local.AuthTokenManager
+import com.travelingsalesman.agap.data.local.dao.ReportDao
 import com.travelingsalesman.agap.data.remote.dto.LocationUpdatePayload
-import com.travelingsalesman.agap.domain.model.LocationSource
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -50,10 +54,16 @@ class CitizenSosTelemetryService : Service() {
     lateinit var networkMonitor: NetworkMonitor
 
     @Inject
-    lateinit var relayScheduler: BleRelayScheduler
+    lateinit var sosLocationRelay: SosLocationRelay
 
     @Inject
     lateinit var authTokenManager: AuthTokenManager
+
+    @Inject
+    lateinit var activeSosStore: ActiveSosStore
+
+    @Inject
+    lateinit var reportDao: ReportDao
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val locationQueue = Channel<Location>(capacity = Channel.CONFLATED)
@@ -68,24 +78,17 @@ class CitizenSosTelemetryService : Service() {
     private var activeIncidentNumericId: Long? = null
 
     @Volatile
-    private var sessionTokenBytes: ByteArray? = null
+    private var transportToken: String? = null
 
-    private fun getOrCreateSessionToken(incidentId: String): ByteArray {
-        val existing = sessionTokenBytes
-        if (existing != null) return existing
+    /** Only touched by the coroutine that processes locations. */
+    private var unsentLocation: Location? = null
 
-        return try {
-            val md = java.security.MessageDigest.getInstance("SHA-256")
-            val hash = md.digest("SOS_SESSION_$incidentId".toByteArray(Charsets.UTF_8))
-            val token = hash.copyOf(6)
-            sessionTokenBytes = token
-            token
-        } catch (_: Exception) {
-            val fallback = BleMeshPacketCodec.generateTransportToken()
-            sessionTokenBytes = fallback
-            fallback
-        }
-    }
+    /** The newest fix, whether or not it has been sent. */
+    @Volatile
+    private var latestLocation: Location? = null
+
+    @Volatile
+    private var emergencyType: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -94,16 +97,14 @@ class CitizenSosTelemetryService : Service() {
         locationCallback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
                 result.lastLocation?.let { location ->
+                    latestLocation = location
                     locationQueue.trySend(location)
                 }
             }
         }
 
         serviceScope.launch {
-            for (location in locationQueue) {
-                if (!isActive) break
-                processLocationUpdate(location)
-            }
+            while (isActive) nextLocation()?.let { processLocationUpdate(it) }
         }
 
         startForegroundServiceNotification()
@@ -114,7 +115,7 @@ class CitizenSosTelemetryService : Service() {
         val action = intent?.action
         if (action == ACTION_STOP_SOS_TRACKING) {
             Timber.i("CitizenSosTelemetryService: received stop intent, stopping tracking service")
-            sessionTokenBytes = null
+            transportToken = null
             stopSelf()
             return START_NOT_STICKY
         }
@@ -123,11 +124,16 @@ class CitizenSosTelemetryService : Service() {
             if (activeIncidentId != id) {
                 activeIncidentId = id
                 activeIncidentNumericId = id.toLongOrNull()
-                sessionTokenBytes = null
+                // The server has only just accepted the SOS. Someone who is not moving produces
+                // no new fix, so give the server the position it may still be missing.
+                if (activeIncidentNumericId != null) latestLocation?.let(locationQueue::trySend)
             }
+            transportToken = intent.getStringExtra(EXTRA_TRANSPORT_TOKEN)
+            emergencyType = intent.getStringExtra(EXTRA_EMERGENCY_TYPE)
         }
 
-        return START_STICKY
+        // If Android restarts the service, it needs the incident details again.
+        return START_REDELIVER_INTENT
     }
 
     private fun startLocationUpdates() {
@@ -151,8 +157,48 @@ class CitizenSosTelemetryService : Service() {
         }
     }
 
+    /**
+     * The next fix, or the last undelivered one after a pause. Someone who stops walking
+     * produces no further fixes, so their final position has to be retried.
+     * Once it is out, SosKeepAlive repeats it.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun nextLocation(): Location? = select {
+        locationQueue.onReceive { it }
+        onTimeout(UNSENT_RETRY_MS) { unsentLocation }
+    }
+
+    private fun markSent(location: Location, isOnServer: Boolean) {
+        unsentLocation = null
+        activeSosStore.recordSent(
+            transportToken = transportToken ?: return,
+            latitude = location.latitude,
+            longitude = location.longitude,
+            accuracyMeters = location.accuracy,
+            isOnServer = isOnServer
+        )
+    }
+
+    /** An SOS sent without a location gets one here, so a later upload of the report includes it. */
+    private suspend fun addMissingReportPosition(location: Location) {
+        val token = transportToken ?: return
+        try {
+            reportDao.addMissingPosition(
+                token = token,
+                latitude = location.latitude,
+                longitude = location.longitude,
+                accuracyMeters = location.accuracy.takeIf { location.hasAccuracy() }
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "CitizenSosTelemetryService: Could not add the position to the saved SOS")
+        }
+    }
+
     private suspend fun processLocationUpdate(location: Location) {
-        val incidentIdStr = activeIncidentId ?: return
+        if (activeIncidentId == null) return
+        addMissingReportPosition(location)
         val isOnline = networkMonitor.isOnline.firstOrNull() ?: false
 
         if (isOnline && activeIncidentNumericId != null) {
@@ -165,6 +211,7 @@ class CitizenSosTelemetryService : Service() {
                     gpsAccuracy = location.accuracy.toDouble()
                 ))
                 if (response.isSuccessful) {
+                    markSent(location, isOnServer = true)
                     Timber.d("CitizenSosTelemetryService: Uploaded online location update for incident #%d (%.5f, %.5f)", numId, location.latitude, location.longitude)
                     return
                 }
@@ -174,42 +221,32 @@ class CitizenSosTelemetryService : Service() {
         }
 
         // Offline / Mesh fallback location broadcast
-        broadcastMeshLocationPacket(incidentIdStr, location)
+        broadcastMeshLocation(location)
     }
 
-    private suspend fun broadcastMeshLocationPacket(incidentId: String, location: Location) {
+    private suspend fun broadcastMeshLocation(location: Location) {
+        val token = transportToken ?: return
         try {
-            val deviceId = authTokenManager.deviceId.firstOrNull() ?: "citizen-unknown"
-            val tokenBytes = getOrCreateSessionToken(incidentId)
-            val timeSlotInSeconds = ((System.currentTimeMillis() / 1000L) % 65536L).toInt()
-            val emergencyBytes = BleMeshPacketCodec.encodeEmergencyPacket(
-                packetType = BleMeshPacketType.SOS,
-                emergencyType = "LOCATION_UPDATE",
-                immediateDanger = true,
-                subjectRelation = "SELF",
-                hopCount = 0,
-                locationSource = LocationSource.GPS,
-                transportToken = tokenBytes,
+            val queued = sosLocationRelay.send(
+                transportTokenHex = token,
+                emergencyType = emergencyType ?: return,
+                originDeviceId = authTokenManager.deviceId.firstOrNull(),
                 latitude = location.latitude,
                 longitude = location.longitude,
-                horizontalAccuracyMeters = location.accuracy.toInt().coerceIn(0, 255),
-                creationTimeSlot = timeSlotInSeconds,
-                originDeviceId = deviceId
+                accuracyMeters = location.accuracy
             )
-
-            BleMeshPacketCodec.decode(emergencyBytes)?.let { packet ->
-                relayScheduler.enqueueForRelay(packet, emergencyBytes, isOriginLocal = true)
-                Timber.d("CitizenSosTelemetryService: Enqueued mesh location update (%.5f, %.5f)", location.latitude, location.longitude)
-            }
+            if (queued) markSent(location, isOnServer = false) else unsentLocation = location
+            if (queued) Timber.d("CitizenSosTelemetryService: Queued mesh location update")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Timber.e(e, "CitizenSosTelemetryService: Failed to encode/enqueue BLE location update")
+            Timber.e(e, "CitizenSosTelemetryService: Failed to queue mesh location update")
         }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        locationQueue.close()
         try {
             fusedLocationClient.removeLocationUpdates(locationCallback)
         } catch (_: Exception) {}
@@ -271,35 +308,48 @@ class CitizenSosTelemetryService : Service() {
 
     companion object {
         const val CITIZEN_SOS_NOTIFICATION_ID = 2002
+        private const val UNSENT_RETRY_MS = 15_000L
         const val LOCATION_INTERVAL_MS = 5_000L
         const val LOCATION_MIN_INTERVAL_MS = 3_000L
         const val LOCATION_MIN_DISTANCE_METERS = 3f
 
         const val EXTRA_INCIDENT_ID = "extra_incident_id"
+        const val EXTRA_TRANSPORT_TOKEN = "extra_transport_token"
+        const val EXTRA_EMERGENCY_TYPE = "extra_emergency_type"
         const val ACTION_START_SOS_TRACKING = "com.travelingsalesman.agap.action.START_SOS_TRACKING"
         const val ACTION_STOP_SOS_TRACKING = "com.travelingsalesman.agap.action.STOP_SOS_TRACKING"
 
-        fun startTracking(context: Context, incidentId: String?) {
-            if (com.travelingsalesman.agap.BuildConfig.OFFLINE_TEST) return
+        /** Returns false when tracking could not start, for example without location permission. */
+        fun startTracking(
+            context: Context,
+            incidentId: String?,
+            transportToken: String?,
+            emergencyType: String?
+        ): Boolean {
+            if (com.travelingsalesman.agap.BuildConfig.OFFLINE_TEST) return true
             val hasCoarse = ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
             val hasFine = ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             if (!hasCoarse && !hasFine) {
                 Timber.w("CitizenSosTelemetryService: Location permission not granted. Deferring tracking start.")
-                return
+                return false
             }
 
             val intent = Intent(context, CitizenSosTelemetryService::class.java).apply {
                 action = ACTION_START_SOS_TRACKING
                 incidentId?.let { putExtra(EXTRA_INCIDENT_ID, it) }
+                putExtra(EXTRA_TRANSPORT_TOKEN, transportToken)
+                putExtra(EXTRA_EMERGENCY_TYPE, emergencyType)
             }
-            try {
+            return try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)
                 } else {
                     context.startService(intent)
                 }
+                true
             } catch (e: Exception) {
                 Timber.e(e, "CitizenSosTelemetryService: Failed to start foreground tracking service")
+                false
             }
         }
 

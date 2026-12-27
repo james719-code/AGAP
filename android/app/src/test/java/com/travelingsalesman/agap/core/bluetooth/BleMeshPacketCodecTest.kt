@@ -356,4 +356,13 @@ class BleMeshPacketCodecTest {
         assertEquals("0123456789ab", decoded.transportTokenHex)
         assertEquals(creationSlot, decoded.creationTimeSlot)
     }
+
+    @Test
+    fun accuracyByte_neverUnderstatesTheRadius() {
+        assertEquals(4, BleMeshPacketCodec.accuracyByte(3.2f))
+        assertEquals(254, BleMeshPacketCodec.accuracyByte(254f))
+        assertEquals(254, BleMeshPacketCodec.accuracyByte(1_500f))
+        assertEquals(255, BleMeshPacketCodec.accuracyByte(null))
+        assertEquals(255, BleMeshPacketCodec.accuracyByte(0f))
+    }
 }
