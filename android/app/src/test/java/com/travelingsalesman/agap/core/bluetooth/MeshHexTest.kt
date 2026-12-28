@@ -34,6 +34,14 @@ class MeshHexTest {
     }
 
     @Test
+    fun token_isTheIdentifierItselfOrTheStartOfItsHash() {
+        assertEquals("a73c91f2084d", meshTokenOf("a73c91f2084d").toMeshHex())
+        assertEquals("a73c91f2084d", meshTokenOf(" A73C91F2084D ").toMeshHex())
+        assertEquals("ba7816bf8f01", meshTokenOf("abc").toMeshHex())
+        assertEquals("12 characters that are not hex", 6, meshTokenOf("not-hex-text").size)
+    }
+
+    @Test
     fun encoding_sliceKeepsBeaconIdentityWithoutCopyingHeader() {
         val bytes = byteArrayOf(0x47, 0x50, 1, 0, 15, 0x80.toByte(), 0xff.toByte(), 0x12, 0x34)
         assertEquals("000f80ff1234", bytes.toMeshHex(3, 9))

@@ -61,6 +61,30 @@ class SosLocationRelayTest {
     }
 
     @Test
+    fun `offering a waiting SOS again does not make its old position look new`() {
+        val now = start + 20 * MINUTE
+        val waiting = PendingPacketEntity(
+            packetHash = "a73c91f2084d", targetId = "BLE", emergencyType = "FIRE", latitude = LAT, longitude = 123.74,
+            gpsAccuracy = 12.0, timestamp = start, hopCount = 2, encryptedPayload = ""
+        )
+
+        val again = BleMeshPacketCodec.decode(waiting.toSosPacket(now))!!
+        assertEquals("a73c91f2084d", again.transportTokenHex)
+        assertEquals("FIRE", again.emergencyType)
+        assertEquals(MeshTimeSlot.current(start), again.creationTimeSlot)
+        assertEquals(LAT, again.latitude, 1e-6)
+        assertEquals(12, again.horizontalAccuracyMeters)
+        assertEquals(2, again.hopCount)
+
+        val withoutPosition = BleMeshPacketCodec.decode(waiting.copy(latitude = 0.0, longitude = 0.0).toSosPacket(now))!!
+        assertEquals(LocationSource.UNKNOWN, withoutPosition.locationSource)
+
+        // Other phones refuse it after two hours. A new minute is then the only way to pass it on.
+        val muchLater = start + 180 * MINUTE
+        assertEquals(MeshTimeSlot.current(muchLater), BleMeshPacketCodec.decode(waiting.toSosPacket(muchLater))!!.creationTimeSlot)
+    }
+
+    @Test
     fun `late older position does not move the incident back or get relayed`() = runBlocking {
         val sender = Phone()
         val responder = Phone(UserRole.RESPONDER)

@@ -53,7 +53,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -1647,24 +1646,12 @@ class BleMeshManager @Inject constructor(
         _meshState.update { it.copy(needsBluetoothEnable = false) }
     }
 
-    /** Compatibility API: queues a pending packet for GATT relay; it does not broadcast packet data. */
+    /** Offers someone else's SOS to the neighbours again. This phone's own SOS never becomes a pending packet. */
     fun startAdvertisingSosPacket(packet: PendingPacketEntity) {
         scope.launch {
-            val token = tokenBytesFromIdentifier(packet.packetHash)
-            val bytes = BleMeshPacketCodec.encodeEmergencyPacket(
-                packetType = BleMeshPacketType.SOS,
-                emergencyType = packet.emergencyType,
-                immediateDanger = true,
-                subjectRelation = "SELF",
-                hopCount = packet.hopCount.coerceIn(0, BLE_MESH_MAX_HOPS),
-                locationSource = LocationSource.GPS,
-                transportToken = token,
-                latitude = packet.latitude,
-                longitude = packet.longitude,
-                originDeviceId = packet.originDeviceId
-            )
+            val bytes = packet.toSosPacket()
             val decoded = BleMeshPacketCodec.decode(bytes) ?: return@launch
-            val queueId = relayScheduler.enqueueForRelay(decoded, bytes, isOriginLocal = packet.hopCount == 0)
+            val queueId = relayScheduler.enqueueForRelay(decoded, bytes, isOriginLocal = false)
             BleMeshLog.i(
                 "LOCAL_PACKET_GATT_QUEUED",
                 "queueId" to queueId,
@@ -1677,7 +1664,7 @@ class BleMeshManager @Inject constructor(
 
     fun startAdvertisingAdminAlert(alert: AdminAlertEntity) {
         scope.launch {
-            val token = tokenBytesFromIdentifier(alert.uuid)
+            val token = meshTokenOf(alert.uuid)
             
             val categoryCode = when (alert.category.uppercase()) {
                 "MEDICAL" -> 1
@@ -1739,7 +1726,7 @@ class BleMeshManager @Inject constructor(
         @Suppress("UNUSED_PARAMETER") emergencyType: String,
         messageCode: Int = 1
     ) {
-        startAdvertisingAcknowledgmentByToken(tokenBytesFromIdentifier(incidentIdentifier), messageCode)
+        startAdvertisingAcknowledgmentByToken(meshTokenOf(incidentIdentifier), messageCode)
     }
 
     /**
@@ -1759,7 +1746,7 @@ class BleMeshManager @Inject constructor(
             )
             return false
         }
-        val token = tokenBytesFromIdentifier(incidentIdentifier)
+        val token = meshTokenOf(incidentIdentifier)
         queueResponsePacket(replyPacketType(messageType, protocolCode), token, protocolCode)
         return true
     }
@@ -1823,17 +1810,6 @@ class BleMeshManager @Inject constructor(
             val nearbyIds = nearby.discoveredPeerIds + nearby.connectedPeerIds
             state.copy(nearbyDeviceCount = (discoveredPeers.keys.toSet() + nearbyIds).size)
         }
-    }
-
-    /** Preserve protocol token if already 12 hex; otherwise derive a stable 6-byte token. */
-    private fun tokenBytesFromIdentifier(identifier: String): ByteArray {
-        val clean = identifier.trim().lowercase()
-        if (clean.matches(Regex("^[0-9a-f]{12}$"))) {
-            return clean.meshHexToBytesOrNull()!!
-        }
-        return MessageDigest.getInstance("SHA-256")
-            .digest(identifier.toByteArray(Charsets.UTF_8))
-            .copyOfRange(0, 6)
     }
 
     private fun String.hexToBytesOrNull(): ByteArray? = meshHexToBytesOrNull()

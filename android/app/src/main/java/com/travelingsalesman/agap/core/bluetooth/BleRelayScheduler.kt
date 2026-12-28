@@ -1,8 +1,10 @@
 package com.travelingsalesman.agap.core.bluetooth
 
 import com.travelingsalesman.agap.data.local.dao.RelayDao
+import com.travelingsalesman.agap.data.local.entity.PendingPacketEntity
 import com.travelingsalesman.agap.data.local.entity.RelayQueueEntity
 import com.travelingsalesman.agap.data.local.entity.SeenMeshPacketEntity
+import com.travelingsalesman.agap.domain.model.LocationSource
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -367,7 +369,33 @@ private fun isClosingCode(statusCode: Int): Boolean =
 /** Phones refuse a packet older than this. A closing message lasts as long as the SOS copies it has to stop. */
 internal fun BleMeshPacket.maxAgeMinutes(): Int = when (packetType) {
     BleMeshPacketType.ACK, BleMeshPacketType.STATUS -> if (closesSos()) 120 else 60
-    else -> 120
+    else -> SOS_MAX_AGE_MINUTES
+}
+
+private const val SOS_MAX_AGE_MINUTES = 120
+
+/**
+ * Someone else's waiting SOS as a packet again. It keeps the minute in which it was created: with a newer
+ * one, its old position would replace a later one on other phones. Only an SOS that they would refuse for
+ * its age gets a new minute.
+ */
+internal fun PendingPacketEntity.toSosPacket(nowMs: Long = System.currentTimeMillis()): ByteArray {
+    val created = MeshTimeSlot.current(timestamp)
+    val hasPosition = latitude != 0.0 || longitude != 0.0
+    return BleMeshPacketCodec.encodeEmergencyPacket(
+        packetType = BleMeshPacketType.SOS,
+        emergencyType = emergencyType,
+        immediateDanger = true,
+        subjectRelation = "SELF",
+        hopCount = hopCount.coerceIn(0, BLE_MESH_MAX_HOPS),
+        locationSource = if (hasPosition) LocationSource.GPS else LocationSource.UNKNOWN,
+        transportToken = meshTokenOf(packetHash),
+        latitude = latitude,
+        longitude = longitude,
+        horizontalAccuracyMeters = BleMeshPacketCodec.accuracyByte(gpsAccuracy.toFloat()),
+        creationTimeSlot = if (MeshTimeSlot.isExpired(created, SOS_MAX_AGE_MINUTES, nowMs)) MeshTimeSlot.current(nowMs) else created,
+        originDeviceId = originDeviceId
+    )
 }
 
 /**

@@ -1,5 +1,7 @@
 package com.travelingsalesman.agap.core.bluetooth
 
+import java.security.MessageDigest
+
 private const val MESH_HEX_DIGITS = "0123456789abcdef"
 
 /** Fixed-width lowercase hex for persisted relay payloads and peer identities. */
@@ -27,6 +29,11 @@ internal fun String.meshHexToBytesOrNull(): ByteArray? {
     }
     return bytes
 }
+
+/** The 6 bytes that stand for [identifier] in every packet. 12 hex digits already are such a token. */
+internal fun meshTokenOf(identifier: String): ByteArray =
+    identifier.trim().takeIf { it.length == 12 }?.meshHexToBytesOrNull()
+        ?: MessageDigest.getInstance("SHA-256").digest(identifier.toByteArray(Charsets.UTF_8)).copyOf(6)
 
 private fun Char.meshHexDigit(): Int = when (this) {
     in '0'..'9' -> this - '0'
