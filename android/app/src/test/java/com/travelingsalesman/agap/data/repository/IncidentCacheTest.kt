@@ -2,6 +2,7 @@ package com.travelingsalesman.agap.data.repository
 
 import com.travelingsalesman.agap.data.local.dao.IncidentDao
 import com.travelingsalesman.agap.data.local.entity.IncidentEntity
+import com.travelingsalesman.agap.data.remote.dto.IncidentDto
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -9,6 +10,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IncidentCacheTest {
+    @Test
+    fun loadedIncidentKeepsTheTimeOfItsSos() {
+        val dto = IncidentDto(
+            id = 417L, incidentType = "MEDICAL", latitude = 13.1, longitude = 123.7, altitude = 42.0, status = "DISPATCHED",
+            eventTimestamp = "2026-12-28T09:21:05.755Z", createdAt = "2026-12-28T09:25:00Z", dispatchedUnitId = 3L
+        )
+
+        val incident = dto.toEntity()
+        assertEquals(1_798_449_665_755L, incident.timestamp)
+        assertEquals(42.0, incident.altitude, 0.0)
+        assertEquals(3L, incident.dispatchedUnitId)
+        assertEquals("Without it, the time it was stored", 1_798_449_900_000L, dto.copy(eventTimestamp = null).toEntity().timestamp)
+    }
+
     @Test
     fun unchangedServerSnapshotUsesOnlyBatchedPrimaryKeyReads() = runBlocking {
         val incoming = (1L..1_001L).map(::incident)

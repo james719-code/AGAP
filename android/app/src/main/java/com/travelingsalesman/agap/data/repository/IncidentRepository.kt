@@ -145,24 +145,7 @@ class IncidentRepositoryImpl @Inject constructor(
             val response = incidentApiService.getIncidentById(id)
             if (response.isSuccessful && response.body() != null) {
                 val dto = response.body()!!
-                val entity = IncidentEntity(
-                    incidentId = dto.id.toString(),
-                    targetId = dto.targetId?.raw ?: "UNASSIGNED",
-                    emergencyType = dto.incidentType,
-                    latitude = dto.latitude,
-                    longitude = dto.longitude,
-                    gpsAccuracy = dto.gpsAccuracy,
-                    timestamp = System.currentTimeMillis(),
-                    status = dto.status,
-                    packetHash = dto.packetHash,
-                    logicalId = dto.packetHash.ifBlank { dto.id.toString() },
-                    serverIncidentId = dto.id,
-                    deliveryState = "RECEIVED_BY_COMMAND",
-                    channel = dto.channel,
-                    deliveryPath = dto.deliveryPath,
-                    senderDeviceId = dto.senderDeviceId,
-                    lastSyncedAt = System.currentTimeMillis()
-                )
+                val entity = dto.toEntity()
                 val local = dto.packetHash.takeIf { it.isNotBlank() }?.let {
                     incidentDao.getIncidentByPacketHash(it)
                 }
@@ -476,35 +459,6 @@ class IncidentRepositoryImpl @Inject constructor(
         )
     }
 
-    private fun IncidentDto.toEntity(): IncidentEntity {
-        return IncidentEntity(
-            incidentId = id.toString(),
-            targetId = targetId?.raw ?: "UNASSIGNED",
-            emergencyType = incidentType,
-            latitude = latitude,
-            longitude = longitude,
-            altitude = altitude,
-            gpsAccuracy = gpsAccuracy,
-            timestamp = parseServerTimestamp(eventTimestamp ?: createdAt),
-            status = status,
-            packetHash = packetHash,
-            logicalId = packetHash.ifBlank { id.toString() },
-            serverIncidentId = id,
-            dispatchedUnitId = dispatchedUnitId,
-            deliveryState = "RECEIVED_BY_COMMAND",
-            channel = channel,
-            deliveryPath = deliveryPath,
-            senderDeviceId = senderDeviceId,
-            lastSyncedAt = System.currentTimeMillis()
-        )
-    }
-
-    private fun parseServerTimestamp(value: String?): Long {
-        return value?.let { raw ->
-            runCatching { Instant.parse(raw).toEpochMilli() }.getOrNull()
-        } ?: System.currentTimeMillis()
-    }
-
     private fun retrofit2.Response<*>.backendError(prefix: String): String {
         val raw = runCatching { errorBody()?.string().orEmpty() }.getOrDefault("")
         val backendMessage = runCatching { JSONObject(raw).optString("error") }
@@ -518,4 +472,34 @@ class IncidentRepositoryImpl @Inject constructor(
         private const val LIVE_RETRY_MAX_MS = 30_000L
     }
 
+}
+
+/** The list and the details page both use this. An incident keeps the time of its SOS, however often it is loaded. */
+internal fun IncidentDto.toEntity(): IncidentEntity {
+    return IncidentEntity(
+        incidentId = id.toString(),
+        targetId = targetId?.raw ?: "UNASSIGNED",
+        emergencyType = incidentType,
+        latitude = latitude,
+        longitude = longitude,
+        altitude = altitude,
+        gpsAccuracy = gpsAccuracy,
+        timestamp = parseServerTimestamp(eventTimestamp ?: createdAt),
+        status = status,
+        packetHash = packetHash,
+        logicalId = packetHash.ifBlank { id.toString() },
+        serverIncidentId = id,
+        dispatchedUnitId = dispatchedUnitId,
+        deliveryState = "RECEIVED_BY_COMMAND",
+        channel = channel,
+        deliveryPath = deliveryPath,
+        senderDeviceId = senderDeviceId,
+        lastSyncedAt = System.currentTimeMillis()
+    )
+}
+
+private fun parseServerTimestamp(value: String?): Long {
+    return value?.let { raw ->
+        runCatching { Instant.parse(raw).toEpochMilli() }.getOrNull()
+    } ?: System.currentTimeMillis()
 }
