@@ -22,7 +22,15 @@ class BleRelayScheduler @Inject constructor(
         const val PRIORITY_RELAYED_SOS = 80
         const val PRIORITY_LOCAL_REPORT = 70
         const val PRIORITY_RELAYED_REPORT = 60
+
+        /** Further copies of a reply or a report, once a neighbour has it. They must not hold up an SOS. */
+        const val PRIORITY_FURTHER_COPY = 50
+
+        /** Rows looked at for one hand-off. Rows with nobody to go to must not hide the ones behind them. */
+        private const val SELECTION_WINDOW = 200
     }
+
+    private val spread = RelaySpread()
 
     fun calculatePriority(
         packetType: BleMeshPacketType,
@@ -32,7 +40,7 @@ class BleRelayScheduler @Inject constructor(
         return when (packetType) {
             BleMeshPacketType.SOS -> if (isOriginLocal) PRIORITY_LOCAL_SOS else PRIORITY_RELAYED_SOS
             BleMeshPacketType.ACK -> PRIORITY_ACK
-            BleMeshPacketType.STATUS -> if (statusCode == 6 || statusCode == 7) PRIORITY_CRITICAL_STATUS else 85
+            BleMeshPacketType.STATUS -> if (isClosingCode(statusCode)) PRIORITY_CRITICAL_STATUS else 85
             BleMeshPacketType.INCIDENT_REPORT -> if (isOriginLocal) PRIORITY_LOCAL_REPORT else PRIORITY_RELAYED_REPORT
             BleMeshPacketType.ANNOUNCEMENT -> 110
         }
@@ -44,7 +52,7 @@ class BleRelayScheduler @Inject constructor(
      * The old advertisement transport persisted a future nextAdvertiseMs timestamp
      * and delayed retries by several seconds. GATT v4 does not use a queue-level
      * delay: if any eligible peer exists, the packet may be handed to it now.
-     * Same-peer connection-loop protection is handled in BleMeshManager only.
+     * RelaySpread decides when a neighbour that failed is tried again.
      */
     fun calculateNextAttemptDelay(
         @Suppress("UNUSED_PARAMETER") createdAtMs: Long,
@@ -66,10 +74,12 @@ class BleRelayScheduler @Inject constructor(
         )
     }
 
+    /** [sourcePeerId] is the neighbour that sent the packet here, if it was not written on this phone. */
     suspend fun enqueueForRelay(
         packet: BleMeshPacket,
         payloadBytes: ByteArray,
-        isOriginLocal: Boolean
+        isOriginLocal: Boolean,
+        sourcePeerId: String? = null
     ): Long {
         if (packet.hopCount > MAX_HOP) {
             BleMeshLog.w(
@@ -114,7 +124,19 @@ class BleRelayScheduler @Inject constructor(
                     deliveryState = "ORIGIN_LOCAL"
                 )
             )
+            // A phone that hears this message stops offering the SOS, and so must the one that sends it.
+            if (packet.closesSos()) {
+                relayDao.markTokenTerminal(
+                    packet.transportTokenHex,
+                    if (packet.statusCode == STATUS_CODE_RESOLVED) "RESOLVED" else "CANCELLED"
+                )
+                relayDao.removeTokenFromQueue(packet.transportTokenHex)
+            }
         }
+        if (sourcePeerId != null) spread.recordSource(packet.spreadKey(), sourcePeerId)
+
+        // Other phones refuse a packet once it is this old, so it is not worth offering any longer.
+        val expiryMs = MeshTimeSlot.createdAtMs(packet.creationTimeSlot, now) + packet.maxAgeMinutes() * 60_000L
 
         // Update existing queued work row with latest payload & timestamp if it already exists
         relayDao.getQueuedRelay(packet.transportTokenHex, queuePacketType, now)?.let { existing ->
@@ -126,10 +148,14 @@ class BleRelayScheduler @Inject constructor(
             )
             val updated = existing.copy(
                 payloadBytesHex = payloadBytes.toMeshHex(),
+                isOriginLocal = isOriginLocal,
                 hopCount = packet.hopCount,
                 createdAtMs = now,
-                expiryMs = now + ttlMs,
-                nextAdvertiseMs = now
+                expiryMs = expiryMs,
+                nextAdvertiseMs = now,
+                // The new packet has not been handed on yet, even if the one it replaces has.
+                priority = priority,
+                relayState = RelayQueueEntity.QUEUED
             )
             relayDao.enqueueRelay(updated)
             return existing.queueId
@@ -144,11 +170,11 @@ class BleRelayScheduler @Inject constructor(
             isOriginLocal = isOriginLocal,
             hopCount = packet.hopCount,
             createdAtMs = now,
-            expiryMs = now + ttlMs,
+            expiryMs = expiryMs,
             lastAdvertiseMs = 0,
             nextAdvertiseMs = now,
             advertiseCount = 0,
-            relayState = "QUEUED"
+            relayState = RelayQueueEntity.QUEUED
         )
 
         val rowId = relayDao.enqueueRelay(entity)
@@ -160,7 +186,7 @@ class BleRelayScheduler @Inject constructor(
             "hop" to packet.hopCount,
             "originLocal" to isOriginLocal,
             "priority" to priority,
-            "ttlMs" to ttlMs
+            "ttlMs" to (expiryMs - now)
         )
 
         return rowId
@@ -170,9 +196,71 @@ class BleRelayScheduler @Inject constructor(
         return relayDao.getNextRelayPacket()
     }
 
-    /** A bounded window lets an unreachable head entry yield to another useful relay. */
-    suspend fun getNextPacketsToTransfer(limit: Int): List<RelayQueueEntity> =
-        relayDao.getNextRelayPackets(limit = limit.coerceIn(1, 32))
+    /**
+     * Packets that a neighbour in range still needs, in the order to send them. A neighbour that
+     * failed before is tried again only when nothing new is waiting, so one that keeps refusing
+     * cannot hold up the rest. Further copies of replies and reports come last of all, so that they
+     * cannot hold up an SOS. [excludedPeers] names those that must not be sent a packet at all.
+     * [elapsedMs] comes from a clock that never jumps, because a phone's time is often corrected
+     * when it gets a signal back.
+     */
+    internal suspend fun findWork(
+        inRange: Set<String>,
+        elapsedMs: Long,
+        excludedPeers: suspend (RelayQueueEntity) -> Set<String>
+    ): List<RelayWork> =
+        relayDao.getNextRelayPackets(limit = SELECTION_WINDOW)
+            .mapNotNull { queue ->
+                val payload = queue.payloadBytesHex.meshHexToBytesOrNull()
+                val packet = payload?.let(BleMeshPacketCodec::decode)
+                if (payload == null || packet == null) {
+                    BleMeshLog.e(
+                        "GATT_RELAY_INVALID_PAYLOAD",
+                        "queueId" to queue.queueId,
+                        "token" to BleMeshLog.token(queue.transportToken)
+                    )
+                    removeQueueEntry(queue.queueId)
+                    return@mapNotNull null
+                }
+                spread.nextTurn(packet.spreadKey(), inRange - excludedPeers(queue), elapsedMs)
+                    ?.let { turn -> RelayWork(queue, payload, turn) }
+            }
+            .sortedWith(
+                compareBy(
+                    { it.queue.priority == PRIORITY_FURTHER_COPY },
+                    { it.turn.isRetry },
+                    { if (it.turn.isRetry) it.queue.lastAdvertiseMs else 0L }
+                )
+            )
+
+    /**
+     * The neighbour confirmed that it holds the packet. [neighboursReached] counts the different
+     * ones that got it from this phone. It leaves the queue once that is enough.
+     */
+    internal suspend fun recordHandOff(
+        queue: RelayQueueEntity,
+        peerId: String,
+        neighboursReached: Int,
+        elapsedMs: Long
+    ) {
+        val packet = queue.decodedPacket()
+        if (packet == null || neighboursReached >= packet.neighbourLimit()) {
+            relayDao.removeDeliveredEntry(queue.queueId, queue.payloadBytesHex)
+            return
+        }
+        spread.recordReached(packet.spreadKey(), peerId, elapsedMs)
+        relayDao.keepSpreading(
+            queueId = queue.queueId,
+            deliveredPayloadHex = queue.payloadBytesHex,
+            priority = if (packet.isReplyOrReport()) PRIORITY_FURTHER_COPY else queue.priority,
+            now = System.currentTimeMillis()
+        )
+    }
+
+    internal suspend fun recordFailedHandOff(queue: RelayQueueEntity, peerId: String, elapsedMs: Long) {
+        queue.decodedPacket()?.let { spread.recordFailed(it.spreadKey(), peerId, elapsedMs) }
+        markAttempted(queue)
+    }
 
     // Compatibility aliases retained for older tests/callers while storage column
     // names are migrated separately. No emergency payload is advertised in v3.
@@ -184,6 +272,8 @@ class BleRelayScheduler @Inject constructor(
     suspend fun getNextPacketToBroadcast(): RelayQueueEntity? = getNextPacketToTransfer()
 
     fun observeQueuedRelayCount(): Flow<Int> = relayDao.observeQueuedRelayCount()
+
+    fun observeRelayWorkCount(): Flow<Int> = relayDao.observeRelayWorkCount()
 
     fun observeUndeliveredMessageCount(): Flow<Int> = relayDao.observeUndeliveredMessageCount()
 
@@ -225,6 +315,9 @@ class BleRelayScheduler @Inject constructor(
 }
 
 
+/** A packet that can be sent now, and the neighbours it may go to. */
+internal class RelayWork(val queue: RelayQueueEntity, val payload: ByteArray, val turn: RelaySpread.Turn)
+
 /**
  * What counts as "the same packet". An SOS is re-issued with a newer minute when the
  * person moves, so each minute is its own packet while the transport token stays fixed.
@@ -244,4 +337,49 @@ internal fun BleMeshPacket.queueIdentity(): String =
 internal fun sosSlotFromIdentity(identity: String): Int? =
     identity.takeIf { it.startsWith(SOS_IDENTITY_PREFIX) }?.removePrefix(SOS_IDENTITY_PREFIX)?.toIntOrNull()
 
+/** How many neighbours this phone hands the packet to. All but announcements go to everyone it meets. */
+internal fun BleMeshPacket.neighbourLimit(): Int =
+    if (packetType == BleMeshPacketType.ANNOUNCEMENT) ANNOUNCEMENT_NEIGHBOUR_LIMIT else Int.MAX_VALUE
+
+internal fun BleMeshPacket.closesSos(): Boolean =
+    packetType == BleMeshPacketType.STATUS && isClosingCode(statusCode)
+
+/** Not the message that closes an SOS: that one has to catch up with every copy of the SOS. */
+private fun BleMeshPacket.isReplyOrReport(): Boolean = when (packetType) {
+    BleMeshPacketType.ACK, BleMeshPacketType.STATUS, BleMeshPacketType.INCIDENT_REPORT -> !closesSos()
+    BleMeshPacketType.SOS, BleMeshPacketType.ANNOUNCEMENT -> false
+}
+
+/**
+ * The packet type for a ready-made reply. The server lists "resolved" as an ACK, but phones do not
+ * pass an ACK on once the SOS is closed, so it would stop at the first one.
+ */
+internal fun replyPacketType(messageType: String, statusCode: Int): BleMeshPacketType =
+    if (messageType.equals("ACK", ignoreCase = true) && !isClosingCode(statusCode)) {
+        BleMeshPacketType.ACK
+    } else {
+        BleMeshPacketType.STATUS
+    }
+
+private fun isClosingCode(statusCode: Int): Boolean =
+    statusCode == STATUS_CODE_RESOLVED || statusCode == STATUS_CODE_CANCELLED
+
+/** Phones refuse a packet older than this. A closing message lasts as long as the SOS copies it has to stop. */
+internal fun BleMeshPacket.maxAgeMinutes(): Int = when (packetType) {
+    BleMeshPacketType.ACK, BleMeshPacketType.STATUS -> if (closesSos()) 120 else 60
+    else -> 120
+}
+
+/**
+ * Includes the minute it was created, so that a newer position of an SOS goes to everyone again, and
+ * so does a reply that is sent a second time.
+ */
+private fun BleMeshPacket.spreadKey(): String = "$transportTokenHex/${seenIdentity()}/$creationTimeSlot"
+
+private fun RelayQueueEntity.decodedPacket(): BleMeshPacket? =
+    payloadBytesHex.meshHexToBytesOrNull()?.let(BleMeshPacketCodec::decode)
+
 private const val SOS_IDENTITY_PREFIX = "SOS:"
+private const val STATUS_CODE_RESOLVED = 6
+private const val STATUS_CODE_CANCELLED = 7
+private const val ANNOUNCEMENT_NEIGHBOUR_LIMIT = 3

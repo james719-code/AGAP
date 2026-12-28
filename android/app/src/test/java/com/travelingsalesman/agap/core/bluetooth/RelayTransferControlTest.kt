@@ -57,16 +57,15 @@ class RelayTransferControlTest {
         assertFalse(gate.beginPersistence(lease))
     }
 
-    @Test fun replyWrittenHereCanGoBackToThePhoneThatSentTheSos() {
-        val excluded = relayExcludedPeers(isOriginLocal = true, sourcePeerId = "citizen", alreadyReached = emptyList())
-        assertTrue(isRelayPeerEligible("citizen", excluded, 0L, 100L))
-    }
+    @Test fun packetIsNotSentBackToItsSourceButAReplyCanGoToThePhoneThatSentTheSos() {
+        val spread = RelaySpread()
+        val inRange = setOf("citizen", "responder")
+        spread.recordSource("sos", "citizen")
+        spread.recordSource("reply", "responder")
 
-    @Test fun packetRelayedForOthersIsNotSentBackToItsSource() {
-        val excluded = relayExcludedPeers(isOriginLocal = false, sourcePeerId = "citizen", alreadyReached = listOf("done"))
-        assertFalse(isRelayPeerEligible("citizen", excluded, 0L, 100L))
-        assertFalse(isRelayPeerEligible("done", excluded, 0L, 100L))
-        assertTrue(isRelayPeerEligible("next", excluded, 0L, 100L))
+        assertEquals(setOf("responder"), spread.nextTurn("sos", inRange, 0L)!!.peerIds)
+        assertEquals(setOf("citizen"), spread.nextTurn("reply", inRange, 0L)!!.peerIds)
+        assertEquals("Written on this phone", inRange, spread.nextTurn("own reply", inRange, 0L)!!.peerIds)
     }
 
     @Test fun announcementsExcludeSourceAndEveryPreviouslyDeliveredPeer() {
@@ -77,6 +76,66 @@ class RelayTransferControlTest {
         assertTrue(isRelayPeerEligible("new-peer", excluded, 0, 1000))
         assertFalse(isRelayPeerEligible("new-peer", excluded, 1001, 1000))
         assertTrue(isRelayPeerEligible("new-peer", excluded, 1000, 1000))
+    }
+
+    @Test fun everyNeighbourGetsOneCopyAndSoDoesOneThatArrivesLater() {
+        val spread = RelaySpread()
+        val group = setOf("a", "b")
+        assertEquals(group, spread.nextTurn("sos", group, 0L)!!.peerIds)
+
+        spread.recordReached("sos", "a", 0L)
+        assertEquals(setOf("b"), spread.nextTurn("sos", group, 0L)!!.peerIds)
+        spread.recordReached("sos", "b", 0L)
+
+        assertNull(spread.nextTurn("sos", group, 60_000L))
+        assertEquals(setOf("rescuer"), spread.nextTurn("sos", group + "rescuer", 60_000L)!!.peerIds)
+        assertEquals("A newer position starts over", group, spread.nextTurn("newer sos", group, 60_000L)!!.peerIds)
+    }
+
+    @Test fun crowdGetsAFewCopiesAtOnceAndThenOneAtATime() {
+        val spread = RelaySpread()
+        val crowd = (1..20).map { "phone $it" }.toSet()
+        crowd.take(RelaySpread.QUICK_TRIES).forEach { spread.recordReached("sos", it, 1_000L) }
+
+        assertNull(spread.nextTurn("sos", crowd, 1_000L + RelaySpread.LATER_TRY_PAUSE_MS - 1))
+        val next = spread.nextTurn("sos", crowd, 1_000L + RelaySpread.LATER_TRY_PAUSE_MS)!!
+        assertEquals(20 - RelaySpread.QUICK_TRIES, next.peerIds.size)
+    }
+
+    @Test fun neighbourThatFailedIsTriedAgainAfterTheOthers() {
+        val spread = RelaySpread()
+        val inRange = setOf("weak", "weaker", "new")
+        spread.recordFailed("sos", "weak", 0L)
+        spread.recordFailed("sos", "weaker", 500L)
+
+        val first = spread.nextTurn("sos", inRange, 10_000L)!!
+        assertEquals(setOf("new"), first.peerIds)
+        assertFalse(first.isRetry)
+
+        spread.recordReached("sos", "new", 10_000L)
+        val second = spread.nextTurn("sos", inRange, 10_000L)!!
+        assertEquals("The one that has waited longest", setOf("weak"), second.peerIds)
+        assertTrue(second.isRetry)
+    }
+
+    @Test fun retriesSlowDownButStayQuickWhileNobodyHasThePacket() {
+        assertEquals(
+            listOf(1_000L, 2_000L, 4_000L, 5_000L, 5_000L),
+            (1..5).map { RelaySpread.retryPauseMs(it, nobodyHasIt = true) }
+        )
+        assertEquals(
+            listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L),
+            (1..5).map { RelaySpread.retryPauseMs(it, nobodyHasIt = false) }
+        )
+        assertEquals(5 * 60_000L, RelaySpread.retryPauseMs(1_000, nobodyHasIt = false))
+    }
+
+    @Test fun failuresBeforeTheFirstHandOffDoNotUseUpTheQuickTries() {
+        val spread = RelaySpread()
+        repeat(RelaySpread.QUICK_TRIES) { spread.recordFailed("sos", "weak", 0L) }
+        spread.recordReached("sos", "a", 0L)
+
+        assertEquals(setOf("b"), spread.nextTurn("sos", setOf("a", "b"), 0L)!!.peerIds)
     }
 
     @Test fun compactResponsesSkipMtuExchangeButLargerFramesKeepIt() {

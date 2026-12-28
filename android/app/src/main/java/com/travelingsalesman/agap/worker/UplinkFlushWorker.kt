@@ -148,7 +148,7 @@ class UplinkFlushWorker @AssistedInject constructor(
                             logicalId = currentReport.transportToken
                         )
                     )
-                    relayDao.removeTokenFromQueue(currentReport.transportToken)
+                    relayDao.removeUploadedFromQueue(currentReport.transportToken)
                     uploadedThisRun++
 
                     BleMeshLog.i(

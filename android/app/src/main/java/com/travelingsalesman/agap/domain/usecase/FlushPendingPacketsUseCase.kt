@@ -153,7 +153,7 @@ class FlushPendingPacketsUseCase @Inject constructor(
                         // for the token. Other offline phones may still carry their own
                         // copies until they hear a response or their relay TTL expires.
                         // A newer position that arrived meanwhile stays queued.
-                        if (finished) relayDao.removeTokenFromQueue(packet.packetHash)
+                        if (finished) relayDao.removeUploadedFromQueue(packet.packetHash)
 
                         flushedCount++
                         uploaded = true

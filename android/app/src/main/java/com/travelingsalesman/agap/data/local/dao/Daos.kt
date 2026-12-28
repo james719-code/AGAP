@@ -86,19 +86,25 @@ interface MeshDeliveryEventDao {
     """)
     fun observeRecentSuccessfullyRelayedPacketHashes(limit: Int): Flow<List<String>>
 
+    /** The latest hand-off of each packet: it goes to several phones, but is listed once. */
     @Query("""
         SELECT *
         FROM mesh_delivery_events
-        WHERE event_type = 'RELAYED'
-          AND device_identifier IS NOT NULL
-          AND device_identifier != packet_hash
+        WHERE id IN (
+            SELECT MAX(id)
+            FROM mesh_delivery_events
+            WHERE event_type = 'RELAYED'
+              AND device_identifier IS NOT NULL
+              AND device_identifier != packet_hash
+            GROUP BY packet_hash, packet_type
+        )
         ORDER BY recorded_at DESC
         LIMIT :limit
     """)
     fun observeAllSuccessfullyRelayedEvents(limit: Int): Flow<List<MeshDeliveryEventEntity>>
 
     /**
-     * Counts only confirmed outbound GATT deliveries.
+     * Counts packets with a confirmed outbound delivery, each once however many phones took it.
      *
      * Older builds incorrectly wrote RELAYED as soon as a packet was queued and
      * stored the packet hash in device_identifier. A real v3 GATT relay stores
@@ -106,26 +112,15 @@ interface MeshDeliveryEventDao {
      * those historical false-positive rows.
      */
     @Query("""
-        SELECT COUNT(*)
-        FROM mesh_delivery_events
-        WHERE event_type = 'RELAYED'
-          AND device_identifier IS NOT NULL
-          AND device_identifier != packet_hash
+        SELECT COUNT(*) FROM (
+            SELECT DISTINCT packet_hash, packet_type
+            FROM mesh_delivery_events
+            WHERE event_type = 'RELAYED'
+              AND device_identifier IS NOT NULL
+              AND device_identifier != packet_hash
+        )
     """)
     fun observeSuccessfulRelayCount(): Flow<Int>
-
-    /** Latest stable peer that handed this logical packet to this node. */
-    @Query("""
-        SELECT device_identifier
-        FROM mesh_delivery_events
-        WHERE packet_hash = :packetHash
-          AND event_type = 'RECEIVED'
-          AND device_identifier IS NOT NULL
-          AND device_identifier != packet_hash
-        ORDER BY recorded_at DESC
-        LIMIT 1
-    """)
-    suspend fun getLatestReceivedPeer(packetHash: String): String?
 
     @Query("""
         SELECT COUNT(DISTINCT device_identifier)

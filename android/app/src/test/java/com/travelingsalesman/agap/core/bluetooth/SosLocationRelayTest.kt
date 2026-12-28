@@ -11,8 +11,6 @@ import com.travelingsalesman.agap.data.local.entity.IncidentMessageEntity
 import com.travelingsalesman.agap.data.local.entity.LocalIncidentReportEntity
 import com.travelingsalesman.agap.data.local.entity.IncidentEntity
 import com.travelingsalesman.agap.data.local.entity.PendingPacketEntity
-import com.travelingsalesman.agap.data.local.entity.RelayQueueEntity
-import com.travelingsalesman.agap.data.local.entity.SeenMeshPacketEntity
 import com.travelingsalesman.agap.domain.model.LocationSource
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.runBlocking
@@ -203,14 +201,7 @@ class SosLocationRelayTest {
     @Test
     fun `reply to an SOS sent offline is kept on the phone that sent it`() = runBlocking {
         val sender = Phone()
-        sender.ownReports[TOKEN] = LocalIncidentReportEntity(
-            reportUuid = "report-1",
-            transportToken = TOKEN,
-            incidentUuid = null,
-            emergencyType = "MEDICAL",
-            latitude = LAT,
-            longitude = LON
-        )
+        sender.ownReports[TOKEN] = ownReport()
 
         sender.receive(reply())
 
@@ -232,14 +223,103 @@ class SosLocationRelayTest {
         assertTrue(bystander.messages.isEmpty())
     }
 
-    private fun reply(): ByteArray = BleMeshPacketCodec.encodeResponsePacket(
-        packetType = BleMeshPacketType.ACK,
-        hopCount = 0,
-        transportToken = TOKEN.meshHexToBytesOrNull()!!,
-        statusCode = 2
+    @Test
+    fun `SOS gets out of a group of linked phones to a bridge beside it`() = runBlocking {
+        val group = linkedGroup()
+        val bridge = phoneBeside(group.last(), id = "bridge", role = UserRole.RESPONDER)
+
+        group.first().raiseSos(start)
+        relayUntilQuiet(group + bridge)
+
+        assertEquals(LAT, bridge.incidents.values.single().latitude, 1e-6)
+    }
+
+    @Test
+    fun `reply gets out of a group of linked phones to the person beside it`() = runBlocking {
+        val group = linkedGroup()
+        val sender = phoneBeside(group.last(), id = "sender")
+        sender.ownReports[TOKEN] = ownReport()
+        sender.raiseSos(start)
+        relayUntilQuiet(group + sender)
+
+        group.first().sendReply(BleMeshPacketType.ACK, statusCode = 2)
+        relayUntilQuiet(group + sender)
+
+        assertEquals(2, sender.messages.single().protocolCode)
+    }
+
+    @Test
+    fun `waiting reply still goes to a person who has sent the SOS again`() = runBlocking {
+        val sender = Phone(id = "sender")
+        val relay = phoneBeside(sender, id = "relay")
+        sender.ownReports[TOKEN] = ownReport()
+        sender.raiseSos(start)
+        relay.receive(sender.outgoing(), from = "sender")
+        relay.receive(reply(), from = "responder")
+
+        sender.move(LAT + 0.01, start + 5 * MINUTE)
+        relay.receive(sender.outgoing(), from = "sender")
+        relayUntilQuiet(listOf(sender, relay))
+
+        assertEquals(2, sender.messages.single().protocolCode)
+    }
+
+    @Test
+    fun `closing an SOS stops every copy of it`() = runBlocking {
+        val group = linkedGroup()
+        val bridge = phoneBeside(group.last(), id = "bridge", role = UserRole.RESPONDER)
+        group.first().raiseSos(start)
+        relayUntilQuiet(group + bridge)
+
+        bridge.sendReply(BleMeshPacketType.STATUS, statusCode = 6)
+        relayUntilQuiet(group + bridge)
+
+        for (phone in group + bridge) {
+            assertTrue("${phone.id} knows that it is closed", TOKEN in phone.relayDao.terminal)
+            assertTrue("${phone.id} no longer offers it", phone.relayDao.queue.values.none { it.packetType == "SOS" })
+        }
+    }
+
+    /** Four phones that are all connected to each other through Nearby. */
+    private fun linkedGroup(): List<Phone> {
+        val group = listOf("a", "b", "c", "d").map { Phone(id = it) }
+        group.forEach { phone -> phone.linked += group - phone }
+        return group
+    }
+
+    /** Only [neighbour] can hear it, and only over plain Bluetooth. */
+    private fun phoneBeside(neighbour: Phone, id: String, role: UserRole = UserRole.CITIZEN): Phone {
+        val phone = Phone(role, id)
+        phone.overBluetooth += neighbour
+        neighbour.overBluetooth += phone
+        return phone
+    }
+
+    /** The phones take turns, one hand-off each, until none of them has anything left to hand on. */
+    private suspend fun relayUntilQuiet(phones: List<Phone>) {
+        do {
+            elapsedMs += 1_000
+            val handOffs = phones.count { it.handOff(elapsedMs) }
+        } while (handOffs > 0)
+    }
+
+    private var elapsedMs = 0L
+
+    /** What the phone of the person in need keeps about their SOS. */
+    private fun ownReport() = LocalIncidentReportEntity(
+        reportUuid = "report-1",
+        transportToken = TOKEN,
+        incidentUuid = null,
+        emergencyType = "MEDICAL",
+        latitude = LAT,
+        longitude = LON
     )
 
-    private class Phone(private val role: UserRole = UserRole.CITIZEN) {
+    private class Phone(private val role: UserRole = UserRole.CITIZEN, val id: String = "") {
+        /** Phones in range. Those linked through Nearby go first, as in the app. */
+        val linked = mutableListOf<Phone>()
+        val overBluetooth = mutableListOf<Phone>()
+
         val ownReports = mutableMapOf<String, LocalIncidentReportEntity>()
         val messages = mutableListOf<IncidentMessageEntity>()
         val relayDao = InMemoryRelayDao()
@@ -294,33 +374,35 @@ class SosLocationRelayTest {
             nowMs = atMs
         )
 
-        suspend fun receive(payload: ByteArray): BleMeshPacket? = processor.processIncomingPacket(payload, role)
+        suspend fun receive(payload: ByteArray, from: String? = null): BleMeshPacket? =
+            processor.processIncomingPacket(payload, role, sourcePeerId = from)
 
         fun outgoing(): ByteArray = relayDao.queue.values.single().payloadBytesHex.meshHexToBytesOrNull()!!
-    }
 
-    private class InMemoryRelayDao : FakeRelayDao() {
-        private val seen = mutableMapOf<Pair<String, String>, SeenMeshPacketEntity>()
-        val queue = linkedMapOf<Long, RelayQueueEntity>()
-        val terminal = mutableSetOf<String>()
-
-        override suspend fun insertSeenPacket(seen: SeenMeshPacketEntity) {
-            this.seen[seen.transportToken to seen.packetType] = seen
+        suspend fun sendReply(type: BleMeshPacketType, statusCode: Int) {
+            val payload = reply(type, statusCode)
+            scheduler.enqueueForRelay(BleMeshPacketCodec.decode(payload)!!, payload, isOriginLocal = true)
         }
 
-        override suspend fun getSeenPacket(token: String, packetType: String) = seen[token to packetType]
+        /** Hands one packet to one phone in range. False when nobody needs anything from this phone. */
+        suspend fun handOff(elapsedMs: Long): Boolean {
+            val inRange = linked + overBluetooth
+            val work = scheduler.findWork(inRange.map { it.id }.toSet(), elapsedMs) { emptySet() }.firstOrNull()
+                ?: return false
+            val peer = inRange.first { it.id in work.turn.peerIds }
+            if (peer.confirms(work.payload, from = id)) {
+                scheduler.recordHandOff(work.queue, peer.id, neighboursReached = 1, elapsedMs = elapsedMs)
+            } else {
+                scheduler.recordFailedHandOff(work.queue, peer.id, elapsedMs)
+            }
+            return true
+        }
 
-        override suspend fun getSeenIdentities(token: String) = seen.keys.filter { it.first == token }.map { it.second }
-
-        override suspend fun isTokenTerminal(token: String) = token in terminal
-
-        override suspend fun getQueuedRelay(token: String, packetType: String, now: Long) =
-            queue.values.firstOrNull { it.transportToken == token && it.packetType == packetType }
-
-        override suspend fun enqueueRelay(packet: RelayQueueEntity): Long {
-            val id = packet.queueId.takeIf { it != 0L } ?: (queue.size + 1L)
-            queue[id] = packet.copy(queueId = id)
-            return id
+        /** Like the real receiver, confirms a packet that it saves and one that it already holds. */
+        private suspend fun confirms(payload: ByteArray, from: String): Boolean {
+            val packet = BleMeshPacketCodec.decode(payload)!!
+            receive(payload, from)
+            return relayDao.getSeenPacket(packet.transportTokenHex, packet.seenIdentity()) != null
         }
     }
 
@@ -345,6 +427,14 @@ class SosLocationRelayTest {
             creationTimeSlot = MeshTimeSlot.current(atMs),
             originDeviceId = DEVICE
         )
+
+        fun reply(type: BleMeshPacketType = BleMeshPacketType.ACK, statusCode: Int = 2): ByteArray =
+            BleMeshPacketCodec.encodeResponsePacket(
+                packetType = type,
+                hopCount = 0,
+                transportToken = TOKEN.meshHexToBytesOrNull()!!,
+                statusCode = statusCode
+            )
 
         /** Suspend functions work here because each fake answers without suspending. */
         inline fun <reified T> fake(crossinline answer: (String, Array<Any?>) -> Any?): T =

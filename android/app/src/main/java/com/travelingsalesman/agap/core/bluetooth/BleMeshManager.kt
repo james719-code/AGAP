@@ -26,6 +26,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.ParcelUuid
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.travelingsalesman.agap.data.local.AuthTokenManager
 import com.travelingsalesman.agap.data.local.dao.AgencyDao
@@ -116,10 +117,6 @@ class BleMeshManager @Inject constructor(
 
         private const val MESH_PULSE_MS = 1_500L
         private const val PEER_STALE_MS = 15_000L
-        // BLE delivery itself has no scheduled delay. This is only a tiny guard
-        // against reconnecting to the exact same failing peer in a hot loop.
-        // A different/new peer is eligible immediately.
-        private const val SAME_PEER_FAILURE_COOLDOWN_MS = 1_000L
         private const val GATT_TRANSFER_TIMEOUT_MS = 12_000L
         private const val GATT_REQUESTED_MTU = 64
         private const val SCAN_SILENCE_RESTART_MS = 60_000L
@@ -128,8 +125,6 @@ class BleMeshManager @Inject constructor(
         private const val NEARBY_HEALTH_RECHECK_MS = 15_000L
         private const val DUPLICATE_EVENT_RETENTION_MS = 24 * 60 * 60_000L
         private const val MAX_GATT_INBOUND_QUEUE = 16
-        private const val BROADCAST_SPREAD_TARGET = 3
-        private const val RELAY_SELECTION_WINDOW = 8
     }
 
     private data class PeerObservation(
@@ -175,7 +170,6 @@ class BleMeshManager @Inject constructor(
 
     /** Unique peers are keyed by the installation-scoped ID inside the AGAP beacon. */
     private val discoveredPeers = ConcurrentHashMap<String, PeerObservation>()
-    private val peerAttemptTimes = ConcurrentHashMap<String, Long>()
 
     private val transferGate = RelayTransferGate()
     private val scanStartGate = RadioStartGate()
@@ -278,7 +272,7 @@ class BleMeshManager @Inject constructor(
 
     private fun observeRelayQueuePressure() {
         scope.launch {
-            relayScheduler.observeQueuedRelayCount()
+            relayScheduler.observeRelayWorkCount()
                 .distinctUntilChanged()
                 .collect { count ->
                     queuedRelayCount = count.coerceAtLeast(0)
@@ -475,7 +469,6 @@ class BleMeshManager @Inject constructor(
         stopGattServer()
         closeActiveGatt("mesh_stop")
         discoveredPeers.clear()
-        peerAttemptTimes.clear()
         _meshState.update {
             it.copy(
                 isScanning = false,
@@ -503,7 +496,6 @@ class BleMeshManager @Inject constructor(
             stopGattServer()
             closeActiveGatt("bluetooth_off")
             discoveredPeers.clear()
-            peerAttemptTimes.clear()
             bluetoothLeScanner = null
             bluetoothLeAdvertiser = null
             _meshState.update {
@@ -531,7 +523,6 @@ class BleMeshManager @Inject constructor(
             while (isActive) {
                 val now = System.currentTimeMillis()
                 pruneStaleObservations()
-                pruneAttemptHistory()
 
                 // Expiry/duplicate cleanup performs database writes. Running it on
                 // every 1.5-second radio pulse created needless WAL/invalidation load
@@ -610,25 +601,12 @@ class BleMeshManager @Inject constructor(
         val lease = transferGate.tryAcquire() ?: return
         var handedOff = false
         try {
-            for (queue in relayScheduler.getNextPacketsToTransfer(RELAY_SELECTION_WINDOW)) {
+            val inRange = nearbyMeshManager.state.value.connectedPeerIds + nativePeers.map { it.peerIdHex }
+            for (work in relayScheduler.findWork(inRange, SystemClock.elapsedRealtime(), ::findExcludedPeers)) {
                 if (!transferGate.isCurrent(lease)) return
-                val payload = queue.payloadBytesHex.hexToBytesOrNull()
-                if (payload == null || BleMeshPacketCodec.decode(payload) == null) {
-                    relayScheduler.removeQueueEntry(queue.queueId)
-                    BleMeshLog.e("GATT_RELAY_INVALID_PAYLOAD", "queueId" to queue.queueId,
-                        "token" to BleMeshLog.token(queue.transportToken))
-                    continue
-                }
-                val sourcePeerId = meshDeliveryEventDao.getLatestReceivedPeer(queue.transportToken)
-                val excludedPeers = relayExcludedPeers(
-                    isOriginLocal = queue.isOriginLocal,
-                    sourcePeerId = sourcePeerId,
-                    alreadyReached = if (queue.packetType.startsWith("ANNOUNCEMENT")) {
-                        meshDeliveryEventDao.getAllRelayedPeersForPacket(queue.transportToken)
-                    } else {
-                        emptyList()
-                    }
-                )
+                val queue = work.queue
+                val payload = work.payload
+                val excludedPeers = inRange - work.turn.peerIds
                 if (nearbyMeshManager.hasConnectedPeer(excludedPeers)) {
                     synchronized(activeTransferLock) { activeNearbyQueueId = queue.queueId }
                     lease.trace.advance("NEARBY_SENDING")
@@ -658,19 +636,21 @@ class BleMeshManager @Inject constructor(
                         if (activeNearbyQueueId == queue.queueId) activeNearbyQueueId = null
                     }
                 }
-                val peer = nativePeers.asSequence().filter { observation ->
-                    val lastAttempt = peerAttemptTimes[attemptKey(queue.queueId, observation.peerIdHex)]
-                    isRelayPeerEligible(observation.peerIdHex, excludedPeers,
-                        lastAttempt?.plus(SAME_PEER_FAILURE_COOLDOWN_MS) ?: 0L, now)
-                }.maxByOrNull { it.rssi }
+                val candidates = nativePeers.filter { it.peerIdHex !in excludedPeers }
+                // The first copy goes to the surest neighbour. The others go to anyone, because the
+                // strongest signals often come from one huddle, and the packet would stay inside it.
+                val peer = if (queue.relayState == RelayQueueEntity.SPREADING) {
+                    candidates.randomOrNull()
+                } else {
+                    candidates.maxByOrNull { it.rssi }
+                }
                 if (peer != null) {
-                    peerAttemptTimes[attemptKey(queue.queueId, peer.peerIdHex)] = now
                     handedOff = true
                     beginGattTransfer(queue, peer, payload, lease)
                     return
                 }
-                // Keep priority order among sendable work; an exhausted broadcast
-                // must not monopolize the queue while waiting for a new neighbor.
+                // Its neighbours are cooling down after a Nearby failure. The next
+                // packet may have one that can be reached now.
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -679,6 +659,33 @@ class BleMeshManager @Inject constructor(
         } finally {
             if (!handedOff) transferGate.release(lease)
         }
+    }
+
+    /** Only a few neighbours get an announcement, so those reached before a restart count as well. */
+    private suspend fun findExcludedPeers(queue: RelayQueueEntity): Set<String> =
+        if (queue.packetType.startsWith("ANNOUNCEMENT")) {
+            meshDeliveryEventDao.getAllRelayedPeersForPacket(queue.transportToken).toSet()
+        } else {
+            emptySet()
+        }
+
+    /** The neighbour saved the packet, or already had it. */
+    private suspend fun recordDelivered(queue: RelayQueueEntity, peerIdHex: String) {
+        meshDeliveryEventDao.insertEvent(
+            MeshDeliveryEventEntity(
+                packetHash = queue.transportToken,
+                packetType = queue.packetType,
+                eventType = "RELAYED",
+                deviceIdentifier = peerIdHex,
+                hopCount = queue.hopCount
+            )
+        )
+        relayScheduler.recordHandOff(
+            queue = queue,
+            peerId = peerIdHex,
+            neighboursReached = meshDeliveryEventDao.getUniqueRelayCount(queue.transportToken),
+            elapsedMs = SystemClock.elapsedRealtime()
+        )
     }
 
     private suspend fun handleNearbySendResult(
@@ -700,28 +707,7 @@ class BleMeshManager @Inject constructor(
         try {
             if (result.success) {
                 try {
-                    meshDeliveryEventDao.insertEvent(
-                        MeshDeliveryEventEntity(
-                            packetHash = queue.transportToken,
-                            packetType = queue.packetType,
-                            eventType = "RELAYED",
-                            deviceIdentifier = result.peerNodeId,
-                            hopCount = queue.hopCount
-                        )
-                    )
-                
-                    val uniqueRelays = meshDeliveryEventDao.getUniqueRelayCount(queue.transportToken)
-                    val isAnnouncement = queue.packetType.startsWith("ANNOUNCEMENT")
-                    // Announcements spread sequentially to up to 3 neighbors
-                    val shouldRemove = !isAnnouncement || uniqueRelays >= BROADCAST_SPREAD_TARGET
-                
-                    if (shouldRemove) {
-                        relayDao.removeDeliveredEntry(queue.queueId, queue.payloadBytesHex)
-                        peerAttemptTimes.keys.removeAll { it.startsWith("${queue.queueId}:") }
-                    } else {
-                        // Mark as attempted so it goes back into the queue for other neighbors
-                        relayScheduler.markAttempted(queue)
-                    }
+                    recordDelivered(queue, result.peerNodeId)
 
                     _meshState.update { state ->
                         state.copy(
@@ -750,7 +736,15 @@ class BleMeshManager @Inject constructor(
                     BleMeshLog.e("NEARBY_RELAY_SUCCESS_DB_FAILED", error = error)
                 }
             } else {
-                runCatching { relayScheduler.markAttempted(queue) }
+                runCatching {
+                    // The same phone may still answer over GATT, which is tried next. Only when
+                    // that is not possible does it have to wait for another turn.
+                    if (discoveredPeers.containsKey(result.peerNodeId)) {
+                        relayScheduler.markAttempted(queue)
+                    } else {
+                        relayScheduler.recordFailedHandOff(queue, result.peerNodeId, SystemClock.elapsedRealtime())
+                    }
+                }
                 _meshState.update {
                     it.copy(
                         isTransferring = false,
@@ -1113,26 +1107,7 @@ class BleMeshManager @Inject constructor(
 
         scope.launch {
             try {
-                meshDeliveryEventDao.insertEvent(
-                    MeshDeliveryEventEntity(
-                        packetHash = transfer.queue.transportToken,
-                        packetType = transfer.queue.packetType,
-                        eventType = "RELAYED",
-                        deviceIdentifier = transfer.peer.peerIdHex,
-                        hopCount = transfer.queue.hopCount
-                    )
-                )
-
-                val uniqueRelays = meshDeliveryEventDao.getUniqueRelayCount(transfer.queue.transportToken)
-                val isAnnouncement = transfer.queue.packetType.startsWith("ANNOUNCEMENT")
-                val shouldRemove = !isAnnouncement || uniqueRelays >= BROADCAST_SPREAD_TARGET
-
-                if (shouldRemove) {
-                    relayDao.removeDeliveredEntry(transfer.queue.queueId, transfer.queue.payloadBytesHex)
-                    peerAttemptTimes.keys.removeAll { it.startsWith("${transfer.queue.queueId}:") }
-                } else {
-                    relayScheduler.markAttempted(transfer.queue)
-                }
+                recordDelivered(transfer.queue, transfer.peer.peerIdHex)
 
                 _meshState.update { state ->
                     state.copy(
@@ -1221,7 +1196,11 @@ class BleMeshManager @Inject constructor(
                 }
                 // Record the failed attempt, but DO NOT delay the BLE queue.
                 // The packet stays immediately eligible for every other discovered peer.
-                runCatching { relayScheduler.markAttempted(transfer.queue) }
+                runCatching {
+                    relayScheduler.recordFailedHandOff(
+                        transfer.queue, transfer.peer.peerIdHex, SystemClock.elapsedRealtime()
+                    )
+                }
                 BleMeshLog.w(
                     "GATT_RELAY_RETRY",
                     "attemptId" to transfer.lease.attemptId,
@@ -1232,8 +1211,8 @@ class BleMeshManager @Inject constructor(
                     "peer" to BleMeshLog.token(transfer.peer.peerIdHex),
                     "reason" to reason
                 )
-                // Retry quickly. The exact same peer is protected by the 1-second
-                // cooldown above; a different peer can be chosen immediately.
+                // RelaySpread decides when this peer is tried again; a different
+                // peer can be chosen immediately.
             } finally {
                 transferGate.release(transfer.lease)
                 requestImmediateRelayPulse()
@@ -1781,11 +1760,7 @@ class BleMeshManager @Inject constructor(
             return false
         }
         val token = tokenBytesFromIdentifier(incidentIdentifier)
-        if (messageType.equals("ACK", ignoreCase = true)) {
-            startAdvertisingAcknowledgmentByToken(token, protocolCode)
-        } else {
-            startAdvertisingStatusByToken(token, protocolCode)
-        }
+        queueResponsePacket(replyPacketType(messageType, protocolCode), token, protocolCode)
         return true
     }
 
@@ -1849,12 +1824,6 @@ class BleMeshManager @Inject constructor(
             state.copy(nearbyDeviceCount = (discoveredPeers.keys.toSet() + nearbyIds).size)
         }
     }
-
-    private fun pruneAttemptHistory(now: Long = System.currentTimeMillis()) {
-        peerAttemptTimes.entries.removeAll { now - it.value > 5 * 60_000L }
-    }
-
-    private fun attemptKey(queueId: Long, peerIdHex: String): String = "$queueId:$peerIdHex"
 
     /** Preserve protocol token if already 12 hex; otherwise derive a stable 6-byte token. */
     private fun tokenBytesFromIdentifier(identifier: String): ByteArray {

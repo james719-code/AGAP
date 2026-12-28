@@ -25,7 +25,7 @@ interface RelayDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun enqueueRelay(packet: RelayQueueEntity): Long
 
-    @Query("SELECT * FROM relay_queue WHERE transportToken = :token AND packetType = :packetType AND relayState = 'QUEUED' AND expiryMs > :now LIMIT 1")
+    @Query("SELECT * FROM relay_queue WHERE transportToken = :token AND packetType = :packetType AND relayState IN ('QUEUED', 'SPREADING') AND expiryMs > :now LIMIT 1")
     suspend fun getQueuedRelay(
         token: String,
         packetType: String,
@@ -35,16 +35,26 @@ interface RelayDao {
     @Query("SELECT * FROM relay_queue WHERE relayState = 'QUEUED' AND expiryMs > :now ORDER BY priority DESC, lastAdvertiseMs ASC, createdAtMs ASC LIMIT 1")
     suspend fun getNextRelayPacket(now: Long = System.currentTimeMillis()): RelayQueueEntity?
 
-    // Runtime selection reads a small bounded window so an unreachable head row
-    // can yield to another packet without materializing the full queue.
-    @Query("SELECT * FROM relay_queue WHERE relayState = 'QUEUED' AND expiryMs > :now ORDER BY priority DESC, lastAdvertiseMs ASC, createdAtMs ASC LIMIT :limit")
+    // Packets not handed on yet go first, so further copies of one never hold up another.
+    @Query("""
+        SELECT * FROM relay_queue
+        WHERE relayState IN ('QUEUED', 'SPREADING') AND expiryMs > :now
+        ORDER BY CASE relayState WHEN 'QUEUED' THEN 0 ELSE 1 END,
+            priority DESC, lastAdvertiseMs ASC, createdAtMs ASC
+        LIMIT :limit
+    """)
     suspend fun getNextRelayPackets(
         now: Long = System.currentTimeMillis(),
         limit: Int = 32
     ): List<RelayQueueEntity>
 
+    /** Packets not handed to anyone yet. */
     @Query("SELECT COUNT(*) FROM relay_queue WHERE relayState = 'QUEUED'")
     fun observeQueuedRelayCount(): Flow<Int>
+
+    /** Every packet the radio may still have to send, including those a neighbour already took. */
+    @Query("SELECT COUNT(*) FROM relay_queue")
+    fun observeRelayWorkCount(): Flow<Int>
 
     /**
      * User-facing pending count. A logical message is pending only until this
@@ -112,6 +122,14 @@ interface RelayDao {
     @Query("DELETE FROM relay_queue WHERE queueId = :queueId AND payloadBytesHex = :deliveredPayloadHex")
     suspend fun removeDeliveredEntry(queueId: Long, deliveredPayloadHex: String)
 
+    /** Leaves the row alone when a newer packet replaced the payload: nobody has that one yet. */
+    @Query("""
+        UPDATE relay_queue
+        SET relayState = 'SPREADING', priority = :priority, lastAdvertiseMs = :now, advertiseCount = advertiseCount + 1
+        WHERE queueId = :queueId AND payloadBytesHex = :deliveredPayloadHex
+    """)
+    suspend fun keepSpreading(queueId: Long, deliveredPayloadHex: String, priority: Int, now: Long)
+
     @Query("UPDATE relay_queue SET payloadBytesHex = :newPayloadHex WHERE queueId = :queueId AND payloadBytesHex = :oldPayloadHex")
     suspend fun replacePayload(queueId: Long, oldPayloadHex: String, newPayloadHex: String)
 
@@ -121,6 +139,10 @@ interface RelayDao {
 
     @Query("DELETE FROM relay_queue WHERE transportToken = :token")
     suspend fun removeTokenFromQueue(token: String)
+
+    /** For an SOS or report that the server has now. Replies to it stay: someone offline may need them. */
+    @Query("DELETE FROM relay_queue WHERE transportToken = :token AND packetType IN ('SOS', 'INCIDENT_REPORT')")
+    suspend fun removeUploadedFromQueue(token: String)
 
     @Query("DELETE FROM relay_queue WHERE expiryMs <= :now")
     suspend fun deleteExpiredRelayRows(now: Long = System.currentTimeMillis())

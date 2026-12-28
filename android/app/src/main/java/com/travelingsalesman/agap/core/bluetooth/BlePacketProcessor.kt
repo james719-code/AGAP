@@ -172,8 +172,7 @@ class BlePacketProcessor @Inject constructor(
                 packetHash = tokenHex,
                 packetType = packet.packetType.name,
                 eventType = "RECEIVED",
-                // Persist the stable source node when the transport knows it. This
-                // lets the next relay hop avoid immediately bouncing back to sender.
+                // Persist the stable source node when the transport knows it.
                 deviceIdentifier = sourcePeerId ?: tokenHex,
                 latitude = packet.latitude.takeIf { packet.packetType == BleMeshPacketType.SOS || packet.packetType == BleMeshPacketType.INCIDENT_REPORT },
                 longitude = packet.longitude.takeIf { packet.packetType == BleMeshPacketType.SOS || packet.packetType == BleMeshPacketType.INCIDENT_REPORT },
@@ -195,7 +194,9 @@ class BlePacketProcessor @Inject constructor(
             val nextHopPacket = packet.copy(hopCount = packet.hopCount + 1)
             val relayBytes = encodeRelayPacket(nextHopPacket)
             if (relayBytes != null) {
-                val relayQueueId = relayScheduler.enqueueForRelay(nextHopPacket, relayBytes, isOriginLocal = false)
+                val relayQueueId = relayScheduler.enqueueForRelay(
+                    nextHopPacket, relayBytes, isOriginLocal = false, sourcePeerId = sourcePeerId
+                )
                 BleMeshLog.i(
                     "PROCESS_RELAY_QUEUED",
                     "token" to BleMeshLog.token(tokenHex),
@@ -637,12 +638,8 @@ class BlePacketProcessor @Inject constructor(
     private fun BleMeshPacket.storedAccuracy(): Double =
         horizontalAccuracyMeters.takeIf { it < BleMeshPacketCodec.UNKNOWN_ACCURACY }?.toDouble() ?: 0.0
 
-    private fun isExpired(packet: BleMeshPacket): Boolean {
-        val maxMinutes = if (
-            packet.packetType == BleMeshPacketType.ACK || packet.packetType == BleMeshPacketType.STATUS
-        ) 60 else 120
-        return MeshTimeSlot.isExpired(packet.creationTimeSlot, maxMinutes, System.currentTimeMillis())
-    }
+    private fun isExpired(packet: BleMeshPacket): Boolean =
+        MeshTimeSlot.isExpired(packet.creationTimeSlot, packet.maxAgeMinutes(), System.currentTimeMillis())
 
 
 

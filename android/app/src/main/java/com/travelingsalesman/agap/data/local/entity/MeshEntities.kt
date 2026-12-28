@@ -48,5 +48,13 @@ data class RelayQueueEntity(
     val lastAdvertiseMs: Long = 0,
     val nextAdvertiseMs: Long = 0,
     val advertiseCount: Int = 0,
-    val relayState: String = "QUEUED"
-)
+    val relayState: String = QUEUED
+) {
+    companion object {
+        /** This phone has not handed it to anyone yet. */
+        const val QUEUED = "QUEUED"
+
+        /** A neighbour took it, and it stays for the others. */
+        const val SPREADING = "SPREADING"
+    }
+}
