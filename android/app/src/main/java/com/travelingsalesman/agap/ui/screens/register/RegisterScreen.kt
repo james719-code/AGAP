@@ -44,6 +44,7 @@ import com.travelingsalesman.agap.ui.components.AgapAuthForm
 import com.travelingsalesman.agap.ui.components.AgapAuthLayout
 import com.travelingsalesman.agap.ui.components.AgapAuthPassword
 import com.travelingsalesman.agap.ui.components.agapAuthFieldColors
+import com.travelingsalesman.agap.ui.theme.AgapButtonColors
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
 
@@ -147,7 +148,7 @@ fun RegisterScreen(
                 onClick = viewModel::register
             )
             HorizontalDivider(color = colors.outlineVariant)
-            TextButton(onClick = onNavigateToLogin, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+            TextButton(onClick = onNavigateToLogin, enabled = enabled, modifier = Modifier.fillMaxWidth(), colors = AgapButtonColors.text) {
                 Text("Already registered? Sign in")
             }
         }

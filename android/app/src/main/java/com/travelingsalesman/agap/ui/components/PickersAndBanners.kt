@@ -34,13 +34,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.travelingsalesman.agap.data.local.entity.EmergencyTypeEntity
 import com.travelingsalesman.agap.ui.theme.AmberWarning
-import com.travelingsalesman.agap.ui.theme.BlueMedical
 import com.travelingsalesman.agap.ui.theme.EmergencyType
 import com.travelingsalesman.agap.ui.theme.GreenOnline
 import com.travelingsalesman.agap.ui.theme.RedPrimary
 
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
+import com.travelingsalesman.agap.ui.theme.AgapStatus
 
 data class EmergencyTypeOption(
     val code: String,
@@ -228,7 +228,7 @@ fun SystemStatusCard(
                     Text(
                         text = if (isOnline) "OPERATIONAL" else "BLE MESH ACTIVE",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (isOnline) GreenOnline else AmberWarning,
+                        color = if (isOnline) AgapStatus.success else AgapStatus.warning,
                         letterSpacing = 0.5.sp
                     )
                 }
@@ -248,7 +248,7 @@ fun SystemStatusCard(
                     Icon(
                         imageVector = Icons.Outlined.CellTower,
                         contentDescription = null,
-                        tint = GreenOnline,
+                        tint = AgapStatus.success,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(AgapSpacing.sm))
@@ -260,7 +260,7 @@ fun SystemStatusCard(
                 Text(
                     text = if (isOnline) "Connected" else "Standby",
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (isOnline) GreenOnline else subTextColor
+                    color = if (isOnline) AgapStatus.success else subTextColor
                 )
             }
 
@@ -276,7 +276,7 @@ fun SystemStatusCard(
                     Icon(
                         imageVector = Icons.Outlined.WifiTethering,
                         contentDescription = null,
-                        tint = BlueMedical,
+                        tint = AgapStatus.info,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(AgapSpacing.sm))
@@ -288,7 +288,7 @@ fun SystemStatusCard(
                 Text(
                     text = if (isOnline) "Standby" else "Active Relay",
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (isOnline) subTextColor else GreenOnline
+                    color = if (isOnline) subTextColor else AgapStatus.success
                 )
             }
         }
@@ -344,7 +344,7 @@ fun StatusBanner(
             ) {
                 Text(
                     text = "$pendingPacketCount Queued",
-                    color = AmberWarning,
+                    color = AgapStatus.warning,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold
                 )

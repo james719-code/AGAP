@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.travelingsalesman.agap.ui.theme.GradientPrimaryRed
 import com.travelingsalesman.agap.ui.theme.RedPrimary
 
 @Composable
@@ -82,7 +81,7 @@ fun SosButton(
             modifier = Modifier
                 .size(135.dp)
                 .clip(CircleShape)
-                .background(GradientPrimaryRed)
+                .background(RedPrimary)
                 .border(width = 2.dp, color = Color.White.copy(alpha = 0.3f), shape = CircleShape)
                 .clickable(enabled = !isLoading, onClick = onClick),
             contentAlignment = Alignment.Center

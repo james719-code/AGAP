@@ -31,6 +31,7 @@ import com.travelingsalesman.agap.ui.components.AgapAuthField
 import com.travelingsalesman.agap.ui.components.AgapAuthForm
 import com.travelingsalesman.agap.ui.components.AgapAuthLayout
 import com.travelingsalesman.agap.ui.components.AgapAuthPassword
+import com.travelingsalesman.agap.ui.theme.AgapButtonColors
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
 
@@ -81,7 +82,8 @@ fun LoginScreen(
             TextButton(
                 onClick = onNavigateToRegister,
                 enabled = !uiState.isLoading,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                colors = AgapButtonColors.text
             ) {
                 Text("New to AGAP? Create an account", textAlign = TextAlign.Center)
             }
@@ -94,7 +96,8 @@ fun LoginScreen(
                     enabled = !uiState.isLoading,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = AgapShape.pill,
-                    border = BorderStroke(1.dp, colors.outline)
+                    border = BorderStroke(1.dp, colors.outline),
+                    colors = AgapButtonColors.outlined
                 ) {
                     Text("Continue as guest")
                 }

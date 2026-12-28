@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
+import com.travelingsalesman.agap.ui.theme.AgapStatus
 
 @Composable
 fun AgapAuthLayout(
@@ -58,11 +59,11 @@ fun AgapAuthLayout(
             Spacer(Modifier.height(AgapSpacing.sm))
             Column(verticalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
-                    Box(Modifier.size(8.dp).background(colors.primary, AgapShape.circle))
+                    Box(Modifier.size(8.dp).background(AgapStatus.action, AgapShape.circle))
                     Text(
                         "Community safety network",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = colors.primary
+                        color = AgapStatus.action
                     )
                 }
                 Text(
@@ -94,6 +95,9 @@ fun AgapAuthForm(content: @Composable ColumnScope.() -> Unit) {
 fun agapAuthFieldColors(): TextFieldColors {
     val colors = MaterialTheme.colorScheme
     return OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = AgapStatus.action,
+        focusedLabelColor = AgapStatus.action,
+        cursorColor = AgapStatus.action,
         unfocusedBorderColor = colors.outlineVariant,
         unfocusedContainerColor = colors.surface,
         focusedContainerColor = colors.surface

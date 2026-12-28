@@ -9,7 +9,7 @@ import com.travelingsalesman.agap.ui.theme.AgapStatus
 
 @Composable
 internal fun profileTextFieldColors(
-    accent: Color = MaterialTheme.colorScheme.primary
+    accent: Color = AgapStatus.action
 ): TextFieldColors = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = accent,
     focusedLabelColor = accent,

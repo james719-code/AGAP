@@ -91,6 +91,8 @@ import com.travelingsalesman.agap.ui.components.OperationalWorkspaceHeader
 import com.travelingsalesman.agap.ui.components.OperationalMetric
 import com.travelingsalesman.agap.ui.components.OperationalMetrics
 import com.travelingsalesman.agap.ui.components.StatusBadge
+import com.travelingsalesman.agap.ui.components.countOf
+import com.travelingsalesman.agap.ui.components.incidentChannelLabel
 import com.travelingsalesman.agap.ui.map.OsmdroidMapView
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
@@ -264,13 +266,14 @@ fun AdminMobileScreen(
                         isOnline = uiState.isOnline,
                         mapAction = "Open incident map",
                         onOpenMap = onOpenFullMap,
-                        statusDetail = if (uiState.pendingPacketCount > 0) "${uiState.pendingPacketCount} updates waiting to send" else null
+                        statusDetail = uiState.pendingPacketCount.takeIf { it > 0 }
+                            ?.let { "${countOf(it, "update")} waiting to send" }
                     )
                 }
 
                 item {
                     OperationalMetrics(listOf(
-                        OperationalMetric("Open", activeIncidents.size.toString(), Icons.Outlined.WarningAmber, MaterialTheme.colorScheme.primary),
+                        OperationalMetric("Open", activeIncidents.size.toString(), Icons.Outlined.WarningAmber, AgapStatus.action),
                         OperationalMetric("Dispatched", dispatchedCount.toString(), Icons.Outlined.Shield, AgapStatus.warning),
                         OperationalMetric("Units", uiState.responders.size.toString(), Icons.Outlined.People, AgapStatus.info)
                     ))
@@ -282,7 +285,7 @@ fun AdminMobileScreen(
                         title = "Immediate action",
                         subtitle = "Unresolved incidents requiring operator attention",
                         count = activeIncidents.size,
-                        accent = MaterialTheme.colorScheme.primary
+                        accent = AgapStatus.action
                     )
                 }
 
@@ -329,7 +332,7 @@ fun AdminMobileScreen(
                         ) {
                             PerformancePreviewNotice(
                                 buttonLabel = "VIEW ALL ${activeIncidents.size} INCIDENTS",
-                                accentColor = RedPrimary,
+                                accentColor = AgapStatus.action,
                                 onClick = {
                                     onNavigateToIncidents
                                         ?.invoke()
@@ -387,7 +390,7 @@ fun AdminMobileScreen(
                         ) {
                             PerformancePreviewNotice(
                                 buttonLabel = "VIEW ALL ${uiState.responders.size} RESPONDERS",
-                                accentColor = BlueMedical,
+                                accentColor = AgapStatus.info,
                                 onClick = {
                                     onNavigateToManagement
                                         ?.invoke()
@@ -678,10 +681,10 @@ private fun IncidentListItem(
                 Spacer(Modifier.height(AgapSpacing.xs))
 
                 Text(
-                    text = "${incident.channel} • ${formatTime(incident.timestamp)}",
+                    text = "${incidentChannelLabel(incident)} • ${formatTime(incident.timestamp)}",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -806,7 +809,7 @@ private fun TriageContextualAction(
             shape = AgapShape.md,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = MaterialTheme.colorScheme.primary
+                contentColor = AgapStatus.action
             )
         ) {
             Icon(
@@ -866,7 +869,7 @@ private fun ActionButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier.height(46.dp),
+        modifier = modifier.heightIn(min = 46.dp),
         shape = AgapShape.md,
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White),
         contentPadding = PaddingValues(horizontal = AgapSpacing.sm)
@@ -900,7 +903,7 @@ private fun ResponderCard(responder: ResponderUnitDto) {
                     .background(BlueMedical.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Outlined.Group, null, tint = BlueMedical, modifier = Modifier.size(21.dp))
+                Icon(Icons.Outlined.Group, null, tint = AgapStatus.info, modifier = Modifier.size(21.dp))
             }
             Spacer(Modifier.width(AgapSpacing.md))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AgapSpacing.xs)) {
@@ -942,7 +945,7 @@ private fun EmptyCard(title: String, message: String) {
                     .background(GreenOnline.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Outlined.CheckCircle, null, tint = GreenOnline, modifier = Modifier.size(22.dp))
+                Icon(Icons.Outlined.CheckCircle, null, tint = AgapStatus.success, modifier = Modifier.size(22.dp))
             }
             Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
             Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -984,7 +987,7 @@ internal fun DispatchDialog(
                 Text("Dispatch responder", style = MaterialTheme.typography.titleLarge)
                 Text(
                     "INCIDENT #$incidentId",
-                    color = AmberWarning,
+                    color = AgapStatus.warning,
                     style = MaterialTheme.typography.labelMedium
                 )
             }
@@ -1043,7 +1046,7 @@ internal fun DispatchDialog(
                                         .background(AmberWarning.copy(alpha = 0.12f)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Outlined.NearMe, null, tint = AmberWarning, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Outlined.NearMe, null, tint = AgapStatus.warning, modifier = Modifier.size(18.dp))
                                 }
                                 Spacer(Modifier.width(AgapSpacing.md))
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AgapSpacing.xs)) {

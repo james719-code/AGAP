@@ -26,10 +26,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.travelingsalesman.agap.ui.components.countOf
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
-import com.travelingsalesman.agap.ui.theme.AmberWarning
-import com.travelingsalesman.agap.ui.theme.GreenOnline
+import com.travelingsalesman.agap.ui.theme.AgapStatus
 
 @Composable
 internal fun LiveMapHeaderV2(
@@ -74,20 +74,21 @@ internal fun LiveMapHeaderV2(
                         .clip(CircleShape)
                         .background(
                             if (isOnline) {
-                                GreenOnline
+                                AgapStatus.success
                             } else {
-                                AmberWarning
+                                AgapStatus.warning
                             }
                         )
                 )
             }
 
             Text(
-                text = "Camarines Sur • $activeCount active • $responderCount units",
+                text = "Camarines Sur • $activeCount active • ${countOf(responderCount, "unit")}",
                 color = MapTextMuted,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
-                maxLines = 1,
+                lineHeight = 16.sp,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -138,9 +139,9 @@ internal fun LiveStatusChipV2(
     modifier: Modifier = Modifier
 ) {
     val accent = if (isOnline) {
-        GreenOnline
+        AgapStatus.success
     } else {
-        AmberWarning
+        AgapStatus.warning
     }
 
     Surface(
@@ -171,9 +172,9 @@ internal fun LiveStatusChipV2(
 
             Text(
                 text = if (isOnline) {
-                    "Live · $activeCount incidents · $responderCount units"
+                    "Live · ${countOf(activeCount, "incident")} · ${countOf(responderCount, "unit")}"
                 } else {
-                    "Offline · $activeCount saved incidents"
+                    "Offline · ${countOf(activeCount, "saved incident")}"
                 },
                 color = MapText,
                 fontSize = 11.sp,

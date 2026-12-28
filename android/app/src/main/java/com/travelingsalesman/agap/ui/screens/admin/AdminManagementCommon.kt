@@ -47,6 +47,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.travelingsalesman.agap.ui.components.LimitTextSize
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
 import com.travelingsalesman.agap.ui.theme.AgapStatus
@@ -75,7 +76,7 @@ internal data class ConfirmationRequest(
 internal data class UserDetail(
     val label: String,
     val value: String,
-    val maxLines: Int = 1
+    val maxLines: Int = 2
 )
 
 internal data class OverviewMetric(
@@ -94,7 +95,7 @@ internal fun ManagementTabs(
     TabRow(
         selectedTabIndex = selectedTab,
         containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.primary,
+        contentColor = AgapStatus.action,
         divider = {
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
         }
@@ -104,12 +105,14 @@ internal fun ManagementTabs(
                 selected = selectedTab == index,
                 onClick = { onSelected(index) },
                 text = {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selectedTab == index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    LimitTextSize(1.3f) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selectedTab == index) AgapStatus.action else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             )
         }
@@ -146,7 +149,7 @@ internal fun ManagementLoadMore(
         Text(
             text = "SHOW MORE  •  $showing / $total",
             fontWeight = FontWeight.Bold,
-            fontSize = 10.sp,
+            fontSize = 11.sp,
             letterSpacing = 0.45.sp
         )
     }
@@ -170,7 +173,7 @@ internal fun ManagementOverview(
                 text = eyebrow,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = RedPrimary,
+                color = AgapStatus.action,
                 letterSpacing = 0.8.sp
             )
             Spacer(Modifier.height(4.dp))
@@ -326,7 +329,7 @@ internal fun EmptyManagementState(
                 Icon(
                     imageVector = if (success) Icons.Outlined.CheckCircle else Icons.Outlined.Search,
                     contentDescription = null,
-                    tint = if (success) GreenActive else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (success) AgapStatus.success else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(23.dp)
                 )
             }

@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -26,6 +27,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.travelingsalesman.agap.ui.components.AgapPageIntro
 import com.travelingsalesman.agap.ui.components.AgapTopBar
+import com.travelingsalesman.agap.ui.components.LimitTextSize
 import com.travelingsalesman.agap.ui.components.StatusBadge
 import com.travelingsalesman.agap.ui.theme.*
 
@@ -85,11 +87,11 @@ fun OperationalMessagesScreen(
                 PrimaryTabRow(
                     selectedTabIndex = selectedTabIndex,
                     containerColor = bgColor,
-                    contentColor = RedPrimary,
+                    contentColor = AgapStatus.action,
                     indicator = {
                         TabRowDefaults.PrimaryIndicator(
                             modifier = Modifier.tabIndicatorOffset(selectedTabIndex),
-                            color = RedPrimary
+                            color = AgapStatus.action
                         )
                     },
                     divider = { HorizontalDivider(color = borderCol.copy(alpha = 0.5f)) }
@@ -99,11 +101,13 @@ fun OperationalMessagesScreen(
                             selected = selectedTabIndex == index,
                             onClick = { selectedTabIndex = index },
                             text = {
-                                Text(
-                                    text = title,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (selectedTabIndex == index) RedPrimary else subTextColor
-                                )
+                                LimitTextSize(1.3f) {
+                                    Text(
+                                        text = title,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (selectedTabIndex == index) AgapStatus.action else subTextColor
+                                    )
+                                }
                             }
                         )
                     }
@@ -203,6 +207,8 @@ private fun OperationalContactCard(
     subTextColor: Color,
     onClick: () -> Unit
 ) {
+    // Beside the status, large text left so little room that words broke apart.
+    val statusBelow = LocalDensity.current.fontScale > 1.3f
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -231,7 +237,7 @@ private fun OperationalContactCard(
                         Icon(
                             imageVector = if (contact.role == "COMMAND") Icons.Outlined.Shield else Icons.Outlined.Person,
                             contentDescription = null,
-                            tint = RedPrimary,
+                            tint = AgapStatus.action,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -256,14 +262,17 @@ private fun OperationalContactCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = subTextColor
                     )
+                    if (statusBelow) StatusBadge(contact.status, Modifier.padding(top = AgapSpacing.xs))
                 }
             }
 
             Spacer(modifier = Modifier.width(AgapSpacing.xs))
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusBadge(status = contact.status)
-                Spacer(modifier = Modifier.width(4.dp))
+                if (!statusBelow) {
+                    StatusBadge(status = contact.status)
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
                 Icon(
                     imageVector = Icons.Outlined.ChevronRight,
                     contentDescription = "Open Chat",

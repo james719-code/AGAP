@@ -6,9 +6,6 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
@@ -55,7 +52,6 @@ internal fun PremiumSosHandle(
     // The thumb is deliberately fixed-size for the gesture. Its full instruction and
     // category name are repeated outside the dial at the user's selected text size.
     val fontScale = LocalDensity.current.fontScale
-    val density = LocalDensity.current.density
     val acronymSize = (25f / maxOf(1f, fontScale / 1.5f)).sp
     val controlLabelSize = (12f / maxOf(1f, fontScale / 1.25f)).sp
     val scale by animateFloatAsState(
@@ -120,18 +116,10 @@ internal fun PremiumSosHandle(
                 .size(92.dp)
                 .shadow(
                     elevation = if (isArmed) 14.dp else 10.dp,
-                    shape = CircleShape,
-                    ambientColor = handleColor.copy(alpha = 0.45f),
-                    spotColor = handleColor.copy(alpha = 0.6f)
+                    shape = CircleShape
                 )
                 .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        listOf(lerp(handleColor, Color.White, 0.18f), handleColor, lerp(handleColor, Color.Black, 0.22f)),
-                        center = Offset(30f * density, 26f * density),
-                        radius = 70f * density
-                    )
-                )
+                .background(handleColor)
                 .border(
                     width = 2.dp,
                     color = handleContentColor.copy(alpha = 0.24f),

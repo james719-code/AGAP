@@ -84,9 +84,12 @@ import com.travelingsalesman.agap.ui.components.defaultEmergencyTypeOptions
 import com.travelingsalesman.agap.ui.map.OsmdroidMapView
 import com.travelingsalesman.agap.ui.navigation.AgapDestinations
 import com.travelingsalesman.agap.ui.screens.home.DetailedReportAction
+import com.travelingsalesman.agap.ui.theme.AgapButtonColors
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
+import com.travelingsalesman.agap.ui.theme.AgapStatus
 import com.travelingsalesman.agap.ui.theme.BrandRed
+import com.travelingsalesman.agap.ui.theme.textColorForAccent
 
 /**
  * Guest mode follows "value before sign-up": a guest can call a hotline,
@@ -174,10 +177,10 @@ fun GuestExperience(
             title = { Text("Sign in to continue") },
             text = { Text("Sign in or create a free account to $reason. Guest mode does not send alerts or reports.") },
             confirmButton = {
-                TextButton(onClick = { signInReason = null; onSignIn() }) { Text("Sign in") }
+                TextButton(onClick = { signInReason = null; onSignIn() }, colors = AgapButtonColors.text) { Text("Sign in") }
             },
             dismissButton = {
-                TextButton(onClick = { signInReason = null }) { Text("Keep exploring") }
+                TextButton(onClick = { signInReason = null }, colors = AgapButtonColors.text) { Text("Keep exploring") }
             }
         )
     }
@@ -272,7 +275,7 @@ private fun GuestHome(
         val label = emergencyTypes.firstOrNull { it.code == code }?.displayName ?: "emergency"
         AlertDialog(
             onDismissRequest = { practicedType = null },
-            icon = { Icon(Icons.Outlined.VerifiedUser, null, tint = MaterialTheme.colorScheme.primary) },
+            icon = { Icon(Icons.Outlined.VerifiedUser, null, tint = AgapStatus.action) },
             title = { Text("That's how you send an SOS") },
             text = {
                 Text(
@@ -282,10 +285,10 @@ private fun GuestHome(
                 )
             },
             confirmButton = {
-                TextButton(onClick = { practicedType = null; onSignIn() }) { Text("Set up my account") }
+                TextButton(onClick = { practicedType = null; onSignIn() }, colors = AgapButtonColors.text) { Text("Set up my account") }
             },
             dismissButton = {
-                TextButton(onClick = { practicedType = null }) { Text("Practice again") }
+                TextButton(onClick = { practicedType = null }, colors = AgapButtonColors.text) { Text("Practice again") }
             }
         )
     }
@@ -339,7 +342,7 @@ private fun HotlineRow() {
                 ) { Icon(Icons.Outlined.Call, null, modifier = Modifier.size(22.dp)) }
                 Column {
                     Text("911", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black))
-                    Text("National emergency", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.9f))
+                    Text("National emergency", style = MaterialTheme.typography.labelMedium, color = Color.White)
                 }
             }
         }
@@ -353,7 +356,7 @@ private fun HotlineRow() {
         ) {
             Column(Modifier.padding(AgapSpacing.lg), verticalArrangement = Arrangement.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Outlined.Call, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.Call, null, tint = AgapStatus.action, modifier = Modifier.size(18.dp))
                     Text("143", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black))
                 }
                 Text("Red Cross", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -375,7 +378,7 @@ private fun WelcomeCard(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
             Text(
                 "You're exploring as a guest",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.secondary
+                color = AgapStatus.info
             )
             Text(
                 "Get help even when there's no signal",
@@ -414,7 +417,7 @@ private fun WelcomeBenefit(icon: ImageVector, text: String) {
         Box(
             Modifier.size(32.dp).background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f), AgapShape.circle),
             contentAlignment = Alignment.Center
-        ) { Icon(icon, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(18.dp)) }
+        ) { Icon(icon, null, tint = AgapStatus.info, modifier = Modifier.size(18.dp)) }
         Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
     }
 }
@@ -432,7 +435,7 @@ private fun GuideCard(guide: SafetyGuide, onClick: () -> Unit) {
             Box(
                 Modifier.size(44.dp).background(guide.accent.copy(alpha = 0.16f), AgapShape.md),
                 contentAlignment = Alignment.Center
-            ) { Icon(guide.icon, null, tint = guide.accent, modifier = Modifier.size(24.dp)) }
+            ) { Icon(guide.icon, null, tint = textColorForAccent(guide.accent), modifier = Modifier.size(24.dp)) }
             Spacer(Modifier.weight(1f))
             Text(guide.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
@@ -461,7 +464,7 @@ private fun GuideSheet(guide: SafetyGuide) {
             Box(
                 Modifier.size(52.dp).background(guide.accent.copy(alpha = 0.16f), AgapShape.lg),
                 contentAlignment = Alignment.Center
-            ) { Icon(guide.icon, null, tint = guide.accent, modifier = Modifier.size(28.dp)) }
+            ) { Icon(guide.icon, null, tint = textColorForAccent(guide.accent), modifier = Modifier.size(28.dp)) }
             Column {
                 Text(guide.title, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                     modifier = Modifier.semantics { heading() })
@@ -509,7 +512,7 @@ private fun GuestMap(isDarkMode: Boolean, onSignIn: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(AgapSpacing.md)
             ) {
-                Icon(Icons.Outlined.Map, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
+                Icon(Icons.Outlined.Map, null, tint = AgapStatus.info, modifier = Modifier.size(20.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Browsing the map", style = MaterialTheme.typography.titleSmall)
                     Text("Sign in to see where you are", style = MaterialTheme.typography.bodySmall,
@@ -518,7 +521,7 @@ private fun GuestMap(isDarkMode: Boolean, onSignIn: () -> Unit) {
                 Text(
                     "Sign in",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = AgapStatus.action,
                     modifier = Modifier.padding(horizontal = AgapSpacing.sm)
                 )
             }
@@ -544,7 +547,7 @@ private fun GuestLockedScreen(
             Box(
                 Modifier.size(88.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), AgapShape.circle),
                 contentAlignment = Alignment.Center
-            ) { Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp)) }
+            ) { Icon(icon, null, tint = AgapStatus.action, modifier = Modifier.size(40.dp)) }
             Text(title, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                 modifier = Modifier.semantics { heading() })
             Text(message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -557,7 +560,7 @@ private fun GuestLockedScreen(
                 Column(Modifier.padding(AgapSpacing.lg), verticalArrangement = Arrangement.spacedBy(AgapSpacing.md)) {
                     benefits.forEach { (benefitIcon, text) ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AgapSpacing.md)) {
-                            Icon(benefitIcon, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
+                            Icon(benefitIcon, null, tint = AgapStatus.info, modifier = Modifier.size(20.dp))
                             Text(text, style = MaterialTheme.typography.bodyMedium)
                         }
                     }

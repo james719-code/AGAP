@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
@@ -124,7 +125,7 @@ internal fun EmergencyReadinessCard(
     val readinessColor = when {
         progress >= 0.85f -> AgapStatus.success
         progress >= 0.60f -> AgapStatus.warning
-        else -> MaterialTheme.colorScheme.primary
+        else -> AgapStatus.action
     }
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -147,11 +148,14 @@ internal fun EmergencyReadinessCard(
                 color = readinessColor,
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
             )
-            Column(verticalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
-                    ReadinessMetric(Icons.Outlined.Call, emergencyContacts.toString(), "Contacts", emergencyContacts > 0, AgapStatus.success, Modifier.weight(1f))
-                    ReadinessMetric(Icons.Outlined.Sync, pendingSync.toString(), "Waiting to send", true, if (pendingSync == 0) AgapStatus.success else AgapStatus.warning, Modifier.weight(1f))
-                }
+            val metrics: @Composable (Modifier) -> Unit = { size ->
+                ReadinessMetric(Icons.Outlined.Call, emergencyContacts.toString(), "Contacts", emergencyContacts > 0, AgapStatus.success, size)
+                ReadinessMetric(Icons.Outlined.Sync, pendingSync.toString(), "Waiting to send", true, if (pendingSync == 0) AgapStatus.success else AgapStatus.warning, size)
+            }
+            if (LocalDensity.current.fontScale > 1.3f) {
+                Column(verticalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) { metrics(Modifier.fillMaxWidth()) }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) { metrics(Modifier.weight(1f)) }
             }
         }
     }

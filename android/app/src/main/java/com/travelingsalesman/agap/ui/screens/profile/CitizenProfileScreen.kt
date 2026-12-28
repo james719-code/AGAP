@@ -8,11 +8,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.automirrored.outlined.Logout
@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.travelingsalesman.agap.data.remote.dto.EmergencyContactDto
 import com.travelingsalesman.agap.data.remote.dto.UserDeviceDto
 import com.travelingsalesman.agap.ui.components.AgapTopBar
+import com.travelingsalesman.agap.ui.theme.AgapButtonColors
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
 import com.travelingsalesman.agap.ui.theme.AgapStatus
@@ -292,9 +293,9 @@ fun CitizenProfileScreen(
                         onClick = { showLogoutDialog = true },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(50.dp),
+                            .heightIn(min = 50.dp),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AgapStatus.action),
                         shape = AgapShape.lg
                     ) {
                         Icon(
@@ -424,7 +425,7 @@ fun CitizenProfileScreen(
                 Icon(
                     imageVector = Icons.Outlined.Delete,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = AgapStatus.action
                 )
             },
             title = { Text("Remove emergency contact?") },
@@ -440,11 +441,11 @@ fun CitizenProfileScreen(
                         contactPendingDelete = null
                     }
                 ) {
-                    Text("REMOVE", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text("REMOVE", color = AgapStatus.action, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { contactPendingDelete = null }) {
+                TextButton(onClick = { contactPendingDelete = null }, colors = AgapButtonColors.text) {
                     Text("CANCEL")
                 }
             }
@@ -458,7 +459,7 @@ fun CitizenProfileScreen(
                 Icon(
                     imageVector = Icons.Outlined.Smartphone,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = AgapStatus.action
                 )
             },
             title = { Text("Unlink device?") },
@@ -479,7 +480,7 @@ fun CitizenProfileScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { devicePendingDelete = null }) {
+                TextButton(onClick = { devicePendingDelete = null }, colors = AgapButtonColors.text) {
                     Text("CANCEL")
                 }
             }
@@ -493,7 +494,7 @@ fun CitizenProfileScreen(
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.Logout,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = AgapStatus.action
                 )
             },
             title = { Text("Log out of AGAP?") },
@@ -515,7 +516,7 @@ fun CitizenProfileScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showLogoutDialog = false }) {
+                TextButton(onClick = { showLogoutDialog = false }, colors = AgapButtonColors.text) {
                     Text("CANCEL")
                 }
             }

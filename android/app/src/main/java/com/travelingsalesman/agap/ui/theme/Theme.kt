@@ -7,6 +7,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -127,28 +131,46 @@ object AgapSpacing {
 
 /** Status colors are separate from the brand and remain legible in either theme. */
 data class AgapStatusColors(
+    val action: Color,
     val success: Color,
     val warning: Color,
     val info: Color
 )
 
-private val LightStatusColors = AgapStatusColors(
-    success = BrandGreen,
-    warning = BrandAmber,
-    info = BrandTeal
+internal val LightStatusColors = AgapStatusColors(
+    action = StatusRedLight,
+    success = StatusGreenLight,
+    warning = StatusAmberLight,
+    info = StatusTealLight
 )
-private val DarkStatusColors = AgapStatusColors(
-    success = Color(0xFF6FD49A),
-    warning = BrandAmberBright,
-    info = Color(0xFF6CCBDA)
+internal val DarkStatusColors = AgapStatusColors(
+    action = StatusRedDark,
+    success = StatusGreenDark,
+    warning = StatusAmberDark,
+    info = StatusTealDark
 )
 val LocalAgapStatusColors = staticCompositionLocalOf { LightStatusColors }
 
 object AgapStatus {
+    /** Terracotta as text or an icon. `primary` is the fill, and too dark to read as text at night. */
+    val action: Color @Composable get() = LocalAgapStatusColors.current.action
     val success: Color @Composable get() = LocalAgapStatusColors.current.success
     val warning: Color @Composable get() = LocalAgapStatusColors.current.warning
     val info: Color @Composable get() = LocalAgapStatusColors.current.info
 }
+
+/** Text and outlined buttons. Material's own default for both is `primary`. */
+object AgapButtonColors {
+    val text: ButtonColors @Composable get() = ButtonDefaults.textButtonColors(contentColor = AgapStatus.action)
+    val outlined: ButtonColors @Composable get() = ButtonDefaults.outlinedButtonColors(contentColor = AgapStatus.action)
+}
+
+@Composable
+fun agapFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = AgapStatus.action,
+    focusedLabelColor = AgapStatus.action,
+    cursorColor = AgapStatus.action
+)
 
 object AgapShape {
     val xs = RoundedCornerShape(8.dp)

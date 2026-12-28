@@ -1,17 +1,25 @@
 package com.travelingsalesman.agap.ui.theme
 
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 
 /**
  * Foreground for a filled accent (chip, button, selected target).
  *
  * Every accent in this palette is a mid-tone tuned to carry white text at 4.5:1,
- * so white is the default. Black is only used for genuinely pale fills.
+ * so those get white. A brighter fill, such as a map pin, gets near-black.
  */
 fun contentColorForAccent(background: Color): Color =
-    if (background.luminance() > 0.45f) Color(0xFF14202A) else Color.White
+    if (1.05f / (background.luminance() + 0.05f) >= 4.5f) Color.White else Color(0xFF14202A)
+
+/** Text in the color of an emergency or agency type. Those colors are made to carry white text. */
+@Composable
+fun textColorForAccent(accent: Color): Color = accentAsText(accent, MaterialTheme.colorScheme.onSurface)
+
+internal fun accentAsText(accent: Color, onSurface: Color): Color = lerp(accent, onSurface, 0.5f)
 
 /*
  * AGAP palette
@@ -28,6 +36,19 @@ val BrandTeal = Color(0xFF0B7F92)         // Connectivity / info
 val BrandAmber = Color(0xFFAD6200)        // Attention / warning (AA on white)
 val BrandAmberBright = Color(0xFFF2B544)  // Warning text on dark surfaces
 val BrandGreen = Color(0xFF2A8250)        // Resolved / available
+
+// ── Status text and icons ───────────────────────────────
+// The brand colors above carry white text. As text on a page, a card or their own
+// tint they are too weak in the dark theme and just too weak in the light one.
+// These reach at least 4.5:1 on all three. Use them through AgapStatus.
+val StatusRedLight = BrandRedDeep
+val StatusAmberLight = Color(0xFF80520A)
+val StatusGreenLight = Color(0xFF246342)
+val StatusTealLight = Color(0xFF176275)
+val StatusRedDark = Color(0xFFFF8A73)
+val StatusAmberDark = BrandAmberBright
+val StatusGreenDark = Color(0xFF6FD49A)
+val StatusTealDark = Color(0xFF6CCBDA)
 
 // ── Light theme neutrals ────────────────────────────────
 val PaletteBgLight = Color(0xFFF4F6F8)
@@ -74,35 +95,6 @@ val GlassStrokeDark = Color(0x3326313A)
 val GlassStrokeLight = Color(0x40E3E8EC)
 val GlassSurfaceDark = Color(0xF0141B21)
 val GlassSurfaceLight = Color(0xF0FFFFFF)
-
-// ── Gradients: brand hues only ──────────────────────────
-val GradientPrimaryRed = Brush.linearGradient(
-    colors = listOf(Color(0xFFE8553F), BrandRed, Color(0xFFA0281A))
-)
-
-val GradientElectricBlue = Brush.linearGradient(
-    colors = listOf(Color(0xFF1597AB), BrandTeal, Color(0xFF07606F))
-)
-
-val GradientEmeraldGreen = Brush.linearGradient(
-    colors = listOf(Color(0xFF36A066), BrandGreen, Color(0xFF1E6440))
-)
-
-val GradientAmberWarning = Brush.linearGradient(
-    colors = listOf(Color(0xFFD08A1A), BrandAmber, Color(0xFF7F4800))
-)
-
-val GradientGlassDark = Brush.verticalGradient(
-    colors = listOf(Color(0x33141B21), Color(0xCC0B1015))
-)
-
-val GradientSosButton = Brush.radialGradient(
-    colors = listOf(Color(0xFFEF5E46), BrandRed, Color(0xFF9E2416))
-)
-
-val GradientSosButtonActive = Brush.radialGradient(
-    colors = listOf(Color(0xFFFF6E54), BrandRed, Color(0xFF8C1F12))
-)
 
 // ── SOS cancel window (full-screen countdown) ────────────────────────────────
 val SosOverlayTop = Color(0xFFB3281A)

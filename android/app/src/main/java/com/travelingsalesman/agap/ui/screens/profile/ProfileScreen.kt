@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.automirrored.outlined.Logout
@@ -22,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -29,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.travelingsalesman.agap.ui.components.AgapTopBar
 import com.travelingsalesman.agap.ui.components.AgapPageIntro
 import com.travelingsalesman.agap.ui.navigation.AgapDestinations
+import com.travelingsalesman.agap.ui.theme.AgapButtonColors
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
 import com.travelingsalesman.agap.ui.theme.AgapStatus
@@ -85,7 +88,7 @@ fun ProfileScreen(
                 TextButton(onClick = {
                     showCheckInWarning = false
                     viewModel.logout()
-                }) { Text("Log out anyway") }
+                }, colors = AgapButtonColors.text) { Text("Log out anyway") }
             }
         )
     }
@@ -153,10 +156,10 @@ fun ProfileScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp),
+                        .heightIn(min = 56.dp),
                     shape = AgapShape.pill,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AgapStatus.action)
                 ) {
                     Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null)
                     Spacer(modifier = Modifier.width(AgapSpacing.sm))
@@ -179,6 +182,7 @@ fun ProfileScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun UserHeaderCard(name: String, role: String, onClick: () -> Unit = {}) {
     val initials = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }.take(2)
@@ -211,7 +215,7 @@ fun UserHeaderCard(name: String, role: String, onClick: () -> Unit = {}) {
 
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(name, style = MaterialTheme.typography.titleLarge)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm), verticalArrangement = Arrangement.spacedBy(AgapSpacing.xs)) {
                     Surface(shape = AgapShape.pill, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
                         Text(
                             role.replace('_', ' ').lowercase().replaceFirstChar { it.titlecase() },
@@ -220,7 +224,8 @@ fun UserHeaderCard(name: String, role: String, onClick: () -> Unit = {}) {
                             fontWeight = FontWeight.SemiBold
                         )
                     }
-                    Text("View details", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("View details", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.CenterVertically))
                 }
             }
             Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
@@ -249,7 +254,7 @@ fun SettingsSection(
             if (actionLabel != null) {
                 Text(
                     text = actionLabel,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = AgapStatus.action,
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.clickable { onActionClick?.invoke() }
                 )
@@ -272,9 +277,12 @@ fun SettingsSection(
 
 @Composable
 fun PreferenceToggleRow(icon: ImageVector, title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    // The whole row is the switch, so it is easy to hit and a screen reader says what it switches.
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .heightIn(min = 64.dp)
             .padding(horizontal = AgapSpacing.md, vertical = AgapSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -284,9 +292,10 @@ fun PreferenceToggleRow(icon: ImageVector, title: String, subtitle: String, chec
             Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
             Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
+        Spacer(modifier = Modifier.width(AgapSpacing.sm))
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                 checkedTrackColor = MaterialTheme.colorScheme.primary,
@@ -333,7 +342,7 @@ fun TargetRow(
             .padding(horizontal = AgapSpacing.md, vertical = AgapSpacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RowIcon(icon, MaterialTheme.colorScheme.primary)
+        RowIcon(icon, AgapStatus.action)
         Spacer(modifier = Modifier.width(AgapSpacing.md))
         Column(modifier = Modifier.weight(1f)) {
             Text(name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)

@@ -12,7 +12,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -21,6 +23,8 @@ import android.text.format.DateFormat
 import com.travelingsalesman.agap.core.checkin.CheckInStatus
 import com.travelingsalesman.agap.core.checkin.CheckInTimer
 import com.travelingsalesman.agap.data.local.TransmissionMode
+import com.travelingsalesman.agap.ui.components.LimitTextSize
+import com.travelingsalesman.agap.ui.components.countOf
 import com.travelingsalesman.agap.ui.theme.*
 import java.util.Date
 
@@ -68,11 +72,7 @@ internal fun HomeReadiness(
             ReadinessCell(
                 icon = Icons.Outlined.Bluetooth,
                 title = "Relay",
-                value = when (meshPeers) {
-                    0 -> "None"
-                    1 -> "1 phone"
-                    else -> "$meshPeers phones"
-                },
+                value = if (meshPeers == 0) "None" else countOf(meshPeers, "phone"),
                 accent = if (meshPeers > 0) AgapStatus.info else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
             )
@@ -82,23 +82,40 @@ internal fun HomeReadiness(
 
 @Composable
 private fun ReadinessCell(icon: ImageVector, title: String, value: String, accent: Color, modifier: Modifier = Modifier) {
-    // Value first (what the person needs), label second; no all-caps.
-    Row(
-        modifier = modifier
-            .semantics(mergeDescendants = true) {}
-            .padding(horizontal = AgapSpacing.sm, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Box(Modifier.size(28.dp).background(accent.copy(alpha = 0.14f), AgapShape.circle), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = accent, modifier = Modifier.size(16.dp))
+    // Beside the icon there is room for about eight letters at normal text size. With larger text or on
+    // a narrow phone that left "Offl…", so there the icon goes above and the words get the whole width.
+    val roomBesideIcon = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale >= 350f
+    val cell = modifier
+        .semantics(mergeDescendants = true) {}
+        .padding(horizontal = AgapSpacing.sm, vertical = 10.dp)
+    if (roomBesideIcon) {
+        Row(cell, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ReadinessIcon(icon, accent)
+            ReadinessWords(title, value, Modifier.weight(1f))
         }
-        Column(Modifier.weight(1f)) {
-            Text(value, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            Text(title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    } else {
+        Column(cell, verticalArrangement = Arrangement.spacedBy(AgapSpacing.xs)) {
+            ReadinessIcon(icon, accent)
+            LimitTextSize(1.6f) { ReadinessWords(title, value) }
         }
+    }
+}
+
+@Composable
+private fun ReadinessIcon(icon: ImageVector, accent: Color) {
+    Box(Modifier.size(28.dp).background(accent.copy(alpha = 0.14f), AgapShape.circle), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = accent, modifier = Modifier.size(16.dp))
+    }
+}
+
+/** Value first (what the person needs), label second; no all-caps. */
+@Composable
+private fun ReadinessWords(title: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(value, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 

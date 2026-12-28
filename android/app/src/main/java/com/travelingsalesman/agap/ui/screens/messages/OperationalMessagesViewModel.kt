@@ -9,6 +9,7 @@ import com.travelingsalesman.agap.data.remote.dto.DispatchDto
 import com.travelingsalesman.agap.data.repository.AuthRepository
 import com.travelingsalesman.agap.data.repository.IncidentRepository
 import com.travelingsalesman.agap.data.repository.ResponderRepository
+import com.travelingsalesman.agap.ui.components.readableCode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -208,9 +209,9 @@ class OperationalMessagesViewModel @Inject constructor(
                 id = responder.id.toString(),
                 title = callsign,
                 subtitle = if (dispatch != null) {
-                    "Incident #${dispatch.incidentId} • ${dispatch.status.uppercase()}"
+                    "Incident #${dispatch.incidentId} • ${readableCode(dispatch.status)}"
                 } else {
-                    "No active incident • Unit: $responderStatus"
+                    "No active incident • Unit: ${readableCode(responderStatus)}"
                 },
                 role = "RESPONDER",
                 status = channelStatus,

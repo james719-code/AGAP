@@ -50,6 +50,7 @@ import com.travelingsalesman.agap.ui.theme.AgencyType
 import com.travelingsalesman.agap.ui.theme.EmergencyType as ThemeEmergencyType
 import com.travelingsalesman.agap.ui.theme.glassCard
 import com.travelingsalesman.agap.ui.theme.contentColorForAccent
+import com.travelingsalesman.agap.ui.theme.textColorForAccent
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -311,13 +312,13 @@ private fun DetailedIncidentCard(
                     IncidentTag(
                         text = "Agency",
                         color = agencyColor.copy(alpha = 0.2f),
-                        textColor = agencyColor
+                        textColor = textColorForAccent(agencyColor)
                     )
                     agency?.let {
                         IncidentTag(
                             text = it,
                             color = agencyColor.copy(alpha = 0.35f),
-                            textColor = agencyColor
+                            textColor = textColorForAccent(agencyColor)
                         )
                     }
                 }
@@ -351,14 +352,14 @@ private fun DetailedIncidentCard(
                         Text(
                             text = "View details",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = AgapStatus.action,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.sp
                         )
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = AgapStatus.action,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -411,7 +412,7 @@ private fun IncidentTag(text: String, color: Color, textColor: Color) {
     }
 }
 
-private fun incidentChannelLabel(incident: IncidentEntity): String {
+internal fun incidentChannelLabel(incident: IncidentEntity): String {
     val channel = incident.channel.uppercase()
     val deliveryPath = incident.deliveryPath.uppercase()
 

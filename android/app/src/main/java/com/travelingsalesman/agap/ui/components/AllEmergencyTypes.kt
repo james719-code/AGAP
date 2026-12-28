@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.travelingsalesman.agap.ui.theme.AgapButtonColors
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
 
 /** Every type on a row of its own, for when there are more than the SOS dial has places. */
@@ -100,6 +101,6 @@ internal fun PickedTypeHint(picked: EmergencyTypeOption, onShowAll: () -> Unit) 
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f).widthIn(min = 200.dp).align(Alignment.CenterVertically)
         )
-        TextButton(onClick = onShowAll) { Text("All types") }
+        TextButton(onClick = onShowAll, colors = AgapButtonColors.text) { Text("All types") }
     }
 }

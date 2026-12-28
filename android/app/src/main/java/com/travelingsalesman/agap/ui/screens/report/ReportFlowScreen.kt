@@ -36,6 +36,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.travelingsalesman.agap.ui.components.AgapTopBar
 import com.travelingsalesman.agap.ui.components.AgapPageIntro
+import com.travelingsalesman.agap.ui.theme.AgapButtonColors
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
 
@@ -148,13 +149,14 @@ fun ReportFlowScreen(
                     onClick = {
                         showDiscardConfirmation = false
                         onNavigateBack()
-                    }
+                    },
+                    colors = AgapButtonColors.text
                 ) {
                     Text(if (isSending) "Leave" else "Discard")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDiscardConfirmation = false }) {
+                TextButton(onClick = { showDiscardConfirmation = false }, colors = AgapButtonColors.text) {
                     Text(if (isSending) "Keep waiting" else "Keep editing")
                 }
             }

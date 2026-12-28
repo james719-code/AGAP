@@ -97,25 +97,28 @@ internal data class OperationalMetric(
 @Composable
 internal fun OperationalMetrics(metrics: List<OperationalMetric>) {
     val colors = MaterialTheme.colorScheme
-    val stacked = LocalDensity.current.fontScale > 1.3f
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = AgapShape.lg,
         color = colors.surface,
         border = BorderStroke(1.dp, colors.outlineVariant)
     ) {
-        if (stacked) {
-            Column {
-                metrics.forEachIndexed { index, metric ->
-                    if (index > 0) HorizontalDivider(color = colors.outlineVariant)
-                    MetricCell(metric, Modifier.fillMaxWidth())
+        BoxWithConstraints {
+            // "Dispatched" with its icon needs 108 dp at normal text size.
+            val stacked = maxWidth / metrics.size / LocalDensity.current.fontScale < 108.dp
+            if (stacked) {
+                Column {
+                    metrics.forEachIndexed { index, metric ->
+                        if (index > 0) HorizontalDivider(color = colors.outlineVariant)
+                        MetricCell(metric, Modifier.fillMaxWidth())
+                    }
                 }
-            }
-        } else {
-            Row(Modifier.height(IntrinsicSize.Min)) {
-                metrics.forEachIndexed { index, metric ->
-                    if (index > 0) VerticalDivider(color = colors.outlineVariant)
-                    MetricCell(metric, Modifier.weight(1f))
+            } else {
+                Row(Modifier.height(IntrinsicSize.Min)) {
+                    metrics.forEachIndexed { index, metric ->
+                        if (index > 0) VerticalDivider(color = colors.outlineVariant)
+                        MetricCell(metric, Modifier.weight(1f))
+                    }
                 }
             }
         }

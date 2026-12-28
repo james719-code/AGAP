@@ -115,7 +115,7 @@ internal fun DirectionArrowCard(
                     // Names the compass direction, which stays the same as the phone turns.
                     contentDescription = "Arrow to the incident, " +
                         "${BearingMath.compassName(bearing)} of you",
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = AgapStatus.action,
                     modifier = Modifier
                         .size(ARROW_SIZE)
                         .graphicsLayer {

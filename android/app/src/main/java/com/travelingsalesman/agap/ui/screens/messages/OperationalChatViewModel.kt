@@ -17,6 +17,7 @@ import com.travelingsalesman.agap.data.repository.AssignmentVerificationDeniedEx
 import com.travelingsalesman.agap.data.repository.IncidentMessagingRepository
 import com.travelingsalesman.agap.data.repository.IncidentRepository
 import com.travelingsalesman.agap.data.repository.ResponderRepository
+import com.travelingsalesman.agap.ui.components.readableCode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -455,9 +456,9 @@ class OperationalChatViewModel @Inject constructor(
                 id = responder.id.toString(),
                 title = responder.unitCallsign.ifBlank { "Unit #${responder.id}" },
                 subtitle = if (dispatch != null) {
-                    "Incident #${dispatch.incidentId} • ${dispatch.status.uppercase()}"
+                    "Incident #${dispatch.incidentId} • ${readableCode(dispatch.status)}"
                 } else {
-                    "No active incident • Unit: $unitStatus"
+                    "No active incident • Unit: ${readableCode(unitStatus)}"
                 },
                 role = "RESPONDER",
                 status = dispatch?.status?.uppercase() ?: unitStatus,

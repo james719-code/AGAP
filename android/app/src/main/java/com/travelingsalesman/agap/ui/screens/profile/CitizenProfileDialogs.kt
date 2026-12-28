@@ -1,7 +1,6 @@
 package com.travelingsalesman.agap.ui.screens.profile
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Call
@@ -30,9 +30,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.travelingsalesman.agap.ui.theme.AgapButtonColors
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
 import com.travelingsalesman.agap.ui.theme.AgapStatus
@@ -61,7 +63,7 @@ internal fun EmergencyContactEditorDialog(
             Icon(
                 imageVector = Icons.Outlined.Call,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
+                tint = AgapStatus.action
             )
         },
         title = { Text(title) },
@@ -101,7 +103,7 @@ internal fun EmergencyContactEditorDialog(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onPrimaryChange(!isPrimary) },
+                        .toggleable(isPrimary, role = Role.Checkbox, onValueChange = onPrimaryChange),
                     color = if (isPrimary) AgapStatus.success.copy(alpha = 0.07f)
                     else MaterialTheme.colorScheme.background,
                     shape = AgapShape.md,
@@ -117,7 +119,8 @@ internal fun EmergencyContactEditorDialog(
                     ) {
                         Checkbox(
                             checked = isPrimary,
-                            onCheckedChange = onPrimaryChange
+                            onCheckedChange = null,
+                            modifier = Modifier.padding(AgapSpacing.md)
                         )
                         Column {
                             Text(
@@ -153,7 +156,7 @@ internal fun EmergencyContactEditorDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSaving) {
+            TextButton(onClick = onDismiss, enabled = !isSaving, colors = AgapButtonColors.text) {
                 Text("CANCEL")
             }
         }
@@ -230,7 +233,7 @@ internal fun EditPersonalInformationDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSaving) {
+            TextButton(onClick = onDismiss, enabled = !isSaving, colors = AgapButtonColors.text) {
                 Text("CANCEL")
             }
         }
@@ -251,7 +254,7 @@ internal fun EditMedicalNotesDialog(
             Icon(
                 imageVector = Icons.Outlined.MedicalServices,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
+                tint = AgapStatus.action
             )
         },
         title = { Text("Edit medical profile") },
@@ -270,7 +273,7 @@ internal fun EditMedicalNotesDialog(
                     minLines = 4,
                     maxLines = 7,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = profileTextFieldColors(MaterialTheme.colorScheme.primary)
+                    colors = profileTextFieldColors()
                 )
             }
         },
@@ -292,7 +295,7 @@ internal fun EditMedicalNotesDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSaving) {
+            TextButton(onClick = onDismiss, enabled = !isSaving, colors = AgapButtonColors.text) {
                 Text("CANCEL")
             }
         }

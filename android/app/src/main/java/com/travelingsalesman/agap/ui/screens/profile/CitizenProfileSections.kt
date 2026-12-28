@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.travelingsalesman.agap.data.remote.dto.EmergencyContactDto
 import com.travelingsalesman.agap.data.remote.dto.UserDeviceDto
+import com.travelingsalesman.agap.ui.theme.AgapButtonColors
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
 import com.travelingsalesman.agap.ui.theme.AgapStatus
@@ -76,7 +77,7 @@ internal fun ProfileSection(
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (actionLabel != null && onAction != null) {
-                TextButton(onClick = onAction) {
+                TextButton(onClick = onAction, colors = AgapButtonColors.text) {
                     Text(actionLabel.lowercase(Locale.ROOT).replaceFirstChar { it.titlecase(Locale.ROOT) }, style = MaterialTheme.typography.labelMedium)
                 }
             }
@@ -210,7 +211,7 @@ internal fun EmergencyContactsSection(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "EMERGENCY NETWORK",
-                    color = MaterialTheme.colorScheme.primary,
+                    color = AgapStatus.action,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.sp
@@ -228,7 +229,7 @@ internal fun EmergencyContactsSection(
                 )
             }
 
-            TextButton(onClick = onAdd, enabled = !isBusy) {
+            TextButton(onClick = onAdd, enabled = !isBusy, colors = AgapButtonColors.text) {
                 Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(AgapSpacing.xs))
                 Text("Add", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
@@ -259,7 +260,7 @@ internal fun EmergencyContactsSection(
                         Icon(
                             imageVector = Icons.Outlined.Call,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = AgapStatus.action,
                             modifier = Modifier.size(23.dp)
                         )
                     }
@@ -279,7 +280,7 @@ internal fun EmergencyContactsSection(
                     Spacer(Modifier.height(AgapSpacing.sm))
                     Text(
                         text = "+ ADD EMERGENCY CONTACT",
-                        color = MaterialTheme.colorScheme.primary,
+                        color = AgapStatus.action,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -343,18 +344,15 @@ internal fun EmergencyContactCard(
                 Spacer(Modifier.width(AgapSpacing.md))
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
                         Text(
                             text = contact.contactName,
                             color = MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         )
                         if (contact.isPrimary) {
-                            Spacer(Modifier.width(AgapSpacing.sm))
                             CompactStatusChip(
                                 label = "PRIMARY",
                                 color = AgapStatus.success,
@@ -386,14 +384,14 @@ internal fun EmergencyContactCard(
                 verticalArrangement = Arrangement.spacedBy(AgapSpacing.xs)
             ) {
                 if (!contact.isPrimary) {
-                    TextButton(onClick = onSetPrimary, enabled = !isBusy) {
+                    TextButton(onClick = onSetPrimary, enabled = !isBusy, colors = AgapButtonColors.text) {
                         Icon(Icons.Outlined.Star, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(AgapSpacing.xs))
                         Text("Primary", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
-                TextButton(onClick = onCall, enabled = contact.phoneNumber.isNotBlank()) {
+                TextButton(onClick = onCall, enabled = contact.phoneNumber.isNotBlank(), colors = AgapButtonColors.text) {
                     Icon(Icons.Outlined.Phone, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(AgapSpacing.xs))
                     Text("Call", fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -412,7 +410,7 @@ internal fun EmergencyContactCard(
                     Icon(
                         imageVector = Icons.Outlined.Delete,
                         contentDescription = "Delete contact",
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = AgapStatus.action,
                         modifier = Modifier.size(17.dp)
                     )
                 }
@@ -514,6 +512,7 @@ internal fun RegisteredDevicesSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun UserDeviceRow(
     device: UserDeviceDto,
@@ -546,15 +545,15 @@ internal fun UserDeviceRow(
         Spacer(Modifier.width(AgapSpacing.md))
 
         Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
                 Text(
                     text = device.deviceName.ifBlank { device.platform.ifBlank { "Android Device" } },
                     color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.CenterVertically)
                 )
                 if (isCurrentDevice) {
-                    Spacer(Modifier.width(AgapSpacing.sm))
                     CompactStatusChip(
                         label = "THIS DEVICE",
                         color = AgapStatus.success,
@@ -570,7 +569,7 @@ internal fun UserDeviceRow(
             device.lastSeenAt?.let { lastSeen ->
                 Text(
                     text = "Last active: ${formatTimestamp(lastSeen)}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -585,7 +584,7 @@ internal fun UserDeviceRow(
                 Icon(
                     imageVector = Icons.Outlined.Delete,
                     contentDescription = "Unlink device",
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = AgapStatus.action,
                     modifier = Modifier.size(18.dp)
                 )
             }

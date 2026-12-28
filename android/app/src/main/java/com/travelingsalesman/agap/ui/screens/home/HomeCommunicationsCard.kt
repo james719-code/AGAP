@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.travelingsalesman.agap.data.local.TransmissionMode
 import com.travelingsalesman.agap.MainActivity
+import com.travelingsalesman.agap.ui.components.LimitTextSize
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
 import com.travelingsalesman.agap.ui.theme.AgapStatus
@@ -379,7 +380,7 @@ internal fun CommunicationOptions(
                 onClick = { (context as? MainActivity)?.checkAndRequestPermissions() },
                 modifier = Modifier.fillMaxWidth(),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = AgapStatus.action),
                 shape = AgapShape.md
             ) {
                 Text("GRANT NEARBY DEVICES PERMISSION", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -405,7 +406,7 @@ internal fun CommunicationOptions(
                     "Internet unavailable • automatically using Nearby/BLE relay"
                 },
                 selected = uiState.transmissionMode == TransmissionMode.AUTO,
-                accent = MaterialTheme.colorScheme.primary,
+                accent = AgapStatus.action,
                 onClick = { onTransmissionModeSelected(TransmissionMode.AUTO) }
             )
             TransmissionModeChip(
@@ -541,12 +542,14 @@ internal fun CommunicationMetric(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
-            Text(
-                text = label,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
-            )
+            LimitTextSize(1.3f) {
+                Text(
+                    text = label,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }

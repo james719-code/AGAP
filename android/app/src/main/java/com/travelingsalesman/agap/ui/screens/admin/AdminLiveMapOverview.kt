@@ -38,6 +38,7 @@ import com.travelingsalesman.agap.core.routing.OfflineRouteResult
 import com.travelingsalesman.agap.data.local.entity.ResponderUnitEntity
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
+import com.travelingsalesman.agap.ui.theme.AgapStatus
 import com.travelingsalesman.agap.ui.theme.AmberWarning
 import com.travelingsalesman.agap.ui.theme.BlueMedical
 import com.travelingsalesman.agap.ui.theme.RedPrimary
@@ -96,7 +97,7 @@ internal fun MapOverviewCardV2(
                     Icon(
                         imageVector = Icons.Outlined.Layers,
                         contentDescription = null,
-                        tint = BlueMedical,
+                        tint = AgapStatus.info,
                         modifier = Modifier.size(17.dp)
                     )
                 }
@@ -141,7 +142,7 @@ internal fun MapOverviewCardV2(
                         Icon(
                             imageVector = Icons.Outlined.Layers,
                             contentDescription = null,
-                            tint = BlueMedical,
+                            tint = AgapStatus.info,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -232,7 +233,7 @@ internal fun AdminRoutePreviewBanner(
                 CircularProgressIndicator(
                     modifier = Modifier.size(14.dp),
                     strokeWidth = 2.dp,
-                    color = AmberWarning
+                    color = AgapStatus.warning
                 )
                 Text(
                     text = "CALCULATING ROUTE${responderCallsign?.let { " • $it" } ?: ""}",
@@ -244,7 +245,7 @@ internal fun AdminRoutePreviewBanner(
                 Icon(
                     imageVector = if (route.isRoadRoute) Icons.Outlined.NearMe else Icons.Outlined.WarningAmber,
                     contentDescription = null,
-                    tint = if (route.isRoadRoute) AmberWarning else RedPrimary,
+                    tint = if (route.isRoadRoute) AgapStatus.warning else AgapStatus.action,
                     modifier = Modifier.size(14.dp)
                 )
                 Text(

@@ -37,10 +37,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.travelingsalesman.agap.data.local.entity.ResponderUnitEntity
+import com.travelingsalesman.agap.ui.components.LimitTextSize
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
-import com.travelingsalesman.agap.ui.theme.BlueMedical
-import com.travelingsalesman.agap.ui.theme.RedPrimary
+import com.travelingsalesman.agap.ui.theme.AgapStatus
 
 @Composable
 internal fun CompactMapControlRail(
@@ -86,12 +86,14 @@ internal fun CompactMapControlRail(
                     modifier = Modifier.size(18.dp)
                 )
 
-                Text(
-                    text = "Legend",
-                    color = if (legendOpen) MaterialTheme.colorScheme.onPrimaryContainer else MapText,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                LimitTextSize(1.25f) {
+                    Text(
+                        text = "Legend",
+                        color = if (legendOpen) MaterialTheme.colorScheme.onPrimaryContainer else MapText,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
 
@@ -187,7 +189,7 @@ internal fun BottomMapNavigator(
 
             Text(
                 text = "Use arrows to move camera",
-                color = MapTextMuted.copy(alpha = 0.78f),
+                color = MapTextMuted,
                 fontSize = 11.sp
             )
         }
@@ -202,7 +204,7 @@ internal fun BottomMapNavigator(
             } else {
                 "No mapped incidents"
             },
-            accent = RedPrimary,
+            accent = AgapStatus.action,
             enabled = incidentCount > 0,
             onPrevious = onPreviousIncident,
             onNext = onNextIncident
@@ -220,7 +222,7 @@ internal fun BottomMapNavigator(
             } else {
                 "No mapped responder units"
             },
-            accent = BlueMedical,
+            accent = AgapStatus.info,
             enabled = responderCount > 0,
             onPrevious = onPreviousResponder,
             onNext = onNextResponder

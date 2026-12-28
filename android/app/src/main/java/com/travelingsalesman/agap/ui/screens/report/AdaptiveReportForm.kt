@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import com.travelingsalesman.agap.data.local.TransmissionMode
 import com.travelingsalesman.agap.domain.model.LocationSource
 import com.travelingsalesman.agap.ui.components.EmergencyTypeOption
+import com.travelingsalesman.agap.ui.theme.AgapButtonColors
+import com.travelingsalesman.agap.ui.theme.agapFieldColors
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
 import com.travelingsalesman.agap.ui.theme.AgapStatus
@@ -77,7 +79,8 @@ internal fun AdaptiveReportForm(
             OutlinedButton(
                 onClick = onOpenMapPicker,
                 enabled = canEdit,
-                modifier = Modifier.heightIn(min = 48.dp)
+                modifier = Modifier.heightIn(min = 48.dp),
+                colors = AgapButtonColors.outlined
             ) {
                 Icon(Icons.Outlined.Map, null, modifier = Modifier.size(AgapSpacing.lg))
                 Text("Choose on map", Modifier.padding(start = AgapSpacing.sm))
@@ -85,7 +88,8 @@ internal fun AdaptiveReportForm(
             OutlinedButton(
                 onClick = onRefreshLocation,
                 enabled = canEdit && !uiState.isRefreshingLocation,
-                modifier = Modifier.heightIn(min = 48.dp)
+                modifier = Modifier.heightIn(min = 48.dp),
+                colors = AgapButtonColors.outlined
             ) {
                 Icon(Icons.Outlined.GpsFixed, null, modifier = Modifier.size(AgapSpacing.lg))
                 Text(
@@ -150,7 +154,8 @@ internal fun AdaptiveReportForm(
                 placeholder = { Text("For example, smoke near the bridge") },
                 minLines = 3,
                 maxLines = 5,
-                enabled = canEdit
+                enabled = canEdit,
+                colors = agapFieldColors()
             )
         }
     }
@@ -244,7 +249,8 @@ private fun EmergencyTypeChoices(
 ) {
     val colors = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
-        val columns = if (maxWidth >= 300.dp && LocalDensity.current.fontScale <= 1.3f) 2 else 1
+        // Beside its icon and check mark, a word like "Accident" needs a tile of at least 145 dp.
+        val columns = if (maxWidth / 2 / LocalDensity.current.fontScale >= 145.dp) 2 else 1
         Column(verticalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
             types.chunked(columns).forEach { rowTypes ->
                 Row(horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
@@ -290,7 +296,8 @@ private fun EmergencyTypeChoices(
 private fun <T> ReportChoices(options: List<Pair<T, String>>, selected: T, enabled: Boolean, onSelected: (T) -> Unit) {
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)
+        horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(AgapSpacing.sm)
     ) {
         options.forEach { (value, label) ->
             FilterChip(

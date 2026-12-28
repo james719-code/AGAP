@@ -58,6 +58,8 @@ import com.travelingsalesman.agap.core.checkin.CheckInTimer
 import com.travelingsalesman.agap.ui.components.AgapTopBar
 import com.travelingsalesman.agap.ui.components.EmergencyTypeOption
 import com.travelingsalesman.agap.ui.components.offeredOrFirst
+import com.travelingsalesman.agap.ui.theme.AgapButtonColors
+import com.travelingsalesman.agap.ui.theme.agapFieldColors
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
 import com.travelingsalesman.agap.ui.theme.AgapStatus
@@ -241,7 +243,8 @@ private fun CheckInSetup(
                 onValueChange = { note = it.take(CheckInTimer.MAX_NOTE_LENGTH) },
                 label = { Text("Note for responders (optional)") },
                 placeholder = { Text("Walking home from work") },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                colors = agapFieldColors()
             )
             Text(
                 "Without internet, only this phone runs the timer. If it is off or broken, nothing is sent.",
@@ -296,10 +299,10 @@ private fun RunningTimer(
         ),
         modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)
     ) { Text("I'm safe", style = MaterialTheme.typography.titleLarge) }
-    OutlinedButton(onClick = { onExtend(30 * MINUTE_MS) }, enabled = !isBusy, modifier = Modifier.fillMaxWidth()) {
+    OutlinedButton(onClick = { onExtend(30 * MINUTE_MS) }, enabled = !isBusy, modifier = Modifier.fillMaxWidth(), colors = AgapButtonColors.outlined) {
         Text("Add 30 minutes")
     }
-    OutlinedButton(onClick = { onExtend(HOUR_MS) }, enabled = !isBusy, modifier = Modifier.fillMaxWidth()) {
+    OutlinedButton(onClick = { onExtend(HOUR_MS) }, enabled = !isBusy, modifier = Modifier.fillMaxWidth(), colors = AgapButtonColors.outlined) {
         Text("Add 1 hour")
     }
 

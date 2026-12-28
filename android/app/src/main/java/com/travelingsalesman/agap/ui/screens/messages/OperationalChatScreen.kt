@@ -104,7 +104,7 @@ fun OperationalChatScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.Send,
                                 contentDescription = null,
-                                tint = RedPrimary,
+                                tint = AgapStatus.action,
                                 modifier = Modifier
                                     .size(18.dp)
                                     .padding(end = AgapSpacing.xs)
@@ -264,7 +264,7 @@ fun OperationalChatScreen(
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
                                 strokeWidth = 2.dp,
-                                color = RedPrimary
+                                color = AgapStatus.action
                             )
                         }
                     }
@@ -315,18 +315,18 @@ fun OperationalChatScreen(
                                     contentPadding = PaddingValues(
                                         horizontal = AgapSpacing.md,
                                         vertical = AgapSpacing.sm
-                                    )
+                                    ),
+                                    colors = AgapButtonColors.outlined
                                 ) {
                                     Column(horizontalAlignment = Alignment.Start) {
                                         Text(
-                                            text = choice.messageText,
-                                            maxLines = 2,
+                                            text = choice.messageText, // never cut: one tap sends it
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
                                             text = replyTypeLabel(choice.messageType),
-                                            fontSize = 9.sp,
+                                            fontSize = 11.sp,
                                             color = subTextColor
                                         )
                                     }
@@ -382,7 +382,7 @@ private fun OperationalChannelChipCard(
                     Icon(
                         imageVector = if (contact.role == "COMMAND") Icons.Outlined.Shield else Icons.Outlined.Person,
                         contentDescription = null,
-                        tint = RedPrimary,
+                        tint = AgapStatus.action,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -465,16 +465,16 @@ private fun ChatBubble(message: IncidentMessageEntity, currentUserId: Long?) {
                         Icon(
                             imageVector = if (isMesh) Icons.AutoMirrored.Outlined.BluetoothSearching else Icons.Outlined.Cloud,
                             contentDescription = null,
-                            tint = if (isMesh) AgapStatus.info else GreenOnline,
+                            tint = if (isMesh) AgapStatus.info else AgapStatus.success,
                             modifier = Modifier.size(11.dp)
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = if (isMesh) "Nearby phones" else "Internet",
                             style = MaterialTheme.typography.labelSmall,
-                            fontSize = 9.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isMesh) AgapStatus.info else GreenOnline
+                            color = if (isMesh) AgapStatus.info else AgapStatus.success
                         )
                     }
                 }

@@ -47,20 +47,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -74,6 +70,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.travelingsalesman.agap.ui.navigation.AgapDestinations
+import com.travelingsalesman.agap.ui.theme.AgapStatus
 
 sealed class BottomNavItem(
     val route: String,
@@ -93,6 +90,8 @@ sealed class BottomNavItem(
 }
 
 private val BarHeight = 72.dp
+/** A fifth of a narrow screen fits "Incidents" up to this text size. Beyond it the label was cut off. */
+private const val MaxLabelScale = 1.3f
 private val SosDiameter = 64.dp
 /**
  * How far the SOS button rises above the bar's top edge. Pages scroll behind that strip, so each
@@ -168,8 +167,6 @@ fun AgapBottomBar(
     }
 
     val isSosPageSelected = currentRoute == AgapDestinations.HOME_ROUTE
-    val largeText = LocalDensity.current.fontScale > 1.3f
-    val barHeight = if (largeText) 92.dp else BarHeight
 
     fun isRouteSelected(itemRoute: String): Boolean = when (itemRoute) {
         AgapDestinations.PROFILE_ROUTE ->
@@ -207,7 +204,7 @@ fun AgapBottomBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .height(barHeight)
+                    .height(BarHeight)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -216,13 +213,15 @@ fun AgapBottomBar(
                 }
                 // The centre slot belongs to SOS; its label sits under the raised button.
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
-                    Text(
-                        "SOS",
-                        modifier = Modifier.padding(bottom = 10.dp),
-                        color = if (isSosPageSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    LimitTextSize(MaxLabelScale) {
+                        Text(
+                            "SOS",
+                            modifier = Modifier.padding(bottom = 10.dp),
+                            color = if (isSosPageSelected) AgapStatus.action else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
                 rightItems.forEach { item ->
                     BottomBarItem(item, isRouteSelected(item.route), titleFor(item), { onNavigate(item.route) }, Modifier.weight(1f))
@@ -244,15 +243,11 @@ private fun SosNavigationButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val red = MaterialTheme.colorScheme.primary
     Box(
         modifier = modifier
             .size(SosDiameter)
-            .shadow(elevation = if (selected) 12.dp else 8.dp, shape = CircleShape, ambientColor = red, spotColor = red)
             .clip(CircleShape)
-            .background(
-                Brush.radialGradient(listOf(lerp(red, Color.White, 0.18f), red, lerp(red, Color.Black, 0.18f)))
-            )
+            .background(MaterialTheme.colorScheme.primary)
             .semantics(mergeDescendants = true) {
                 contentDescription = "SOS"
                 this.selected = selected
@@ -318,14 +313,16 @@ private fun BottomBarItem(
             )
         }
         Spacer(Modifier.height(4.dp))
-        Text(
-            text = title,
-            color = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
-            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp),
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 1,
-            textAlign = TextAlign.Center,
-            overflow = TextOverflow.Ellipsis
-        )
+        LimitTextSize(MaxLabelScale) {
+            Text(
+                text = title,
+                color = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp),
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }

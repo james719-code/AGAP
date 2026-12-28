@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.travelingsalesman.agap.ui.theme.AgapButtonColors
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
 import com.travelingsalesman.agap.ui.theme.AgapStatus
@@ -135,7 +136,7 @@ internal fun LocationRequirementDialog(
                 Icon(
                     imageVector = Icons.Outlined.LocationOn,
                     contentDescription = null,
-                    tint = if (needsPermission) AmberWarning else RedPrimary,
+                    tint = if (needsPermission) AgapStatus.warning else AgapStatus.action,
                     modifier = Modifier.size(25.dp)
                 )
             }
@@ -171,7 +172,7 @@ internal fun LocationRequirementDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            TextButton(onClick = onConfirm, colors = AgapButtonColors.text) {
                 Text(
                     text = when {
                         needsPermission && permissionWasRequested ->
@@ -183,7 +184,7 @@ internal fun LocationRequirementDialog(
                         else ->
                             "DONE"
                     },
-                    color = if (needsPermission) AmberWarning else RedPrimary,
+                    color = if (needsPermission) AgapStatus.warning else AgapStatus.action,
                     fontWeight = FontWeight.SemiBold
                 )
             }

@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -91,19 +92,21 @@ fun AgapTopBar(
                         Text(
                             text = "Offline test",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = AgapStatus.action,
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    Text(
-                        text = normalizedTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = textColor,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.sp,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                    )
+                    LimitTextSize(1.5f) {
+                        Text(
+                            text = normalizedTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = textColor,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.sp,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
                 }
             } else {
                 AgapBrand(
@@ -188,10 +191,21 @@ fun AgapTopBar(
                 else -> "Notifications, $notificationCount unread notifications"
             }
 
-            if (onNotificationClick != null) IconButton(onClick = onNotificationClick) {
+            // Not an IconButton: its round clip cut into the number when the text was larger.
+            if (onNotificationClick != null) Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clickable(
+                        interactionSource = null,
+                        indication = ripple(bounded = false, radius = 20.dp),
+                        role = Role.Button,
+                        onClick = onNotificationClick
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
                 BadgedBox(
                     badge = {
-                        if (notificationCount > 0) {
+                        if (notificationCount > 0) LimitTextSize(1.5f) {
                             Badge(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,

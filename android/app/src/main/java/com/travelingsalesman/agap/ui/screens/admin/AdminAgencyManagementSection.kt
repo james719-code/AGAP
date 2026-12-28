@@ -11,6 +11,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -67,10 +68,14 @@ import com.travelingsalesman.agap.data.remote.dto.normalizeResponderStatusValue
 import com.travelingsalesman.agap.ui.map.MapCameraAction
 import com.travelingsalesman.agap.ui.map.MapCameraCommand
 import com.travelingsalesman.agap.ui.map.OsmdroidMapView
+import com.travelingsalesman.agap.ui.theme.AgapButtonColors
+import com.travelingsalesman.agap.ui.theme.agapFieldColors
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
+import com.travelingsalesman.agap.ui.theme.AgapStatus
 import com.travelingsalesman.agap.ui.theme.RedPrimary
 import com.travelingsalesman.agap.ui.theme.glassCard
+import com.travelingsalesman.agap.ui.theme.textColorForAccent
 import java.util.Locale
 import org.osmdroid.util.GeoPoint
 
@@ -186,6 +191,7 @@ internal fun AgencyManagementContent(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AgencyCard(
     agency: AgencyDto,
@@ -230,19 +236,20 @@ internal fun AgencyCard(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
+                        maxLines = 4,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(3.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
                         StatusPill(text = agency.type, color = accent)
-                        Spacer(Modifier.width(7.dp))
                         Text(
                             text = agency.code,
+                            modifier = Modifier.align(Alignment.CenterVertically),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -251,7 +258,7 @@ internal fun AgencyCard(
                     Icon(Icons.Outlined.Edit, "Edit agency", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Outlined.Delete, "Delete agency", tint = RedPrimary)
+                    Icon(Icons.Outlined.Delete, "Delete agency", tint = AgapStatus.action)
                 }
             }
         }
@@ -369,8 +376,9 @@ internal fun AgencyDetailsContent(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
                 OutlinedButton(
                     onClick = onEdit,
-                    modifier = Modifier.weight(1f).height(46.dp),
-                    shape = AgapShape.md
+                    modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                    shape = AgapShape.md,
+                    colors = AgapButtonColors.outlined
                 ) {
                     Icon(Icons.Outlined.Edit, null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
@@ -378,9 +386,9 @@ internal fun AgencyDetailsContent(
                 }
                 OutlinedButton(
                     onClick = onDelete,
-                    modifier = Modifier.weight(1f).height(46.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 46.dp),
                     border = BorderStroke(1.dp, RedPrimary.copy(alpha = 0.65f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = RedPrimary),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AgapStatus.action),
                     shape = AgapShape.md
                 ) {
                     Icon(Icons.Outlined.Delete, null, modifier = Modifier.size(17.dp))
@@ -439,7 +447,8 @@ internal fun AgencyEditorDialog(
                     label = { Text("Agency name") },
                     singleLine = true,
                     shape = AgapShape.md,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    colors = agapFieldColors()
                 )
                 OutlinedTextField(
                     value = agencyCode,
@@ -449,7 +458,8 @@ internal fun AgencyEditorDialog(
                     placeholder = { Text("e.g. DRRMO-LEGAZPI") },
                     singleLine = true,
                     shape = AgapShape.md,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    colors = agapFieldColors()
                 )
 
                 Column {
@@ -475,7 +485,7 @@ internal fun AgencyEditorDialog(
                                 shape = AgapShape.pill,
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = agencyTypeColor(type).copy(alpha = 0.13f),
-                                    selectedLabelColor = agencyTypeColor(type)
+                                    selectedLabelColor = textColorForAccent(agencyTypeColor(type))
                                 )
                             )
                         }
@@ -492,7 +502,8 @@ internal fun AgencyEditorDialog(
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Phone,
                         imeAction = ImeAction.Done
-                    )
+                    ),
+                    colors = agapFieldColors()
                 )
             }
         },

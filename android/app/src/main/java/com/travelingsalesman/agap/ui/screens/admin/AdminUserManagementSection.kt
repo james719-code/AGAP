@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -53,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,6 +64,7 @@ import com.travelingsalesman.agap.data.remote.dto.UserDto
 import com.travelingsalesman.agap.ui.components.AgapPageIntro
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
+import com.travelingsalesman.agap.ui.theme.AgapStatus
 import com.travelingsalesman.agap.ui.theme.GreenActive
 import com.travelingsalesman.agap.ui.theme.RedPrimary
 import com.travelingsalesman.agap.ui.theme.glassCard
@@ -359,6 +363,7 @@ internal fun AdminUserDetailsContent(
                     ),
                 color = Color.Transparent
             ) {
+                val largeText = LocalDensity.current.fontScale > 1.3f
                 Row(
                     modifier = Modifier.padding(AgapSpacing.lg),
                     verticalAlignment = Alignment.CenterVertically
@@ -396,8 +401,13 @@ internal fun AdminUserDetailsContent(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        // Beside large text, the pill would leave too little room for the name.
+                        if (largeText) {
+                            Spacer(Modifier.height(AgapSpacing.xs))
+                            StatusPill(text = status, color = statusColor)
+                        }
                     }
-                    StatusPill(text = status, color = statusColor)
+                    if (!largeText) StatusPill(text = status, color = statusColor)
                 }
             }
         }
@@ -496,7 +506,7 @@ internal fun AdminUserDetailsContent(
                 ) {
                     Button(
                         onClick = onApprove,
-                        modifier = Modifier.weight(1f).height(46.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 46.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = GreenActive),
                         shape = AgapShape.md
                     ) {
@@ -506,9 +516,9 @@ internal fun AdminUserDetailsContent(
                     }
                     OutlinedButton(
                         onClick = onReject,
-                        modifier = Modifier.weight(1f).height(46.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 46.dp),
                         border = BorderStroke(1.dp, RedPrimary.copy(alpha = 0.65f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = RedPrimary),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AgapStatus.action),
                         shape = AgapShape.md
                     ) {
                         Text("REJECT", fontWeight = FontWeight.Bold)
@@ -517,9 +527,9 @@ internal fun AdminUserDetailsContent(
 
                 "APPROVED" -> OutlinedButton(
                     onClick = onSuspend,
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
                     border = BorderStroke(1.dp, RedPrimary.copy(alpha = 0.60f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = RedPrimary),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AgapStatus.action),
                     shape = AgapShape.md
                 ) {
                     Text("SUSPEND ACCOUNT", fontWeight = FontWeight.Bold)
@@ -527,9 +537,9 @@ internal fun AdminUserDetailsContent(
 
                 else -> OutlinedButton(
                     onClick = onRestore,
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
                     border = BorderStroke(1.dp, GreenActive.copy(alpha = 0.60f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = GreenActive),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AgapStatus.success),
                     shape = AgapShape.md
                 ) {
                     Text("RESTORE ACCESS", fontWeight = FontWeight.Bold)
@@ -582,19 +592,19 @@ internal fun UserDetailGridRow(
     first: UserDetail,
     second: UserDetail? = null
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)
-    ) {
-        UserDetailCell(
-            detail = first,
-            modifier = if (second == null) Modifier.fillMaxWidth() else Modifier.weight(1f)
-        )
-        second?.let {
-            UserDetailCell(
-                detail = it,
-                modifier = Modifier.weight(1f)
-            )
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Half the width, without its padding, must fit the longest word, "REGISTRATION".
+        val roomForTwo = (maxWidth / 2 - 28.dp) / LocalDensity.current.fontScale >= 104.dp
+        if (second != null && roomForTwo) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
+                UserDetailCell(first, Modifier.weight(1f))
+                UserDetailCell(second, Modifier.weight(1f))
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
+                UserDetailCell(first, Modifier.fillMaxWidth())
+                second?.let { UserDetailCell(it, Modifier.fillMaxWidth()) }
+            }
         }
     }
 }
@@ -719,7 +729,7 @@ internal fun LegacyUserAccountCard(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
@@ -727,7 +737,7 @@ internal fun LegacyUserAccountCard(
                         text = "${user.role.replace('_', ' ')} • ${user.displayId}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -786,7 +796,7 @@ internal fun LegacyUserAccountCard(
                             onClick = { onApprove?.invoke() },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp),
+                                .heightIn(min = 46.dp),
                             enabled = onApprove != null,
                             colors = ButtonDefaults.buttonColors(containerColor = GreenActive),
                             shape = AgapShape.md
@@ -800,10 +810,10 @@ internal fun LegacyUserAccountCard(
                             onClick = { onReject?.invoke() },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp),
+                                .heightIn(min = 46.dp),
                             enabled = onReject != null,
                             border = BorderStroke(1.dp, RedPrimary.copy(alpha = 0.65f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = RedPrimary),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = AgapStatus.action),
                             shape = AgapShape.md
                         ) {
                             Text("REJECT", fontWeight = FontWeight.Bold)
@@ -818,9 +828,9 @@ internal fun LegacyUserAccountCard(
                             onClick = onSuspend,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(44.dp),
+                                .heightIn(min = 44.dp),
                             border = BorderStroke(1.dp, RedPrimary.copy(alpha = 0.55f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = RedPrimary),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = AgapStatus.action),
                             shape = AgapShape.md
                         ) {
                             Text("SUSPEND ACCOUNT", fontWeight = FontWeight.Bold)
@@ -841,9 +851,9 @@ internal fun LegacyUserAccountCard(
                             onClick = onRestore,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(44.dp),
+                                .heightIn(min = 44.dp),
                             border = BorderStroke(1.dp, GreenActive.copy(alpha = 0.55f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = GreenActive),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = AgapStatus.success),
                             shape = AgapShape.md
                         ) {
                             Text("RESTORE ACCESS", fontWeight = FontWeight.Bold)

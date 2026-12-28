@@ -1,6 +1,7 @@
 package com.travelingsalesman.agap.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -46,12 +47,6 @@ class DomainColorsTest {
 
     @Test
     fun emergencyAccentContentAndBodyTextMeetNormalTextContrast() {
-        fun contrast(a: Color, b: Color): Float {
-            val aLuminance = a.luminance()
-            val bLuminance = b.luminance()
-            return (maxOf(aLuminance, bLuminance) + 0.05f) /
-                (minOf(aLuminance, bLuminance) + 0.05f)
-        }
         EmergencyType.entries.forEach { type ->
             assertTrue("${type.label} content contrast", contrast(type.color, contentColorForAccent(type.color)) >= 4.5f)
         }
@@ -66,5 +61,35 @@ class DomainColorsTest {
         ).forEach { (foreground, background) ->
             assertTrue("Theme text contrast", contrast(foreground, background) >= 4.5f)
         }
+    }
+
+    @Test
+    fun statusAndTypeColorsCanBeReadAsSmallTextInBothThemes() {
+        listOf(
+            Triple(LightStatusColors, PaletteTextPrimaryLight, listOf(PaletteBgLight, PaletteSurfaceLight)),
+            Triple(DarkStatusColors, PaletteTextPrimaryDark, listOf(PaletteBgDark, PaletteSurfaceDark))
+        ).forEach { (status, onSurface, surfaces) ->
+            // A badge puts the text on a tint of the same color. These are the strongest tints in use.
+            fun assertReadable(name: String, text: Color, tint: Color) =
+                (surfaces + tint.compositeOver(surfaces.last())).forEach { background ->
+                    val ratio = contrast(text, background)
+                    assertTrue("$name on $background is $ratio:1", ratio >= 4.5f)
+                }
+            listOf(
+                status.action to 0.12f, status.success to 0.25f, status.warning to 0.25f, status.info to 0.25f
+            ).forEach { (color, tint) ->
+                assertReadable("Status $color", color, color.copy(alpha = tint))
+            }
+            (EmergencyType.entries.map { it.color } + AgencyType.entries.map { it.color }).forEach { color ->
+                assertReadable("Type $color", accentAsText(color, onSurface), color.copy(alpha = 0.35f))
+            }
+        }
+    }
+
+    private fun contrast(a: Color, b: Color): Float {
+        val aLuminance = a.luminance()
+        val bLuminance = b.luminance()
+        return (maxOf(aLuminance, bLuminance) + 0.05f) /
+            (minOf(aLuminance, bLuminance) + 0.05f)
     }
 }

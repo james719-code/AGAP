@@ -42,9 +42,9 @@ import com.travelingsalesman.agap.data.remote.dto.ResponderUnitDto
 import com.travelingsalesman.agap.data.remote.dto.normalizeResponderStatusValue
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
+import com.travelingsalesman.agap.ui.theme.AgapStatus
 import com.travelingsalesman.agap.ui.theme.AmberWarning
 import com.travelingsalesman.agap.ui.theme.BlueMedical
-import com.travelingsalesman.agap.ui.theme.RedPrimary
 
 @Composable
 internal fun AdminMapDispatchDialogV2(
@@ -73,8 +73,8 @@ internal fun AdminMapDispatchDialogV2(
                 )
                 Text(
                     text = "INCIDENT #$incidentId • ROUTE PREVIEW",
-                    color = AmberWarning,
-                    fontSize = 9.sp,
+                    color = AgapStatus.warning,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 0.6.sp
                 )
@@ -95,20 +95,20 @@ internal fun AdminMapDispatchDialogV2(
                         CircularProgressIndicator(
                             modifier = Modifier.size(19.dp),
                             strokeWidth = 2.dp,
-                            color = AmberWarning
+                            color = AgapStatus.warning
                         )
                         Spacer(Modifier.width(AgapSpacing.md))
                         Column {
                             Text(
                                 text = "CHECKING AVAILABLE UNITS",
                                 color = MapText,
-                                fontSize = 9.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Black
                             )
                             Text(
                                 text = "Busy, offline and incompatible units are excluded",
                                 color = MapTextMuted,
-                                fontSize = 8.5.sp
+                                fontSize = 11.sp
                             )
                         }
                     }
@@ -120,13 +120,13 @@ internal fun AdminMapDispatchDialogV2(
                     Text(
                         text = "Units already assigned, offline, or incompatible with this emergency are hidden.",
                         color = MapTextMuted,
-                        fontSize = 8.5.sp
+                        fontSize = 11.sp
                     )
                 } else {
                     Text(
                         text = "Only eligible IDLE units are shown. Tap one to preview its shortest road path.",
                         color = MapTextMuted,
-                        fontSize = 10.sp
+                        fontSize = 11.sp
                     )
 
                     LazyColumn(
@@ -182,7 +182,7 @@ internal fun AdminMapDispatchDialogV2(
                                                 Icons.Outlined.Group
                                             },
                                             contentDescription = null,
-                                            tint = if (selected) AmberWarning else BlueMedical,
+                                            tint = if (selected) AgapStatus.warning else AgapStatus.info,
                                             modifier = Modifier.size(17.dp)
                                         )
                                     }
@@ -193,7 +193,7 @@ internal fun AdminMapDispatchDialogV2(
                                         Text(
                                             text = responder.unitCallsign,
                                             color = MapText,
-                                            fontSize = 11.sp,
+                                            fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -201,15 +201,15 @@ internal fun AdminMapDispatchDialogV2(
                                         Text(
                                             text = "Agency #${responder.agencyId} • $normalizedStatus",
                                             color = MapTextMuted,
-                                            fontSize = 8.5.sp
+                                            fontSize = 11.sp
                                         )
                                     }
 
                                     if (selected) {
                                         Text(
                                             text = "PREVIEWING",
-                                            color = AmberWarning,
-                                            fontSize = 8.sp,
+                                            color = AgapStatus.warning,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Black
                                         )
                                     }
@@ -237,20 +237,20 @@ internal fun AdminMapDispatchDialogV2(
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(20.dp),
                                     strokeWidth = 2.dp,
-                                    color = AmberWarning
+                                    color = AgapStatus.warning
                                 )
                                 Spacer(Modifier.width(AgapSpacing.md))
                                 Column {
                                     Text(
                                         text = "CALCULATING SHORTEST ROAD PATH",
                                         color = MapText,
-                                        fontSize = 9.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Black
                                     )
                                     Text(
                                         text = "Using downloaded routing graph; corridor fallback only if the package is missing",
                                         color = MapTextMuted,
-                                        fontSize = 8.5.sp
+                                        fontSize = 11.sp
                                     )
                                 }
                             } else if (route != null) {
@@ -261,7 +261,7 @@ internal fun AdminMapDispatchDialogV2(
                                         Icons.Outlined.WarningAmber
                                     },
                                     contentDescription = null,
-                                    tint = if (route.isRoadRoute) AmberWarning else RedPrimary,
+                                    tint = if (route.isRoadRoute) AgapStatus.warning else AgapStatus.action,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(Modifier.width(AgapSpacing.md))
@@ -273,7 +273,7 @@ internal fun AdminMapDispatchDialogV2(
                                             "DIRECT FALLBACK • ${formatRouteDistance(route.distanceMeters)}"
                                         },
                                         color = MapText,
-                                        fontSize = 9.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Black
                                     )
                                     Text(
@@ -283,14 +283,14 @@ internal fun AdminMapDispatchDialogV2(
                                             route.message ?: "Road routing data unavailable"
                                         },
                                         color = MapTextMuted,
-                                        fontSize = 8.5.sp
+                                        fontSize = 11.sp
                                     )
                                 }
                             } else {
                                 Text(
                                     text = "This unit has no usable GPS position for route preview.",
                                     color = MapTextMuted,
-                                    fontSize = 9.sp
+                                    fontSize = 11.sp
                                 )
                             }
                         }
@@ -324,7 +324,7 @@ internal fun AdminMapDispatchDialogV2(
                     } else {
                         "DISPATCH"
                     },
-                    fontSize = 9.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Black
                 )
             }

@@ -51,8 +51,8 @@ import com.travelingsalesman.agap.ui.theme.AgapStatus
 import com.travelingsalesman.agap.ui.theme.AmberWarning
 import com.travelingsalesman.agap.ui.theme.BlueMedical
 import com.travelingsalesman.agap.ui.theme.EmergencyType
-import com.travelingsalesman.agap.ui.theme.GreenOnline
 import com.travelingsalesman.agap.ui.theme.RedPrimary
+import com.travelingsalesman.agap.ui.theme.textColorForAccent
 import java.util.Locale
 
 @Composable
@@ -78,9 +78,9 @@ internal fun SelectedIncidentCardV2(
 ) {
     val emergencyType = EmergencyType.fromCode(incident.emergencyType)
     val accent = if (incident.status.equals("RESOLVED", ignoreCase = true)) {
-        GreenOnline
+        AgapStatus.success
     } else {
-        emergencyType.color
+        textColorForAccent(emergencyType.color)
     }
 
     val distance = distanceText(
@@ -189,7 +189,7 @@ internal fun SelectedIncidentCardV2(
                         },
                         color = MapTextMuted,
                         fontSize = 11.sp,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     CommandStatusPill(status = incident.status)

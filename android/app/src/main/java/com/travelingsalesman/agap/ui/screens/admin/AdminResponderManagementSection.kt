@@ -54,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,8 +66,11 @@ import com.travelingsalesman.agap.data.remote.dto.normalizeResponderStatusValue
 import com.travelingsalesman.agap.ui.map.MapCameraAction
 import com.travelingsalesman.agap.ui.map.MapCameraCommand
 import com.travelingsalesman.agap.ui.map.OsmdroidMapView
+import com.travelingsalesman.agap.ui.theme.AgapButtonColors
+import com.travelingsalesman.agap.ui.theme.agapFieldColors
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
+import com.travelingsalesman.agap.ui.theme.AgapStatus
 import com.travelingsalesman.agap.ui.theme.PaletteOrangeDark
 import com.travelingsalesman.agap.ui.theme.RedPrimary
 import com.travelingsalesman.agap.ui.theme.glassCard
@@ -242,13 +246,14 @@ internal fun ResponderUnitCard(
 
                 Spacer(Modifier.width(12.dp))
 
+                val largeText = LocalDensity.current.fontScale > 1.3f
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = unit.unitCallsign,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(3.dp))
@@ -256,13 +261,19 @@ internal fun ResponderUnitCard(
                         text = agency?.let { "${it.code} • ${it.name}" } ?: "Agency #${unit.agencyId}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 5,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (largeText) {
+                        Spacer(Modifier.height(AgapSpacing.xs))
+                        StatusPill(normalizedStatus, statusColor)
+                    }
                 }
 
-                Spacer(Modifier.width(AgapSpacing.sm))
-                StatusPill(normalizedStatus, statusColor)
+                if (!largeText) {
+                    Spacer(Modifier.width(AgapSpacing.sm))
+                    StatusPill(normalizedStatus, statusColor)
+                }
             }
         }
     }
@@ -333,12 +344,12 @@ internal fun ResponderUnitDetailsContent(
         }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
-                OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f).height(46.dp), shape = AgapShape.md) {
+                OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f).heightIn(min = 46.dp), shape = AgapShape.md, colors = AgapButtonColors.outlined) {
                     Icon(Icons.Outlined.Edit, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(6.dp)); Text("EDIT", fontWeight = FontWeight.Bold)
                 }
                 OutlinedButton(
-                    onClick = onDelete, modifier = Modifier.weight(1f).height(46.dp), shape = AgapShape.md,
-                    border = BorderStroke(1.dp, RedPrimary.copy(alpha = 0.65f)), colors = ButtonDefaults.outlinedButtonColors(contentColor = RedPrimary)
+                    onClick = onDelete, modifier = Modifier.weight(1f).heightIn(min = 46.dp), shape = AgapShape.md,
+                    border = BorderStroke(1.dp, RedPrimary.copy(alpha = 0.65f)), colors = ButtonDefaults.outlinedButtonColors(contentColor = AgapStatus.action)
                 ) {
                     Icon(Icons.Outlined.Delete, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(6.dp)); Text("DELETE", fontWeight = FontWeight.Bold)
                 }
@@ -401,7 +412,7 @@ internal fun ResponderEditorDialog(
                             Icon(
                                 imageVector = Icons.Outlined.WarningAmber,
                                 contentDescription = null,
-                                tint = PaletteOrangeDark,
+                                tint = AgapStatus.warning,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(8.dp))
@@ -422,7 +433,8 @@ internal fun ResponderEditorDialog(
                     placeholder = { Text("e.g. DRRMO-ALPHA-1") },
                     singleLine = true,
                     shape = AgapShape.md,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    colors = agapFieldColors()
                 )
 
                 if (agencies.isNotEmpty()) {
@@ -467,7 +479,8 @@ internal fun ResponderEditorDialog(
                     supportingText = { Text("Leave blank to let AGAP generate one.") },
                     singleLine = true,
                     shape = AgapShape.md,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done)
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    colors = agapFieldColors()
                 )
 
                 if (isEditing) {

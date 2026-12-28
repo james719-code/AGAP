@@ -85,7 +85,6 @@ import com.travelingsalesman.agap.ui.theme.AgapStatus
 import com.travelingsalesman.agap.ui.theme.AmberWarning
 import com.travelingsalesman.agap.ui.theme.BlueMedical
 import com.travelingsalesman.agap.ui.theme.GreenOnline
-import com.travelingsalesman.agap.ui.theme.GreenResolved
 import com.travelingsalesman.agap.ui.theme.RedPrimary
 import com.travelingsalesman.agap.ui.theme.glassCard
 import java.text.SimpleDateFormat
@@ -149,7 +148,7 @@ fun IncidentListScreen(
             ) {
                 LinearProgressIndicator(
                     modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.primary,
+                    color = AgapStatus.action,
                     trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
                 )
             }
@@ -179,7 +178,7 @@ fun IncidentListScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         TextButton(onClick = viewModel::refreshRemoteIncidents) {
-                            Text("Refresh", color = MaterialTheme.colorScheme.primary)
+                            Text("Refresh", color = AgapStatus.action)
                         }
                     }
                 }
@@ -381,7 +380,7 @@ private fun IncidentOperationsSummary(
                     Text(
                         text = if (isRefreshing) "SYNCING" else "LIVE",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (isRefreshing) AmberWarning else GreenOnline,
+                        color = if (isRefreshing) AgapStatus.warning else AgapStatus.success,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.5.sp
                     )
@@ -401,7 +400,7 @@ private fun IncidentOperationsSummary(
                 value = needsActionCount,
                 subtitle = "Needs review",
                 icon = Icons.Outlined.WarningAmber,
-                accent = RedPrimary
+                accent = AgapStatus.action
             )
             IncidentMetric(
                 modifier = Modifier.weight(1f),
@@ -409,7 +408,7 @@ private fun IncidentOperationsSummary(
                 value = activeResponseCount,
                 subtitle = "Responding",
                 icon = Icons.Outlined.LocalShipping,
-                accent = AmberWarning
+                accent = AgapStatus.warning
             )
             IncidentMetric(
                 modifier = Modifier.weight(1f),
@@ -417,7 +416,7 @@ private fun IncidentOperationsSummary(
                 value = resolvedCount,
                 subtitle = "$totalCount total",
                 icon = Icons.Outlined.CheckCircle,
-                accent = GreenResolved
+                accent = AgapStatus.success
             )
         }
     }
@@ -561,7 +560,7 @@ private fun IncidentSearchAndFilter(
                         imageVector = Icons.Outlined.FilterList,
                         contentDescription = "Show filters",
                         tint = if (showAdvancedFilters || activeFilterCount > 0) {
-                            RedPrimary
+                            AgapStatus.action
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         }
@@ -579,7 +578,7 @@ private fun IncidentSearchAndFilter(
                             Text(
                                 text = activeFilterCount.toString(),
                                 color = Color.White,
-                                fontSize = 9.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -688,7 +687,7 @@ private fun AdvancedIncidentFilters(
                 TextButton(onClick = onClearAll) {
                     Text(
                         text = "CLEAR",
-                        color = RedPrimary,
+                        color = AgapStatus.action,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -802,7 +801,7 @@ private fun IncidentSectionHeader(
             TextButton(onClick = onClearFilters) {
                 Text(
                     text = "RESET",
-                    color = RedPrimary,
+                    color = AgapStatus.action,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -865,14 +864,14 @@ private fun IncidentLoadMoreCard(
                 Text(
                     text = "Load more",
                     style = MaterialTheme.typography.labelLarge,
-                    color = RedPrimary,
+                    color = AgapStatus.action,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp
                 )
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = RedPrimary,
+                    tint = AgapStatus.action,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -891,7 +890,7 @@ private fun InitialFeedLoadingState() {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator(
-                color = RedPrimary,
+                color = AgapStatus.action,
                 strokeWidth = 2.5.dp
             )
             Spacer(modifier = Modifier.height(AgapSpacing.lg))
@@ -933,7 +932,7 @@ private fun EmptyIncidentState(
             Icon(
                 imageVector = if (hasFilters) Icons.Outlined.Search else Icons.Outlined.CheckCircle,
                 contentDescription = null,
-                tint = if (hasFilters) BlueMedical else GreenResolved,
+                tint = if (hasFilters) AgapStatus.info else AgapStatus.success,
                 modifier = Modifier.size(27.dp)
             )
         }
@@ -961,7 +960,7 @@ private fun EmptyIncidentState(
             TextButton(onClick = onClearFilters) {
                 Text(
                     text = "Clear filters",
-                    color = RedPrimary,
+                    color = AgapStatus.action,
                     fontWeight = FontWeight.Bold
                 )
             }
