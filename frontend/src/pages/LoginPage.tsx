@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowLeft, ArrowRight, Eye, EyeOff, Lock, MapPin, Radio,
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/context/AuthContext';
-import agapLogo from '../assets/logos/logo-name-nobg.png';
+import agapLogo from '../assets/logos/agap-wordmark-on-dark.svg';
 import camsurMap from '@/assets/maps/camsur.svg';
 
 export const LoginPage: React.FC = () => {
@@ -53,9 +53,9 @@ export const LoginPage: React.FC = () => {
           <Link
             to="/"
             aria-label="AGAP home"
-            className="flex min-h-11 items-center rounded-xl p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-safe:active:scale-95 motion-safe:transition-transform motion-reduce:transition-none"
+            className="-ml-1 flex min-h-11 items-center rounded-xl p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-safe:active:scale-95 motion-safe:transition-transform motion-reduce:transition-none"
           >
-            <span className="rounded-lg bg-white px-3 py-2"><img src={agapLogo} alt="AGAP" className="h-6 w-auto object-contain sm:h-7" /></span>
+            <img src={agapLogo} alt="AGAP" className="h-6 w-auto sm:h-7" />
           </Link>
 
           <Link

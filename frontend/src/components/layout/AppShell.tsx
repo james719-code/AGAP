@@ -45,8 +45,9 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { SettingsModal } from '@/components/settings/SettingsModal';
-import agapLogo from '../../assets/logos/logo-name-nobg.png';
-import agapEmblem from '../../assets/logos/app_icon_foreground.png';
+import agapLogo from '../../assets/logos/agap-wordmark.svg';
+import agapLogoOnDark from '../../assets/logos/agap-wordmark-on-dark.svg';
+import agapShieldOnDark from '../../assets/logos/agap-shield-on-dark.svg';
 
 const navigationGroups = [
   {
@@ -350,8 +351,8 @@ export const AppShellContent: React.FC = () => {
         Skip to main content
       </a>
       <aside className="workspace-rail sticky top-0 hidden h-dvh w-[5.25rem] shrink-0 flex-col items-center lg:flex">
-        <Link to="/dashboard" aria-label="AGAP Command Center overview" className="mt-3 grid size-12 place-items-center rounded-2xl bg-white shadow-[0_8px_20px_-10px_#000]">
-          <img src={agapEmblem} alt="" className="size-9 object-contain" />
+        <Link to="/dashboard" aria-label="AGAP Command Center overview" className="mt-3 grid size-12 place-items-center rounded-2xl">
+          <img src={agapShieldOnDark} alt="" className="size-12" />
         </Link>
         <div className="rail-scroll mt-4 w-full flex-1 overflow-y-auto px-2 pb-3">
           <WorkspaceNavigation variant="rail" />
@@ -377,8 +378,8 @@ export const AppShellContent: React.FC = () => {
           >
             <Menu className="size-5" />
           </Button>
-          <Link to="/dashboard" aria-label="AGAP Command Center overview" className="flex shrink-0 items-center gap-2.5 rounded-sm lg:hidden">
-            <span className="grid h-9 place-items-center rounded-lg bg-white px-2 ring-1 ring-border"><img src={agapLogo} alt="" className="h-5 w-auto object-contain" /></span>
+          <Link to="/dashboard" aria-label="AGAP Command Center overview" className="flex h-9 shrink-0 items-center rounded-sm lg:hidden">
+            <img src={theme === 'dark' ? agapLogoOnDark : agapLogo} alt="" className="h-5 w-auto" />
           </Link>
           <div className="hidden min-w-0 items-center gap-2 text-[0.8125rem] text-muted-foreground lg:flex">
             <span className="font-bold tracking-tight text-foreground">AGAP <span className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-primary">Ops</span></span>

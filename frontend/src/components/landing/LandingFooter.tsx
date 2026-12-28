@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import agapLogo from '@/assets/landing/agap-wordmark.webp';
+import agapLogo from '@/assets/logos/agap-wordmark.svg';
 import teamLogo from '@/assets/landing/traveling-salesman.webp';
 import { NAV_ITEMS } from './navigation';
 

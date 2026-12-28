@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import agapLogo from '@/assets/landing/agap-wordmark.webp';
+import agapLogo from '@/assets/logos/agap-wordmark.svg';
 import { requestLink } from './contact';
 import { NAV_ITEMS } from './navigation';
 

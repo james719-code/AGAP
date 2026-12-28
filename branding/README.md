@@ -4,7 +4,7 @@ Reusable independent AGAP project identity and visual assets for presentations, 
 
 ## Identity
 
-AGAP — Accelerated Geolocation-based Assistance and Protection. The multicolor wordmark and shield are the primary marks. Keep their original colors and proportions; use the horizontal transparent wordmark on light surfaces. The shield works as the app icon or a compact emblem.
+AGAP — Accelerated Geolocation-based Assistance and Protection. The multicolor wordmark and shield are the primary marks. Keep their original colors and proportions. Use `logos/agap-wordmark.svg` on light surfaces. On dark surfaces use `logos/agap-wordmark-on-dark.svg`, which has the brighter teal and green of the Android app's wordmark. Both are transparent and need no box behind them. The shield works as the app icon or a compact emblem. Use `logos/agap-shield.svg` on light surfaces and `logos/agap-shield-on-dark.svg`, which has a white outline instead of navy, on dark ones. The favicon is the same drawing and changes its outline by itself in a dark browser.
 
 | Color | Hex | Role |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ AGAP — Accelerated Geolocation-based Assistance and Protection. The multicolor
 | Muted ink | `#546760` | Supporting text |
 | Rule | `#DDE3DF` | Dividers and boundaries |
 
-The original wordmark has its own multicolored artwork, including olive. Keep the logo intact rather than recoloring it with the interface palette. Color values follow `frontend/src/index.css` and Android's `ui/theme/Color.kt`.
+The original wordmark has its own multicolored artwork, including olive. Keep the logo intact rather than recoloring it with the interface palette. Color values follow `frontend/src/index.css` and Android's `ui/theme/Color.kt`. Interfaces use flat colors, without gradients or colored glows, so emergency screens stay clear.
 
 The current website specifies Plus Jakarta Sans/Inter and Android uses native sans-serif. For offline video and media, the repository's bundled LT Superior family is provided under `fonts/`, with its OFL license.
 
@@ -25,7 +25,7 @@ The current website specifies Plus Jakarta Sans/Inter and Android uses native sa
 
 | Folder | Contents |
 | --- | --- |
-| [logos](logos/) | Horizontal wordmark, shield, square logo variants and favicon |
+| [logos](logos/) | Horizontal wordmark and shield (SVG for light and dark surfaces, and PNG), square logo variants and favicon |
 | [Modern pixel art](illustrations/modern/) | Original character atlases; seven frame-by-frame story sprite sheets; city and command-room backgrounds; hand and phone inserts |
 | [Legacy archive](illustrations/archive/) | Previous campaign artwork, retained for historical reference only; not part of the independent identity |
 | [product](product/) | Citizen SOS screen and Command Center demo screenshots; legacy device mockups and blank frames |
