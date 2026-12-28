@@ -28,6 +28,7 @@ For a high-level project overview and repository layout, see the [root README](.
 
 - [LoRa + Bluetooth Mesh Feasibility](research/lora-bluetooth-mesh-research.md) — optional long-distance LoRa bridge research (untested prototype scope).
 - [LoRa Hardware Procurement (PH)](research/lora-hardware-procurement-ph.md) — Philippine peso listing snapshots and BOM options for LoRa bridge trials.
+- [Mesh Encryption](research/mesh-encryption-research.md) — design for signed replies, a locked LoRa link and sealed SOS packets (not built).
 - [LoRa Bridge Hardware Plan](../plan/README.md) — staged build plan, 3D board connections, and draft custom PCB schematic (unbuilt).
 
 ## Component Documentation

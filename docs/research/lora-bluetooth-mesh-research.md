@@ -143,7 +143,7 @@ We have not verified product-specific NTC conformity or an applicable final powe
 Use the ESP32-S3's native Bluetooth LE client/server capability [13] and an SX1262-capable radio driver. The ESP-IDF NimBLE stack is an appropriate candidate; validate library versions and the selected board support package before implementation. Firmware should have separate BLE, LoRa and durable-queue responsibilities behind a shared ingress validator.
 
 1. Discover and connect to approved AGAP BLE peers and expose the compatible GATT receive service. Because normal AGAP prefers Nearby Connections and uses GATT as fallback, test actual bridge peer selection rather than assuming discovery alone is enough.
-2. Receive and validate the compact AGAP bytes against the current codec and protocol test vectors. Negotiate sufficient GATT MTU for extended packets, including the maximum 54-byte frame.
+2. Receive and validate the compact AGAP bytes against the current codec and protocol test vectors. Negotiate sufficient GATT MTU for extended packets, including the maximum 54-byte frame. If packets are encrypted, allow at least 87 bytes ([encryption research](mesh-encryption-research.md)).
 3. Persist accepted work before returning custody acknowledgement. Use stable bridge identity, bounded storage, retry limits, and power-loss-safe queue recovery.
 4. Send only permitted emergency/status traffic across an authenticated, encrypted bridge transport. A radio TX completion indicates transmission, not receipt. Receiving firmware must validate authenticity and persist or confirm already-held data before sending its custody confirmation.
 5. At the other bridge, transfer the preserved logical packet back to authorized AGAP peers over GATT. Pass it into the existing Android receive/persistence path, with appropriate bridge attribution.
@@ -164,6 +164,8 @@ Use the ESP32-S3's native Bluetooth LE client/server capability [13] and an SX12
 ### Security and privacy — production blocker
 
 The AGAP v2 codec's CRC is an error check, not encryption or proof of reporter identity. Increasing radio range also enlarges the area in which transmitted location data can be received. The origin identifier in extended packets introduces additional privacy considerations. Role-based UI visibility is not radio confidentiality.
+
+**Encryption update (28 December 2026):** the [mesh encryption research](mesh-encryption-research.md) proposes a design for the points below. It is not built.
 
 - Restrict initial tests to consented, synthetic incidents and approved equipment. Do not transmit real victim locations during an experimental field test.
 - Define bridge provisioning, device trust, authorization, authenticated encryption, replay protection and key lifecycle using reviewed cryptographic libraries; do not invent cryptography or assume the LoRa physical layer provides it.
