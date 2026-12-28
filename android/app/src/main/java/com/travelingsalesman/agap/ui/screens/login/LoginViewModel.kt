@@ -28,6 +28,12 @@ data class LoginUiState(
     val loginSuccessRole: String? = null
 )
 
+/**
+ * The sign-in page's state outlives the session. Anything left in it would be filled in again after
+ * signing out, so the next person holding the phone could sign in or reveal the password.
+ */
+internal fun LoginUiState.afterSignIn(role: String) = LoginUiState(loginSuccessRole = role)
+
 @HiltViewModel
 class LoginViewModel @Inject constructor(
     private val loginUseCase: LoginUseCase,
@@ -82,12 +88,7 @@ class LoginViewModel @Inject constructor(
                     // catalog, incidents and routing metadata are cached before a
                     // later outage instead of waiting for the 15-minute worker.
                     SyncWorker.enqueueEventDrivenSync(appContext)
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            loginSuccessRole = result.data.user.role
-                        )
-                    }
+                    _uiState.update { it.afterSignIn(result.data.user.role) }
                 }
                 is Result.Error -> {
                     _uiState.update {

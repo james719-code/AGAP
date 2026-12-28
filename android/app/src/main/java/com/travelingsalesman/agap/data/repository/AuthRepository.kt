@@ -412,6 +412,8 @@ class AuthRepositoryImpl @Inject constructor(
             userProfileRepository.clearUser(it)
             database.dispatchDao().deleteDispatchesForOwner(it, MY_ASSIGNMENTS_SCOPE)
         }
+        // The next person who signs in on this phone must not see them, or a number for them on the bell.
+        database.notificationDao().clearAll()
         // Login requires the network. Never leave the app stranded behind the
         // FORCE_BLE_MESH network gate after the authenticated session ends.
         serverConfigManager.resetBleOnlyToAuto(reason = "logout")

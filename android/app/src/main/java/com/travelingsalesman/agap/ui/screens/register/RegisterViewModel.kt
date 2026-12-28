@@ -36,6 +36,17 @@ data class RegisterUiState(
     val registerSuccessRole: String? = null
 )
 
+/** Keeps nothing the person typed, for the same reason as on the sign-in page. */
+internal fun RegisterUiState.afterRegistration(role: String) = copy(
+    username = "",
+    name = "",
+    phoneNumber = "",
+    password = "",
+    confirmPassword = "",
+    isLoading = false,
+    registerSuccessRole = role
+)
+
 @HiltViewModel
 class RegisterViewModel @Inject constructor(
     private val registerUseCase: RegisterUseCase,
@@ -191,12 +202,7 @@ class RegisterViewModel @Inject constructor(
 
             when (result) {
                 is Result.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            registerSuccessRole = result.data.user.role
-                        )
-                    }
+                    _uiState.update { it.afterRegistration(result.data.user.role) }
                 }
                 is Result.Error -> {
                     _uiState.update {

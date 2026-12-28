@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -78,6 +79,14 @@ class ResponderTelemetryService : Service() {
                 if (!isActive) break
                 uploadLatestLocation(location)
             }
+        }
+
+        serviceScope.launch {
+            // It must not wait for the next movement: after a sign-out nobody's position is shared, and
+            // the position of the next person must never go to this unit.
+            val owner = authRepository.userId.first()
+            authRepository.userId.first { it == null || it != owner }
+            stopSelf()
         }
 
         startForegroundServiceNotification()
