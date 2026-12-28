@@ -9,10 +9,15 @@
 - Terracotta is the action color. Use `MaterialTheme.colorScheme.primary` and
   `onPrimary` together for buttons, selection, and navigation. Do not introduce
   a separate accent for each screen or use gradients and colored outer glows.
+- `primary` is a fill. In the dark theme it is too dark to read as text. Use
+  `AgapStatus.action` for terracotta text, icons, and links, `AgapButtonColors`
+  for text and outlined buttons, and `agapFieldColors()` for labeled fields.
 - Teal communicates relay/information, amber communicates waiting/warnings,
   and green communicates readiness/completion. Use `AgapStatus.info`,
   `.warning`, and `.success` for status text; these follow AGAP's selected
-  theme. Emergency category colors remain defined by `EmergencyType`.
+  theme. Fixed colors such as `GreenOnline` and `AmberWarning` are only for
+  fills with white text. Emergency category colors remain defined by
+  `EmergencyType`; for text in such a color, use `textColorForAccent()`.
 - Light surfaces use deep evergreen text on a mineral canvas with white cards.
   Dark surfaces use a matching evergreen-charcoal palette with stronger secondary
   text contrast. All Material container,
@@ -81,6 +86,27 @@ exception before adding one.
   colors belong to the theme, not individual screens.
 - Typography uses Android's built-in sans-serif family so first launch and
   offline use do not depend on a font download. Prefer the shared text styles.
+- Check pages at text size 1.5. Text in a fixed-size place, such as a badge or
+  navigation label, uses `LimitTextSize` so it is not cut off. Never limit the
+  lines of a message that one tap sends.
+- Every map shows the OpenStreetMap credit, because its license requires it. Use
+  `creditAlignment` to put it where nothing on the page covers it.
+- Everything around an SOS must fit a 360 x 640 dp phone. The countdown and the type
+  picker also fit a phone held sideways, because they can open over any page.
+  Their buttons take their full size first and the rest shares what is left.
+  `SmallScreenUiTest` checks this. Pages with the SOS dial stay upright on phones
+  (`KeepUprightOnPhones`), because the dial does not fit sideways.
+- A switch or check box belongs to its whole row: put `toggleable` on the row and
+  `onCheckedChange = null` on the switch. A screen reader then says what it is for.
+- Show codes from the server with `readableCode`, so "EN_ROUTE" reads "En route".
+- A step that nobody can undo, or that reaches everyone, asks first with
+  `ConfirmationDialog`. Examples are closing an incident, ending a task, sending or
+  stopping a broadcast, and deleting an SOS that still waits to be passed on. The
+  question says what happens and to whom, and its button names the step instead of
+  saying "OK". The shared questions are in `ClosingQuestions.kt`. Sending an SOS never
+  asks: the drag and the countdown protect it.
+- Give buttons `heightIn(min = ...)` instead of a fixed height, so that large text is
+  not cut off.
 - Keep home status labels readable, put the emergency selector first, and use
   sentence case for navigation and primary actions.
 - Connection settings use a dismissible Material bottom sheet. Detailed relay

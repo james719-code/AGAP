@@ -80,3 +80,4 @@ When an Admin or Responder resolves an incident on the online dashboard:
 2. **WebSocket Push**: Active online Responder devices receive an instant status push notification.
 3. **Offline BLE Quench**: Online Responder Android devices emit a 13-byte `STATUS RESOLVED` BLE broadcast packet.
 4. **Terminal Suppression**: Nearby offline mesh nodes receive the `STATUS RESOLVED` packet, update local tombstones, and quench active SOS forwarding for that transport token.
+5. **Without a WebSocket**: The hosted API has none. There the Android app's background sync also fetches broadcasts and notifications, so on any page a citizen learns that a unit was sent or that the status changed, and the people of a unit learn about their new task. It asks for them at most once a minute while the app is open, and about every 15 minutes when it is closed. A broadcast that the server no longer lists has ended.
