@@ -1,6 +1,7 @@
 import { hash } from './auth.mjs';
 import { activeDispatches, citizenIncidentScope, deny, isAdmin, isCitizen, ownUnit, requireIncidentAssignment, requireUnit } from './access.mjs';
 import { audit } from './registries.mjs';
+import { sqlPhones } from './push.mjs';
 import {
   HttpError, first, id, json, marks, noContent, now, number, oneOf, pageNumber,
   query, readBody, requireRow, rows, string, withBooleans,
@@ -164,7 +165,7 @@ async function updateStatus(db, request, user, current) {
   return result();
 }
 
-async function dispatch(db, request, user, current) {
+async function dispatch(db, request, user, current, push) {
   const unitId = id((await readBody(request)).unit_id);
   await requireUnit(db, user, unitId);
   const unit = requireRow(await first(db, `SELECT u.*, a.type AS agency_type, a.is_active
@@ -173,7 +174,7 @@ async function dispatch(db, request, user, current) {
     throw new HttpError(409, 'This agency cannot respond to this incident type');
   }
   const timestamp = now();
-  const [created, selected] = await db.batch([
+  const results = await db.batch([
     { sql: `INSERT INTO incident_dispatches (incident_id, unit_id, dispatched_by, dispatched_at)
         SELECT i.id, u.id, ?, ? FROM incidents i JOIN rescue_units u ON u.id = ?
         JOIN agencies a ON a.id = u.agency_id WHERE i.id = ? AND i.status NOT IN (${terminal})
@@ -197,10 +198,13 @@ async function dispatch(db, request, user, current) {
       SELECT p.id, d.incident_id, 'DISPATCH_ASSIGNMENT', ? FROM incident_dispatches d
       JOIN rescue_units u ON u.id = d.unit_id JOIN users p ON p.id = u.user_id OR p.id IN (
         SELECT responder_id FROM rescue_unit_members WHERE rescue_unit_id = u.id AND removed_at IS NULL)
-      WHERE d.incident_id = ? AND d.unit_id = ? AND d.dispatched_at = ? AND p.account_status = 'APPROVED'`,
+      WHERE d.incident_id = ? AND d.unit_id = ? AND d.dispatched_at = ? AND p.account_status = 'APPROVED'
+      RETURNING id, user_id, incident_id, type, payload, sent_at`,
       args: [unitAssignedText(unit.unit_code, current.id), current.id, unitId, timestamp] },
   ], 'write');
+  const [created, selected] = results;
   if (!created.rowsAffected) throw new HttpError(409, 'Incident is closed or the unit is no longer available');
+  await push?.send(results.at(-1).rows, sqlPhones(db));
   return json(selected.rows[0], 201);
 }
 
@@ -267,7 +271,7 @@ async function messages(db, request, user, incidentId) {
   return json(requireRow(selected.rows[0], 'Active catalog entry not found'), inserted.rowsAffected ? 201 : 200);
 }
 
-export async function incidentRoute(path, request, db, user, params) {
+export async function incidentRoute(path, request, db, user, params, push) {
   const method = request.method;
   if (path === '/incidents') {
     if (method === 'GET') return list(db, params, user);
@@ -305,7 +309,7 @@ export async function incidentRoute(path, request, db, user, params) {
   switch (match[2]) {
     case undefined: if (method === 'GET') return json(incident(current)); break;
     case 'status': if (method === 'PUT') return updateStatus(db, request, user, current); break;
-    case 'dispatch': if (method === 'POST') return dispatch(db, request, user, current); break;
+    case 'dispatch': if (method === 'POST') return dispatch(db, request, user, current, push); break;
     case 'status-history':
       if (method === 'GET') return json(await rows(db, 'SELECT * FROM incident_status_history WHERE incident_id = ? ORDER BY created_at, id', [incidentId]));
       break;

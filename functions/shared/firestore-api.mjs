@@ -5,10 +5,11 @@ import { firestoreAccounts, firestoreDirectory, firestoreRegistry } from './fire
 import { firestoreIncidents, firestoreUnits, unitView } from './firestore-incidents.mjs';
 import { firestoreMobile } from './firestore-mobile.mjs';
 import { firestoreCheckIns, runFirestoreCheckIns } from './firestore-check-ins.mjs';
+import { firestorePushRoute } from './firestore-push.mjs';
 import { workerPath, workerRoute } from './check-ins.mjs';
 import { HttpError, id, json, now } from './http.mjs';
 
-export function createFirestoreApi({ getStore, verifyPassword, hashPassword, routingPackage, ...options }) {
+export function createFirestoreApi({ getStore, verifyPassword, hashPassword, routingPackage, push = null, ...options }) {
   return createHttpHandler(async (request, url, pathname) => {
     const start = Date.now();
     const db = await getStore();
@@ -40,8 +41,9 @@ export function createFirestoreApi({ getStore, verifyPassword, hashPassword, rou
     if (path === '/system/db/tables' && request.method === 'GET') {
       return json({ tables: await Promise.all(dashboardTables.map(async (name) => ({ name, count: await db.count(name) }))) });
     }
-    for (const handler of [firestoreMobile, firestoreCheckIns, firestoreAccounts, firestoreRegistry, firestoreDirectory, firestoreIncidents, firestoreUnits]) {
-      const response = await handler(path, request, db, user, url.searchParams);
+    for (const handler of [firestoreMobile, firestoreCheckIns, firestorePushRoute, firestoreAccounts, firestoreRegistry, firestoreDirectory,
+      firestoreIncidents, firestoreUnits]) {
+      const response = await handler(path, request, db, user, url.searchParams, push);
       if (response) return response;
     }
     throw new HttpError(404, 'Endpoint not found');

@@ -5,6 +5,7 @@ import { incidentRoute, unitRoute } from './incidents.mjs';
 import { accountRoute, directoryRoute, registryRoute } from './registries.mjs';
 import { authorizeRoute, isCitizen } from './access.mjs';
 import { mobileRoute } from './mobile.mjs';
+import { pushRoute } from './push.mjs';
 import { reportRoute } from './reports.mjs';
 
 export const authPaths = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
@@ -41,6 +42,7 @@ export function timedDatabase(db, timing) {
 export function createApi({
   provider, getDatabase, verifyPassword, hashPassword, origins = '', mounts = noMounts, routingPackage = '',
   databaseType = 'libsql', gatewaySecret = /** @type {string | null} */ (null),
+  push = /** @type {ReturnType<typeof import('./push.mjs').createPush> | null} */ (null),
 }) {
   return createHttpHandler(async (request, url, pathname, timing) => {
     const getTimedDatabase = () => timedDatabase(getDatabase(), timing);
@@ -94,8 +96,8 @@ export function createApi({
         ({ name, count: (await first(db, `SELECT COUNT(*) AS count FROM ${name}`)).count })));
       return json({ tables });
     }
-    for (const handler of [mobileRoute, checkInRoute, accountRoute, registryRoute, directoryRoute, reportRoute, incidentRoute, unitRoute]) {
-      const response = await handler(path, request, db, user, url.searchParams);
+    for (const handler of [mobileRoute, checkInRoute, pushRoute, accountRoute, registryRoute, directoryRoute, reportRoute, incidentRoute, unitRoute]) {
+      const response = await handler(path, request, db, user, url.searchParams, push);
       if (response) return response;
     }
     throw new HttpError(404, 'Endpoint not found');

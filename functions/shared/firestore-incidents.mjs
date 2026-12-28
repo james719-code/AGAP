@@ -2,6 +2,7 @@ import { deny, isAdmin, isCitizen } from './access.mjs';
 import { agencyMatch, date, dispatchTransitions, incident, incidentInput, newIncidentText, transitions, types, unitAssignedText, unitSentText } from './incidents.mjs';
 import { HttpError, id, json, noContent, now, number, oneOf, pageNumber, readBody, requireRow, string, withBooleans } from './http.mjs';
 import { eq } from './firestore-auth.mjs';
+import { firestorePhones } from './firestore-push.mjs';
 import { activeStatuses, ordered } from './firestore-store.mjs';
 
 export const closedStatuses = ['RESOLVED', 'CANCELLED', 'FALSE_ALARM'];
@@ -98,7 +99,7 @@ async function changeStatus(tx, row, status, user, notes, timestamp) {
   await tx.insert('incident_status_history', { incident_id: row.id, status, changed_by: user.id, notes });
 }
 
-async function dispatch(tx, row, unitId, user) {
+async function dispatch(tx, row, unitId, user, tasks) {
   await requireUnit(tx, user, unitId);
   const unit = requireRow(await tx.get('rescue_units', unitId), 'Responder unit not found');
   const agency = await tx.get('agencies', unit.agency_id);
@@ -119,7 +120,7 @@ async function dispatch(tx, row, unitId, user) {
   const members = await tx.list('rescue_unit_members', { where: [eq('rescue_unit_id', unitId), eq('removed_at', null)] });
   for (const person of new Set([unit.user_id, ...members.map((member) => member.responder_id)])) {
     if (person == null || (await tx.get('users', person))?.account_status !== 'APPROVED') continue;
-    await tell(tx, person, row.id, 'DISPATCH_ASSIGNMENT', unitAssignedText(unit.unit_code, row.id));
+    tasks.push(await tell(tx, person, row.id, 'DISPATCH_ASSIGNMENT', unitAssignedText(unit.unit_code, row.id)));
   }
   return json({ ...item, unit_callsign: unit.unit_code, agency_name: agency.name, responder_name: unit.responder_name }, 201);
 }
@@ -180,7 +181,7 @@ async function postMessage(tx, incidentId, body, user) {
   return json(await messageView(tx, row), 201);
 }
 
-export async function firestoreIncidents(path, request, db, user, params) {
+export async function firestoreIncidents(path, request, db, user, params, push) {
   const method = request.method;
   if (path === '/incidents' && method === 'GET') return listIncidents(db, params, user);
   if (path === '/incidents' && method === 'POST') {
@@ -239,9 +240,17 @@ export async function firestoreIncidents(path, request, db, user, params) {
   if ((method === 'POST' && ['dispatch', 'messages'].includes(action) && !dispatchId) ||
       (method === 'PUT' && (['status', 'location'].includes(action) && !dispatchId || action === 'dispatches' && dispatchId))) {
     const body = await readBody(request);
+    if (action === 'dispatch') {
+      let tasks;
+      const response = await db.transaction(async (tx) => {
+        tasks = []; // Firestore may run this more than once.
+        return dispatch(tx, await allowed(tx), id(body.unit_id), user, tasks);
+      });
+      await push?.send(tasks, firestorePhones(db));
+      return response;
+    }
     return db.transaction(async (tx) => {
       const row = await allowed(tx);
-      if (action === 'dispatch') return dispatch(tx, row, id(body.unit_id), user);
       if (action === 'messages') return postMessage(tx, incidentId, body, user);
       if (action === 'dispatches') return changeDispatch(tx, row, id(dispatchId),
         oneOf(body.status, Object.keys(dispatchTransitions), 'dispatch status'), user);

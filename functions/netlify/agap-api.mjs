@@ -1,8 +1,10 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { Firestore } from '@google-cloud/firestore';
 import { compare, hash } from 'bcryptjs';
 import { createFirestoreApi } from '../shared/firestore-api.mjs';
 import { activeFirestoreStore } from '../shared/firestore-store.mjs';
 import { HttpError } from '../shared/http.mjs';
+import { createPush } from '../shared/push.mjs';
 
 let database;
 function getStore() {
@@ -15,9 +17,13 @@ function getStore() {
   return activeFirestoreStore(database);
 }
 
-export default createFirestoreApi({
+const requestContext = new AsyncLocalStorage();
+const api = createFirestoreApi({
   getStore, verifyPassword: compare, hashPassword: hash,
+  push: createPush(process.env.AGAP_FCM_SERVICE_ACCOUNT, { afterResponse: (work) => requestContext.getStore().waitUntil(work) }),
   gatewaySecret: process.env.AGAP_GATEWAY_SECRET ?? '',
   routingPackage: process.env.AGAP_ROUTING_PACKAGE,
   mounts: ['/.netlify/functions/agap-api'],
 });
+
+export default (request, context) => requestContext.run(context, () => api(request));

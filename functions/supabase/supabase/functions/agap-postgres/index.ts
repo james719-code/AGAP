@@ -2,6 +2,9 @@ import pg from 'npm:pg@8.16.3';
 import { compare, hash } from 'npm:bcryptjs@3.0.3';
 import { createApi } from '../_shared/api.mjs';
 import { connectPostgres, postgresFactory } from '../_shared/postgres.mjs';
+import { createPush } from '../_shared/push.mjs';
+
+declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };
 
 const getDatabase = postgresFactory((connection: string) => {
   const url = new URL(connection);
@@ -16,6 +19,7 @@ Deno.serve(createApi({
   gatewaySecret: Deno.env.get('AGAP_GATEWAY_SECRET') ?? '',
   verifyPassword: compare,
   hashPassword: hash,
+  push: createPush(Deno.env.get('AGAP_FCM_SERVICE_ACCOUNT'), { afterResponse: (work) => EdgeRuntime.waitUntil(work) }),
   routingPackage: Deno.env.get('AGAP_ROUTING_PACKAGE'),
   mounts: ['/functions/v1/agap-postgres', '/agap-postgres'],
 }));

@@ -109,7 +109,7 @@ export async function firestoreAuth(path, request, db, { verifyPassword, hashPas
       if (!old || old.refresh_expires_at <= now() || !approved(user) || (old.session_version ?? 0) !== (user.session_version ?? 0)) throw invalid();
       await tx.remove('hosted_sessions', old);
       await tx.insert('hosted_sessions', { ...await privateSession(session, old.user_id, old.refresh_expires_at),
-        session_version: user.session_version ?? 0 });
+        session_version: user.session_version ?? 0, push_installation_id: old.push_installation_id ?? null });
     });
     return json(responseTokens(session));
   }

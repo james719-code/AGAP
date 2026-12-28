@@ -3,7 +3,9 @@ CREATE TABLE IF NOT EXISTS hosted_sessions (
     refresh_hash TEXT NOT NULL UNIQUE,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     access_expires_at TEXT NOT NULL,
-    refresh_expires_at TEXT NOT NULL
+    refresh_expires_at TEXT NOT NULL,
+    -- The phone that Firebase rings for this session. Signing out deletes both.
+    push_installation_id TEXT
 );
 
 CREATE INDEX IF NOT EXISTS hosted_sessions_user ON hosted_sessions(user_id);
