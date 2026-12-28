@@ -1,4 +1,4 @@
-import type { Incident, IncidentStatus } from '@/types/api';
+import type { Incident, IncidentStatus, Notification } from '@/types/api';
 
 export const NEEDS_ASSIGNMENT_STATUSES = new Set<IncidentStatus>(['RECEIVED', 'ACKNOWLEDGED']);
 const RESPONSE_STATUSES = new Set<IncidentStatus>(['DISPATCHED', 'EN_ROUTE', 'ON_SCENE']);
@@ -27,4 +27,14 @@ export function isMissedCheckIn(incident: Pick<Incident, 'description'>): boolea
 export function incidentStatusLabel(status: string): string {
   const label = status.replaceAll('_', ' ').toLowerCase();
   return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+const NOTIFICATION_LABELS: Record<string, string> = {
+  NEW_INCIDENT: 'New distress incident received',
+  DISPATCH_ASSIGNED: 'A responder unit was dispatched',
+};
+
+/** The server's own text says the most. Only it has the real name of a type that an administrator added. */
+export function notificationLabel({ type, payload }: Pick<Notification, 'type' | 'payload'>): string {
+  return payload?.trim() || NOTIFICATION_LABELS[type] || incidentStatusLabel(type);
 }

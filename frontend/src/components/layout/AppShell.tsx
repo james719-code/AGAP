@@ -34,6 +34,7 @@ import { useWebSocket } from '@/context/WebSocketContext';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { audioAlert } from '@/lib/audioAlert';
+import { notificationLabel } from '@/lib/incidentPresentation';
 import {
   DISPATCHER_PREFERENCES_EVENT,
   loadDispatcherPreferences,
@@ -160,21 +161,6 @@ function timeAgo(iso: string): string {
   if (hrs < 24) return `${hrs}h ago`;
   const days = Math.floor(hrs / 24);
   return `${days}d ago`;
-}
-
-function notificationLabel(n: Notification): string {
-  switch (n.type) {
-    case 'NEW_INCIDENT':
-      return 'New distress incident received';
-    case 'INCIDENT_STATUS_UPDATED':
-      return 'Incident status updated';
-    case 'DISPATCH_ASSIGNED':
-      return 'A responder unit was dispatched';
-    case 'RESPONDER_LOCATION_UPDATED':
-      return 'Responder location updated';
-    default:
-      return n.type.replace(/_/g, ' ').toLowerCase();
-  }
 }
 
 export const AppShellContent: React.FC = () => {
@@ -485,8 +471,8 @@ export const AppShellContent: React.FC = () => {
                       >
                         <div className="flex items-start gap-2">
                           {!n.is_read && <span className="h-1.5 w-1.5 rounded-full bg-primary mt-1.5 shrink-0" />}
-                          <div className={`flex-1 ${n.is_read ? 'pl-3.5' : ''}`}>
-                            <div className="text-xs font-medium text-foreground capitalize">
+                          <div className={`min-w-0 flex-1 break-words ${n.is_read ? 'pl-3.5' : ''}`}>
+                            <div className="text-xs font-medium text-foreground">
                               {notificationLabel(n)}
                             </div>
                             {n.incident_id && (

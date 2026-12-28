@@ -86,10 +86,15 @@ export const auditLogs: AuditLog[] = Array.from({ length: 27 }, (_, i) => ({
   old_value: JSON.stringify({ status: 'Preview old value' }), new_value: JSON.stringify({ status: 'Preview new value' }), created_at: ago(10 + i * 33),
 }));
 
-export const notifications: Notification[] = Array.from({ length: 5 }, (_, i) => ({
-  id: 1500 + i, user_id: 9000, incident_id: incidents[i].id,
-  type: ['NEW_INCIDENT', 'DISPATCH_ASSIGNED', 'INCIDENT_STATUS_UPDATED'][i % 3], is_read: i > 1,
-  sent_at: ago(5 + i * 15), payload: 'Synthetic event for preview',
+const notificationExamples: [type: string, payload: string][] = [
+  ['NEW_INCIDENT', 'New medical incident received'],
+  ['NEW_INCIDENT', 'New incident received. Reported type: Sample flood rescue (listed under Disaster).'],
+  ['NEW_INCIDENT', 'New incident received. Reported type: SAMPLE_DELETED_TYPE (listed under Accident).'],
+  ['NEW_INCIDENT', 'New fire incident received'],
+  ['INCIDENT_TYPE_UPDATED', 'Reported type: Sample robbery (listed under Crime).'],
+];
+export const notifications: Notification[] = notificationExamples.map(([type, payload], i) => ({
+  id: 1500 + i, user_id: 9000, incident_id: incidents[i].id, type, payload, is_read: i > 1, sent_at: ago(5 + i * 15),
 }));
 
 export function incidentReports(id: number): IncidentReport[] {

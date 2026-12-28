@@ -7,7 +7,7 @@ const source = await readFile(new URL('../src/lib/incidentPresentation.ts', impo
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2023 },
 });
-const { incidentQueueRank, incidentStatusTone, incidentStatusLabel, isMissedCheckIn, NEEDS_ASSIGNMENT_STATUSES } =
+const { incidentQueueRank, incidentStatusTone, incidentStatusLabel, isMissedCheckIn, notificationLabel, NEEDS_ASSIGNMENT_STATUSES } =
   await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 
 test('unassigned received incidents appear before in-progress, queued and closed records', () => {
@@ -25,6 +25,16 @@ test('incident status tones distinguish awaiting response from progress and clos
   assert.equal(incidentStatusTone('CANCELLED'), '');
   assert.equal(incidentStatusTone('FALSE_ALARM'), '');
   assert.equal(incidentStatusLabel('EN_ROUTE'), 'En route');
+});
+
+test('an alert shows the text of the server, which names a type that an administrator added', () => {
+  const named = 'New incident received. Reported type: Flood rescue (listed under Disaster).';
+  assert.equal(notificationLabel({ type: 'NEW_INCIDENT', payload: named }), named);
+  for (const payload of [undefined, null, '', ' ']) {
+    assert.equal(notificationLabel({ type: 'NEW_INCIDENT', payload }), 'New distress incident received');
+  }
+  assert.equal(notificationLabel({ type: 'DISPATCH_ASSIGNED' }), 'A responder unit was dispatched');
+  assert.equal(notificationLabel({ type: 'INCIDENT_TYPE_UPDATED' }), 'Incident type updated');
 });
 
 test('only the SOS of a missed check-in timer is labelled as one', () => {
