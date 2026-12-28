@@ -165,7 +165,7 @@ async function scenario(backend) {
   // Limits.
   await arm({ token: admin }, {}, 403);
   for (const values of [{ due_at: minutes(-1) }, { due_at: minutes(25 * 60) }, { due_at: minutes(60).slice(0, 16) }, { due_at: undefined },
-    { note: 'x'.repeat(501) }, { emergency_type: 'OTHER' }, { latitude: 13 }, { latitude: 91, longitude: 1 }, { report_uuid: undefined }]) {
+    { note: 'x'.repeat(501) }, { emergency_type: ' ' }, { latitude: 13 }, { latitude: 91, longitude: 1 }, { report_uuid: undefined }]) {
     await arm(ana, values, 400);
   }
 
@@ -303,15 +303,19 @@ async function scenario(backend) {
   assert.deepEqual([type, names], ['DISASTER', ['Reported type: Flood rescue (listed under Disaster).']]);
   assert.match(unnamed, /type of emergency is not known/);
 
-  // The type is deleted while the timer runs: the SOS is still sent, under its code.
+  // The type is deleted while the timer runs, or before a phone that still has it sets one: the SOS is sent, under its code.
   const { id: goneId } = await addType('LANDSLIDE', 'Landslide', 'DRRMO');
   const gone = (await arm(ana, { emergency_type: 'LANDSLIDE' })).timer;
   await call(`/api/v1/emergency-types/${goneId}`, { method: 'DELETE', token: admin, expected: 204 });
   await expire(gone);
   await backend.run();
-  assert.deepEqual(await listed(gone), ['ACCIDENT', 'Reported type: LANDSLIDE (listed under Accident).']);
+  const late = (await arm(ana, { emergency_type: 'LANDSLIDE' })).timer;
+  await expire(late);
+  await backend.run();
   assert.equal((await latest(ana)).status, 'RAISED');
-  await arm(ana, { emergency_type: 'LANDSLIDE' }, 400);
+  for (const timer of [gone, late]) {
+    assert.deepEqual(await listed(timer), ['ACCIDENT', 'Reported type: LANDSLIDE (listed under Accident).']);
+  }
 
   // No position: 0,0 is stored as none, and the report says so.
   const nowhere = (await arm(ana, { latitude: 0, longitude: 0 })).timer;

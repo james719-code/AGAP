@@ -131,15 +131,16 @@ const typeByAgency = { POLICE: 'CRIME', FIRE: 'FIRE', MEDICAL: 'MEDICAL', DRRMO:
 /**
  * An incident has one of the standard types. A type that an administrator added is listed under the
  * standard type of its agency, and the note tells dispatchers the real one. Letter case is ignored,
- * because the SOS button sends every code in capitals.
+ * because the SOS button sends every code in capitals. A phone can still have a type that was deleted.
+ * Refusing it would keep the SOS from dispatchers, so it is an accident with the code as its name.
  */
 export async function reportedType(value, listTypes) {
   const given = string(value, 'emergency_type');
   const code = given.toUpperCase();
   if (types.includes(code)) return { code, type: code, note: null };
   const all = await listTypes();
-  const added = all.find((row) => row.code === given) ?? all.find((row) => row.code.toUpperCase() === code);
-  if (!added) throw new HttpError(400, 'Invalid emergency_type');
+  const added = all.find((row) => row.code === given) ?? all.find((row) => row.code.toUpperCase() === code) ??
+    { code: given, name: given };
   const type = typeByAgency[added.target_agency_type] ?? 'ACCIDENT';
   return { code: added.code, type, note: `Reported type: ${added.name} (listed under ${type[0]}${type.slice(1).toLowerCase()}).` };
 }

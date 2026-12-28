@@ -67,7 +67,7 @@ Updated Dashboard (Shows Citizen Name, Phone, Address, Full Notes)
    | `RESCUE`, `VOLUNTEER` or none | `ACCIDENT` |
 
    - The report keeps the real code. A note with the type's name goes into the incident's status history and the administrators' notification.
-   - Letter case does not matter, because the SOS button sends codes in capitals. A type that was switched off still counts, because phones keep it. A code that is not in `emergency_types` is refused (HTTP 400).
+   - Letter case does not matter, because the SOS button sends codes in capitals. A type that was switched off still counts, because phones keep it. A phone can also still have a type that was deleted: its SOS is listed as an accident, and the note gives the code instead of the name.
    - A relayed SOS cannot name an added type, so it is first listed as an accident of unknown type. When the sender's own report arrives, the server corrects the listed type, adds the note to the history, and sends administrators an `INCIDENT_TYPE_UPDATED` notification.
 
 ---

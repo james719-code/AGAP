@@ -155,14 +155,17 @@ async function scenario(call, database) {
       { type: 'DISASTER', notes: [unnamed, named], told: ['INCIDENT_TYPE_UPDATED', 'NEW_INCIDENT'] });
   }
   assert.equal((await api(`/incidents/${rescued.id}`, 'GET', undefined, citizen.token)).description, 'On the roof');
-  // Online it is listed there at once, also when the type was switched off, but not once it is deleted.
+  // Online it is listed there at once, also when the type was switched off. Once it is deleted, only its code is left.
   await api(`/emergency-types/${flood.id}`, 'PUT', { is_active: false }, admin.token);
   const added = { report_uuid: 'added-type', transport_token: 'addedtype', emergency_type: 'FLOOD' };
   const { report: online } = await api('/incident-reports', 'POST', added, citizen.token, 201);
   assert.equal(online.emergency_type, 'Flood');
   assert.deepEqual(await dispatcherView(online.incident_id), { type: 'DISASTER', notes: [named], told: ['NEW_INCIDENT'] });
   await api(`/emergency-types/${flood.id}`, 'DELETE', undefined, admin.token, 204);
-  await api('/incident-reports', 'POST', { ...added, report_uuid: 'deleted-type', transport_token: 'deletedtype' }, citizen.token, 400);
+  const { report: deleted } = await api('/incident-reports', 'POST',
+    { ...added, report_uuid: 'deleted-type', transport_token: 'deletedtype' }, citizen.token, 201);
+  assert.deepEqual(await dispatcherView(deleted.incident_id),
+    { type: 'ACCIDENT', notes: ['Reported type: FLOOD (listed under Accident).'], told: ['NEW_INCIDENT'] });
   const agency = await api('/agencies', 'POST', { code: 'T-MED', name: 'Testing', type: 'MEDICAL', region_code: '05',
     province_code: '05', muni_code: '12', barangay_code: '01' }, admin.token, 201);
   const unit = await api('/rescue-units', 'POST', { agency_id: agency.id, target_id: 'test-unit', unit_callsign: 'T-01' }, admin.token, 201);
@@ -290,7 +293,7 @@ test('Firestore migration resumes, switches the gateway and supports the hosted 
   await live('/api/v1/users/me', 'GET', undefined, admin.token, 401);
   const { incidentId } = await scenario(live, 'firestore');
   const recovery = await exportFirestore(db);
-  assert.equal(recovery.tables.incidents.length, 4);
+  assert.equal(recovery.tables.incidents.length, 5);
   await importPostgres(pg, recovery, { replace: true });
   assert.equal((await exportPostgres(pg)).digest, recovery.digest);
   const relogin = await primary('/api/v1/auth/login', 'POST', { username: 'admin', password: 'test-password' });

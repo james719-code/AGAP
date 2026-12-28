@@ -306,11 +306,16 @@ test('an SOS of an added type is listed under the type of its agency, and names 
   assert.deepEqual(await seen(standard.incident_id), { type: 'MEDICAL', history: [['RECEIVED', null]],
     notifications: [['NEW_INCIDENT', 'New medical incident received']] });
 
-  // Phones keep a type that was switched off. One that is not in the table is refused.
+  // Phones keep a type that was switched off. Once it is deleted, only the code they send is left.
   const retired = await add('retired', 'Retired', 'FIRE', { is_active: false });
   assert.equal((await send('RETIRED')).report.emergency_type, 'retired');
   await api(admin, `/emergency-types/${retired.id}`, 'DELETE', undefined, 204);
-  for (const type of ['RETIRED', 'UNKNOWN', ' ', 7, null]) {
+  const { report: deleted } = await send('RETIRED');
+  const codeOnly = 'Reported type: RETIRED (listed under Accident).';
+  assert.equal(deleted.emergency_type, 'RETIRED');
+  assert.deepEqual(await seen(deleted.incident_id), { type: 'ACCIDENT', history: [['RECEIVED', codeOnly]],
+    notifications: [['NEW_INCIDENT', `New incident received. ${codeOnly}`]] });
+  for (const type of [' ', 7, null]) {
     assert.equal((await send(type, 400)).error, 'Invalid emergency_type', String(type));
   }
 
@@ -338,6 +343,13 @@ test('an SOS of an added type is listed under the type of its agency, and names 
   await send('FLOOD', 201, 'relayed-first');
   await relay('relayed-first', 'UNKNOWN');
   assert.deepEqual(await seen(relayed), named);
+
+  // So does a report of a deleted type, with its code.
+  const relayedDeleted = await relay('relayed-deleted', 'UNKNOWN');
+  assert.equal((await send('RETIRED', 201, 'relayed-deleted')).report.incident_id, relayedDeleted);
+  const coded = await seen(relayedDeleted);
+  assert.deepEqual([coded.type, coded.history.at(-1), coded.notifications[0]],
+    ['ACCIDENT', ['RECEIVED', codeOnly], ['INCIDENT_TYPE_UPDATED', codeOnly]]);
 
   // A type that the relayed SOS did name stays.
   const known = await relay('relayed-known', 'FIRE');

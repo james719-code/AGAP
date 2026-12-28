@@ -132,14 +132,12 @@ export function missedDescription(timer, accountStatus) {
 async function missedReport(timer, user, listTypes, spareIds) {
   // Used only if another account already holds the timer's IDs. Still the same on every retry.
   const spare = (value) => spareIds ? `${value.slice(0, 100)}-check-in` : value;
-  // The type may have been deleted since the timer was set. The SOS then gives its code as the name.
-  const withOwn = async () => [...await listTypes(), { code: timer.emergency_type, name: timer.emergency_type }];
   const input = await reportInput({
     report_uuid: spare(timer.report_uuid), transport_token: spare(timer.transport_token), submission_type: 'CHECK_IN_TIMER',
     emergency_type: timer.emergency_type, description: missedDescription(timer, user.account_status),
     location_source: timer.latitude == null ? 'UNKNOWN' : 'GPS', latitude: timer.latitude, longitude: timer.longitude,
     gps_accuracy_meters: timer.gps_accuracy_meters, origin_channel: 'ONLINE',
-  }, { id: user.id, role: 'CITIZEN', device_id: user.device_id }, withOwn);
+  }, { id: user.id, role: 'CITIZEN', device_id: user.device_id }, listTypes);
   input.packet.positionAt = timer.location_observed_at;
   return input;
 }
