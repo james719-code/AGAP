@@ -139,7 +139,7 @@ Used by the tile and the Bluetooth button. It must be ready before either is rel
 - **Cancelling:** only inside AGAP, after unlocking the phone.
 - **Dispatchers:** the incident shows "Silent SOS: do not call or message first" wherever they can act on it, not only in the report details.
   - *Online:* the report's `description` field can carry this without an API change, but a proper field is safer than reading text.
-  - *Mesh:* the 21-byte packet has one unused value, subject relation `11`. It could mean "self, silent" without making the packet longer. Check how older app versions read it, then update the protocol document, test vectors, Go and Android together. Mesh packets are not encrypted, so someone with the right tools nearby could read this mark.
+  - *Mesh:* the 21-byte packet has one unused value, subject relation `11`. It could mean "self, silent" without making the packet longer. Check how older app versions read it, then update the protocol document, test vectors, Go and Android together. Mesh packets are not encrypted, so someone with the right tools nearby could read this mark. A [sealed SOS](../docs/research/mesh-encryption-research.md) would hide it, but is not built.
 - **Limits:** a person who checks the victim's phone may still find AGAP. Have a police women's desk or domestic violence group review the design before release.
 
 ### Quick settings tile

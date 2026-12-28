@@ -1,8 +1,8 @@
 # AGAP hardware plan: LoRa bridge
 
-**Date:** 22 December 2026. **Status:** draft for planning. Nothing here has been built, ordered or tested.
+**Date:** 22 December 2026, with encryption added on 28 December. **Status:** draft for planning. Nothing here has been built, ordered or tested.
 
-The bridge is a small box that carries an SOS between two groups of phones that are too far apart for Bluetooth. It speaks Bluetooth LE to AGAP phones and LoRa to another bridge. Background: [feasibility research](../docs/research/lora-bluetooth-mesh-research.md) and [parts and prices](../docs/research/lora-hardware-procurement-ph.md).
+The bridge is a small box that carries an SOS between two groups of phones that are too far apart for Bluetooth. It speaks Bluetooth LE to AGAP phones and LoRa to another bridge. Background: [feasibility research](../docs/research/lora-bluetooth-mesh-research.md), [parts and prices](../docs/research/lora-hardware-procurement-ph.md) and [encryption research](../docs/research/mesh-encryption-research.md).
 
 **Decision:** build with the Seeed XIAO ESP32S3 + Wio-SX1262 kit first. Order a custom PCB only after the kits pass the bench and field tests. The PCB is designed now so the firmware and pin choices carry over.
 
@@ -20,13 +20,35 @@ The bridge is a small box that carries an SOS between two groups of phones that 
 
 | Stage | Work | Move on when |
 | --- | --- | --- |
-| 1. Bench, two kits | Flash AGAP bridge firmware, pass the shared BLE test vectors, send SOS and ACK both ways with synthetic data | The trial criteria in the feasibility research pass, including recovery after a restart |
+| 1. Bench, two kits | Flash AGAP bridge firmware with the bridge link locked, pass the shared BLE test vectors, send SOS and ACK both ways with synthetic data | The trial criteria in the feasibility research pass, including recovery after a restart. Wrong-key, changed and repeated radio packets are refused. |
 | 2. Field trial, two kits | Supervised range and power tests with approved antennas and operating conditions | Range is useful, and measured current is known |
 | 3. PCB review | Close the open items below, lay out the board in KiCad, get a second person to review it | Electrical and layout checks are clean |
 | 4. PCB first batch | Order 5 bare boards, assemble 2, bring them up in the order below | Both match the kits' stage 1 results |
-| 5. Pilot | Enclosures, NTC clearance, responder organisation sign-off | Separate decision |
+| 5. Pilot | Enclosures, NTC clearance, responder organisation sign-off. Signed replies, sealed SOS and an outside security review come first. | Separate decision |
 
 Skip stages 3 and 4 if the kits are good enough for the pilot. The PCB earns its cost only if battery charging, a sturdier single board or volume matters.
+
+## Encryption
+
+Possible, with no new parts, so the kit and the PCB stay as designed. Nothing is built yet, and anyone nearby can still read AGAP's packets. The [encryption research](../docs/research/mesh-encryption-research.md) has the design, costs and open decisions.
+
+| Part | Built in | When |
+| --- | --- | --- |
+| **Signed replies:** phones obey "resolved" only from a real responder or the server | Android app and hosted API | First. It does not need the bridge. |
+| **Locked bridge link:** outsiders cannot read or insert LoRa traffic | Bridge firmware | Stage 1, from the first radio test |
+| **Sealed SOS:** the phones and bridges that carry an SOS cannot read it | Android app and hosted API | Before the pilot |
+
+Even with sealed SOS built, phones also send a readable copy until most phones are updated. Until then, the location is not private.
+
+What the bridge must do:
+
+- **Carry sealed packets unopened.** Never put the responders' reading key on a bridge.
+- **Accept longer Bluetooth packets:** at least 87 bytes, which needs an MTU of 90.
+- **Use a random key for each group of bridges**, loaded over USB. Ship no default key, and never clone a board that already has one.
+- **Save the message counter ahead in flash**, so it never repeats after a power cut.
+- **Pass closing messages on, but do not obey them** until the bridge can check signatures.
+- **Use SF7 or SF8 where the range allows.** At SF9, a sealed SOS on the locked link takes 574 ms, compared with 329 ms for today's SOS. The AS923-3 plan lists a 400 ms limit.
+- **Leave Secure Boot and flash encryption off until the pilot.** They permanently set fuses in the chip and cut back USB flashing. Try them on a spare kit first, and fit the optional serial header (J3) on any PCB that will use them.
 
 ## Connections shared by both boards
 
@@ -106,4 +128,5 @@ Once layout starts in KiCad, treat the KiCad project as the master and stop rege
 - [Wio-SX1262 module datasheet V1.1](https://files.seeedstudio.com/products/SenseCAP/Wio_SX1262/Wio-SX1262_Module_Datasheet.pdf): pins, pad drawing, supply and current
 - [BQ24074 datasheet SLUS810N](https://www.ti.com/lit/gpn/bq24074): charger settings
 - [Meshtastic XIAO ESP32S3 pin map](https://github.com/meshtastic/firmware/blob/master/variants/esp32s3/seeed_xiao_s3/variant.h): kit GPIO numbers
+- Espressif [Secure Boot](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/security/secure-boot-v2.html), [flash encryption](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/security/flash-encryption.html) and [eFuses](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/efuse.html): limits on flashing, and why the fuses cannot be undone
 - [KiCad symbol library](https://gitlab.com/kicad/libraries/kicad-symbols): pin numbers for U1, U3, U4, U5 and U6

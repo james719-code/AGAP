@@ -43,6 +43,7 @@ The repository is public. `LICENSE` now reserves all rights. It names "The Fello
 - [x] Check the licence of each direct Android library.
 - [ ] Check the Android libraries that those bring in.
 - [ ] Get a Philippine Data Privacy Act review covering names, phone numbers, locations and medical emergencies.
+- [ ] Before real emergencies: make phones check who sent a reply, and hide SOS locations from the phones and bridges that carry them ([encryption research](../docs/research/mesh-encryption-research.md)).
 
 ## Decisions needed
 
