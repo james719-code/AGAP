@@ -132,6 +132,9 @@ test('web console registries, incident intake, dispatch and chat share durable r
   await expectJson(await api(`${path}/status`, 'PUT', { status: 'ACKNOWLEDGED' }), 200);
   const assignment = await expectJson(await api(`${path}/dispatch`, 'POST', { unit_id: unit.id }), 201);
   assert.equal(assignment.unit_callsign, 'QA-UNIT');
+  assert.deepEqual(sqlite.prepare("SELECT user_id, incident_id, payload FROM notifications WHERE type = 'DISPATCH_ASSIGNMENT'").all()
+    .map((row) => ({ ...row })), [{ user_id: responder.id, incident_id: record.id,
+    payload: `Your unit QA-UNIT has been dispatched to incident #${record.id}` }]);
   assert.equal((await api(`${path}/dispatch`, 'POST', { unit_id: unit.id })).status, 409);
   assert.equal((await api(`/responders/${unit.id}`, 'DELETE')).status, 409);
   const dispatchStatus = `${path}/dispatches/${assignment.id}/status`;

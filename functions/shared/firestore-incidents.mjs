@@ -1,5 +1,5 @@
 import { deny, isAdmin, isCitizen } from './access.mjs';
-import { agencyMatch, date, dispatchTransitions, incident, incidentInput, newIncidentText, transitions, types } from './incidents.mjs';
+import { agencyMatch, date, dispatchTransitions, incident, incidentInput, newIncidentText, transitions, types, unitAssignedText, unitSentText } from './incidents.mjs';
 import { HttpError, id, json, noContent, now, number, oneOf, pageNumber, readBody, requireRow, string, withBooleans } from './http.mjs';
 import { eq } from './firestore-auth.mjs';
 import { activeStatuses, ordered } from './firestore-store.mjs';
@@ -62,6 +62,10 @@ export async function notifyAdmins(tx, incidentId, type, payload) {
   for (const admin of admins) await tx.insert('notifications', { user_id: admin.id, incident_id: incidentId, type, payload });
 }
 
+const tell = (tx, person, incidentId, type, payload) => tx.insert('notifications', { user_id: person, incident_id: incidentId, type, payload });
+const tellStatus = (tx, row, status) => row.citizen_id == null ? null
+  : tell(tx, row.citizen_id, row.id, 'INCIDENT_STATUS_UPDATED', `Incident status changed to ${status}`);
+
 export async function createFirestoreIncident(tx, values, actor = null, note = null) {
   const row = await tx.insert('incidents', { ...values, visible_to: values.citizen_id ? [values.citizen_id] : [] });
   await tx.insert('incident_status_history', { incident_id: row.id, status: 'RECEIVED', changed_by: actor, notes: note });
@@ -111,6 +115,12 @@ async function dispatch(tx, row, unitId, user) {
     await changeStatus(tx, row, 'DISPATCHED', user, `Unit ${unit.unit_code} dispatched`, timestamp);
   }
   await writeAudit(tx, user, 'CREATE_DISPATCH', 'INCIDENT', row.id);
+  if (row.citizen_id != null) await tell(tx, row.citizen_id, row.id, 'UNIT_DISPATCHED', unitSentText(unit.unit_code, row.id));
+  const members = await tx.list('rescue_unit_members', { where: [eq('rescue_unit_id', unitId), eq('removed_at', null)] });
+  for (const person of new Set([unit.user_id, ...members.map((member) => member.responder_id)])) {
+    if (person == null || (await tx.get('users', person))?.account_status !== 'APPROVED') continue;
+    await tell(tx, person, row.id, 'DISPATCH_ASSIGNMENT', unitAssignedText(unit.unit_code, row.id));
+  }
   return json({ ...item, unit_callsign: unit.unit_code, agency_name: agency.name, responder_name: unit.responder_name }, 201);
 }
 
@@ -137,7 +147,10 @@ async function changeDispatch(tx, row, dispatchId, status, user) {
       : status === 'COMPLETED' && busy ? 'RESOLVED' : null;
   const cancelled = status === 'CANCELLED' && busy && !await tx.find('incident_dispatches',
     [eq('incident_id', row.id), ['status', 'in', activeStatuses]]);
-  if (next || cancelled) await changeStatus(tx, row, next || 'RECEIVED', user, `Dispatch ${dispatchId} moved to ${status}`, stamp);
+  if (next || cancelled) {
+    await changeStatus(tx, row, next || 'RECEIVED', user, `Dispatch ${dispatchId} moved to ${status}`, stamp);
+    await tellStatus(tx, row, next || 'RECEIVED');
+  }
   return response();
 }
 
@@ -246,8 +259,7 @@ export async function firestoreIncidents(path, request, db, user, params) {
         if (!transitions[row.status]?.includes(status)) throw new HttpError(409, 'Invalid incident status transition');
         await changeStatus(tx, row, status, user, body.notes == null ? '' : string(body.notes, 'notes', 4000, true), now());
         await writeAudit(tx, user, 'UPDATE_INCIDENT_STATUS', 'INCIDENT', incidentId, status);
-        if (row.citizen_id) await tx.insert('notifications', { user_id: row.citizen_id, incident_id: incidentId,
-          type: 'INCIDENT_STATUS_UPDATED', payload: `Incident status changed to ${status}` });
+        await tellStatus(tx, row, status);
       }
       return json({ status: 'ok', incident_id: incidentId, new_status: status });
     });

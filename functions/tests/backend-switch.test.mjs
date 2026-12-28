@@ -56,9 +56,9 @@ async function scenario(call, database) {
   assert.equal((await call('/health')).db, database);
   const login = (username, device_id, status) => api('/auth/login', 'POST', { username, password: 'test-password', device_id }, undefined, status);
   const admin = await login('admin');
-  const register = async (username) => {
+  const register = async (username, values = {}) => {
     const device_id = `device-${username}`;
-    const member = await api('/auth/register', 'POST', { username, password: 'test-password', device_id }, undefined, 201);
+    const member = await api('/auth/register', 'POST', { username, password: 'test-password', device_id, ...values }, undefined, 201);
     await login(username, device_id, 403);
     await api(`/admin/users/${member.user.id}/verify`, 'PUT', undefined, admin.token);
     return login(username, device_id);
@@ -170,9 +170,18 @@ async function scenario(call, database) {
     province_code: '05', muni_code: '12', barangay_code: '01' }, admin.token, 201);
   const unit = await api('/rescue-units', 'POST', { agency_id: agency.id, target_id: 'test-unit', unit_callsign: 'T-01' }, admin.token, 201);
   await api(`/rescue-units/${unit.id}/location`, 'PUT', { latitude: 13, longitude: 123 }, admin.token);
+  const responder = await register('test-responder', { role: 'RESPONDER', agency_id: agency.id, rescue_unit_id: unit.id });
   const dispatch = await api(`/incidents/${key}/dispatch`, 'POST', { unit_id: unit.id }, admin.token, 201);
   assert.equal(dispatch.unit_id, unit.id);
   await api(`/incidents/${key}/dispatches/${dispatch.id}/status`, 'PUT', { status: 'ACCEPTED' }, admin.token);
+  await api(`/incidents/${key}/dispatches/${dispatch.id}/status`, 'PUT', { status: 'EN_ROUTE' }, admin.token);
+  // The people of the unit hear about their task. The sender hears about the unit and about every step of it that
+  // changes the incident. "Accepted" changes nothing for them.
+  const told = async ({ token }) => (await api('/notifications', 'GET', undefined, token))
+    .filter((item) => item.incident_id === key).map((item) => item.payload).sort();
+  assert.deepEqual(await told(responder), [`Your unit T-01 has been dispatched to incident #${key}`]);
+  assert.deepEqual(await told(citizen),
+    ['Incident status changed to EN_ROUTE', `Responder unit T-01 has been dispatched to your incident #${key}`]);
   const message = { custom_message: 'Help is on the way', client_message_id: 'message-1' };
   await api(`/incidents/${key}/messages`, 'POST', message, admin.token, 201);
   await api(`/incidents/${key}/messages`, 'POST', message, admin.token);
@@ -297,7 +306,7 @@ test('Firestore migration resumes, switches the gateway and supports the hosted 
   await importPostgres(pg, recovery, { replace: true });
   assert.equal((await exportPostgres(pg)).digest, recovery.digest);
   const relogin = await primary('/api/v1/auth/login', 'POST', { username: 'admin', password: 'test-password' });
-  assert.equal((await primary(`/api/v1/incidents/${incidentId}`, 'GET', undefined, relogin.token)).status, 'DISPATCHED');
+  assert.equal((await primary(`/api/v1/incidents/${incidentId}`, 'GET', undefined, relogin.token)).status, 'EN_ROUTE');
 });
 
 test('gateway and API report Server-Timing for each hop', async (t) => {

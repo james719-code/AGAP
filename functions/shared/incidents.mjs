@@ -38,6 +38,10 @@ const messageSelect = `SELECT m.*, p.code AS predefined_code, p.message_en, s.us
 export const newIncidentText = (type, note) =>
   note ? `New incident received. ${note}` : `New ${type.toLowerCase()} incident received`;
 
+/** What the sender of an SOS and the people of a unit are told when that unit is sent. */
+export const unitSentText = (unit, incidentId) => `Responder unit ${unit} has been dispatched to your incident #${incidentId}`;
+export const unitAssignedText = (unit, incidentId) => `Your unit ${unit} has been dispatched to incident #${incidentId}`;
+
 export function incident(row) {
   const { target_id_raw, region_code, province_code, municipality_code, barangay_code, zone_code, ...record } = row;
   return { ...record, target_id: {
@@ -138,6 +142,10 @@ function history(incidentId, status, actor, notes = '') {
     SELECT ?, ?, ?, ? WHERE changes() = 1`, args: [incidentId, status, actor, notes] };
 }
 
+const tellCitizen = (incidentId, status) => ({ sql: `INSERT INTO notifications (user_id, incident_id, type, payload)
+  SELECT citizen_id, id, 'INCIDENT_STATUS_UPDATED', ? FROM incidents
+  WHERE id = ? AND citizen_id IS NOT NULL AND changes() = 1`, args: [`Incident status changed to ${status}`, incidentId] });
+
 async function updateStatus(db, request, user, current) {
   await requireIncidentAssignment(db, user, current.id);
   const body = await readBody(request);
@@ -150,10 +158,7 @@ async function updateStatus(db, request, user, current) {
     statusUpdate(current.id, status, now(), 'status = ?', [current.status]),
     history(current.id, status, user.id, notes),
     audit(user.id, 'UPDATE_INCIDENT_STATUS', 'INCIDENT', current.id, { detail: status }),
-    { sql: `INSERT INTO notifications (user_id, incident_id, type, payload)
-      SELECT citizen_id, id, 'INCIDENT_STATUS_UPDATED', ? FROM incidents
-      WHERE id = ? AND citizen_id IS NOT NULL AND changes() = 1`,
-      args: [`Incident status changed to ${status}`, current.id] },
+    tellCitizen(current.id, status),
   ], 'write');
   if (!updated.rowsAffected) throw new HttpError(409, 'Incident changed. Refresh and try again.');
   return result();
@@ -184,6 +189,16 @@ async function dispatch(db, request, user, current) {
       SELECT ?, 'CREATE_DISPATCH', 'INCIDENT', ? FROM incident_dispatches
       WHERE incident_id = ? AND unit_id = ? AND dispatched_at = ?`,
       args: [user.id, current.id, current.id, unitId, timestamp] },
+    { sql: `INSERT INTO notifications (user_id, incident_id, type, payload)
+      SELECT i.citizen_id, i.id, 'UNIT_DISPATCHED', ? FROM incident_dispatches d JOIN incidents i ON i.id = d.incident_id
+      WHERE d.incident_id = ? AND d.unit_id = ? AND d.dispatched_at = ? AND i.citizen_id IS NOT NULL`,
+      args: [unitSentText(unit.unit_code, current.id), current.id, unitId, timestamp] },
+    { sql: `INSERT INTO notifications (user_id, incident_id, type, payload)
+      SELECT p.id, d.incident_id, 'DISPATCH_ASSIGNMENT', ? FROM incident_dispatches d
+      JOIN rescue_units u ON u.id = d.unit_id JOIN users p ON p.id = u.user_id OR p.id IN (
+        SELECT responder_id FROM rescue_unit_members WHERE rescue_unit_id = u.id AND removed_at IS NULL)
+      WHERE d.incident_id = ? AND d.unit_id = ? AND d.dispatched_at = ? AND p.account_status = 'APPROVED'`,
+      args: [unitAssignedText(unit.unit_code, current.id), current.id, unitId, timestamp] },
   ], 'write');
   if (!created.rowsAffected) throw new HttpError(409, 'Incident is closed or the unit is no longer available');
   return json(selected.rows[0], 201);
@@ -221,6 +236,7 @@ async function updateDispatch(db, request, user, current, dispatchId) {
     ...(nextIncident ? [
       statusUpdate(current.id, nextIncident, timestamp, `changes() = 1 AND ${nextAllowed}`, status === 'CANCELLED' ? [current.id] : []),
       history(current.id, nextIncident, user.id, `Dispatch ${dispatchId} moved to ${status}`),
+      tellCitizen(current.id, nextIncident),
     ] : []),
   ], 'write');
   if (!updated.rowsAffected) throw new HttpError(409, 'Dispatch changed. Refresh and try again.');
