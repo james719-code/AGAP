@@ -36,7 +36,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.travelingsalesman.agap.data.local.entity.IncidentEntity
 import com.travelingsalesman.agap.data.remote.dto.DispatchDto
+import com.travelingsalesman.agap.domain.model.ResponseSteps
 import com.travelingsalesman.agap.ui.components.AgapTopBar
+import com.travelingsalesman.agap.ui.components.ConfirmationDialog
+import com.travelingsalesman.agap.ui.components.ConfirmationRequest
 import com.travelingsalesman.agap.ui.components.DirectionArrowCard
 import com.travelingsalesman.agap.ui.components.IncidentCard
 import com.travelingsalesman.agap.ui.components.IncidentCardVariant
@@ -44,6 +47,8 @@ import com.travelingsalesman.agap.ui.components.StatusBadge
 import com.travelingsalesman.agap.ui.components.OperationalWorkspaceHeader
 import com.travelingsalesman.agap.ui.components.OperationalMetric
 import com.travelingsalesman.agap.ui.components.OperationalMetrics
+import com.travelingsalesman.agap.ui.components.taskClosingQuestion
+import com.travelingsalesman.agap.ui.components.taskStepLabel
 import com.travelingsalesman.agap.ui.map.OsmdroidMapView
 import com.travelingsalesman.agap.ui.theme.*
 import java.text.SimpleDateFormat
@@ -98,7 +103,7 @@ fun ResponderMapScreen(
         val assignedIds = activeDispatches.map { it.incidentId }.toSet()
         uiState.incidents.filter { 
             (it.serverIncidentId ?: it.incidentId.toLongOrNull()) !in assignedIds &&
-            it.status.uppercase() !in setOf("RESOLVED", "CANCELLED")
+            !ResponseSteps.isIncidentClosed(it.status)
         }
     }
 
@@ -190,7 +195,7 @@ fun ResponderMapScreen(
 
                     item {
                         OperationalMetrics(listOf(
-                            OperationalMetric("Assigned", activeDispatches.size.toString(), Icons.AutoMirrored.Outlined.Assignment, MaterialTheme.colorScheme.primary),
+                            OperationalMetric("Assigned", activeDispatches.size.toString(), Icons.AutoMirrored.Outlined.Assignment, AgapStatus.action),
                             OperationalMetric("Distance", navDistText ?: "—", Icons.Outlined.NearMe, AgapStatus.info),
                             OperationalMetric("ETA", navEtaText ?: "—", Icons.Outlined.AccessTime, AgapStatus.success)
                         ))
@@ -202,7 +207,7 @@ fun ResponderMapScreen(
                             title = "Active assignments",
                             subtitle = "Incidents assigned to your unit by Command",
                             count = activeDispatches.size,
-                            accent = MaterialTheme.colorScheme.primary
+                            accent = AgapStatus.action
                         )
                     }
 
@@ -366,7 +371,7 @@ private fun SectionTitle(
 }
 
 @Composable
-private fun DispatchDashboardCard(
+internal fun DispatchDashboardCard(
     dispatch: DispatchDto,
     incident: IncidentEntity?,
     isSelected: Boolean,
@@ -410,23 +415,34 @@ private fun DispatchDashboardCard(
 
             Spacer(Modifier.height(AgapSpacing.md))
 
-            val nextStatus = when (dispatch.status.uppercase()) {
-                "ASSIGNED" -> "ACCEPTED" to "Accept task"
-                "ACCEPTED" -> "EN_ROUTE" to "Mark en route"
-                "EN_ROUTE" -> "ON_SCENE" to "Mark on scene"
-                "ON_SCENE" -> "COMPLETED" to "Complete task"
-                else -> null
+            val nextStep = ResponseSteps.afterDispatch(dispatch.status).firstOrNull()
+            // "Complete task" appears where "Mark on scene" was, so a double tap must not close the incident.
+            var question by remember { mutableStateOf<ConfirmationRequest?>(null) }
+            question?.let { asked ->
+                ConfirmationDialog(
+                    request = asked,
+                    onDismiss = { question = null },
+                    onConfirm = {
+                        question = null
+                        asked.onConfirm()
+                    }
+                )
             }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val stack = maxWidth < 300.dp || LocalDensity.current.fontScale > 1.3f
                 val statusAction: @Composable (Modifier) -> Unit = { actionModifier ->
-                    if (nextStatus != null) {
+                    if (nextStep != null) {
                     Button(
-                        onClick = { onUpdateStatus(nextStatus.first) },
+                        onClick = {
+                            val update = { onUpdateStatus(nextStep) }
+                            val unit = dispatch.unitCallsign ?: "Unit #${dispatch.unitId}"
+                            val asked = taskClosingQuestion(nextStep, unit, dispatch.incidentId, update)
+                            if (asked == null) update() else question = asked
+                        },
                         modifier = actionModifier.heightIn(min = 48.dp),
                         shape = AgapShape.md,
                     ) {
-                        Text(nextStatus.second, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                        Text(taskStepLabel(nextStep), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
                     }
                     }
                 }
@@ -435,7 +451,8 @@ private fun DispatchDashboardCard(
                         onClick = onSelect,
                         modifier = actionModifier.heightIn(min = 48.dp),
                         shape = AgapShape.md,
-                        border = BorderStroke(1.dp, if (isSelected) colors.primary else colors.outline)
+                        border = BorderStroke(1.dp, if (isSelected) colors.primary else colors.outline),
+                        colors = AgapButtonColors.outlined
                     ) {
                         Text(if (isSelected) "Route active" else "Start route", style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
                     }

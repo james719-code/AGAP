@@ -18,9 +18,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,7 +32,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,8 +50,6 @@ import com.travelingsalesman.agap.ui.theme.AgapStatus
 import com.travelingsalesman.agap.ui.theme.AgencyType
 import com.travelingsalesman.agap.ui.theme.GreenActive
 import com.travelingsalesman.agap.ui.theme.GreenOnline
-import com.travelingsalesman.agap.ui.theme.PaletteOrangeDark
-import com.travelingsalesman.agap.ui.theme.RedPrimary
 import com.travelingsalesman.agap.ui.theme.SlateTextSecondary
 import java.util.Locale
 
@@ -64,14 +58,6 @@ internal const val MANAGEMENT_LARGE_BATCH_SIZE = 30
 
 internal val agencyTypes = listOf("DRRMO", "RESCUE", "POLICE", "FIRE", "MEDICAL", "VOLUNTEER")
 internal val responderStatuses = listOf("IDLE", "DISPATCHED", "OFFLINE")
-
-internal data class ConfirmationRequest(
-    val title: String,
-    val message: String,
-    val confirmLabel: String,
-    val destructive: Boolean = true,
-    val onConfirm: () -> Unit
-)
 
 internal data class UserDetail(
     val label: String,
@@ -415,52 +401,6 @@ internal fun StatusPill(
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface)
         }
     }
-}
-
-@Composable
-internal fun ConfirmationDialog(
-    request: ConfirmationRequest,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = {
-            Icon(
-                imageVector = Icons.Outlined.WarningAmber,
-                contentDescription = null,
-                tint = if (request.destructive) RedPrimary else PaletteOrangeDark
-            )
-        },
-        title = {
-            Text(
-                text = request.title,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Text(
-                text = request.message,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (request.destructive) RedPrimary else PaletteOrangeDark
-                )
-            ) {
-                Text(request.confirmLabel, fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("CANCEL", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.surface
-    )
 }
 
 internal fun String.maskedIdentifier(): String {

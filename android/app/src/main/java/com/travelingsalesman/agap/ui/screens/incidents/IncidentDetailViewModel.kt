@@ -16,7 +16,9 @@ import com.travelingsalesman.agap.data.repository.AssignmentVerificationDeniedEx
 import com.travelingsalesman.agap.data.repository.IncidentMessagingRepository
 import com.travelingsalesman.agap.data.repository.IncidentRepository
 import com.travelingsalesman.agap.data.repository.ResponderRepository
+import com.travelingsalesman.agap.domain.model.ResponseSteps
 import com.travelingsalesman.agap.domain.usecase.UpdateIncidentStatusUseCase
+import com.travelingsalesman.agap.ui.components.readableCode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -312,18 +314,13 @@ class IncidentDetailViewModel @Inject constructor(
                         val hasActiveDispatch = updatedDispatches.any { dispatch ->
                             dispatch.status.uppercase() !in TERMINAL_DISPATCH_STATUSES
                         }
-                        val incidentStatus = when (newStatus.uppercase()) {
-                            "EN_ROUTE", "ON_SCENE" -> newStatus.uppercase()
-                            "COMPLETED" -> if (hasActiveDispatch) state.incident?.status else "RESOLVED"
-                            "CANCELLED", "DECLINED", "CANCEL" -> if (hasActiveDispatch) state.incident?.status else "RECEIVED"
-                            else -> state.incident?.status
-                        } ?: incident.status
-
                         state.copy(
                             isUpdatingStatus = false,
-                            incident = state.incident?.copy(status = incidentStatus),
+                            incident = state.incident?.let {
+                                it.copy(status = ResponseSteps.incidentAfterTask(it.status, newStatus, hasActiveDispatch))
+                            },
                             dispatches = updatedDispatches,
-                            feedbackMessage = "Dispatch updated to $newStatus"
+                            feedbackMessage = "Task updated: ${readableCode(newStatus)}"
                         )
                     }
                     if (role == "RESPONDER") {
@@ -353,7 +350,7 @@ class IncidentDetailViewModel @Inject constructor(
                     it.copy(
                         isUpdatingStatus = false,
                         incident = it.incident?.copy(status = newStatus),
-                        feedbackMessage = "Status updated to $newStatus"
+                        feedbackMessage = "Status updated: ${readableCode(newStatus)}"
                     )
                 }
                 is Result.Error -> _uiState.update {

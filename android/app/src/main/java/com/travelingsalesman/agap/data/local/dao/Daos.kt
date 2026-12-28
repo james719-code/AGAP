@@ -200,12 +200,12 @@ interface IncidentDao {
         limit: Int
     ): Flow<List<IncidentEntity>>
 
-    @Query("SELECT * FROM incidents WHERE status NOT IN ('RESOLVED', 'CANCELLED') ORDER BY timestamp DESC")
+    @Query("SELECT * FROM incidents WHERE status NOT IN ('RESOLVED', 'CANCELLED', 'FALSE_ALARM') ORDER BY timestamp DESC")
     fun getActiveIncidentsFlow(): Flow<List<IncidentEntity>>
 
     @Query("""
         SELECT * FROM incidents
-        WHERE status NOT IN ('RESOLVED', 'CANCELLED')
+        WHERE status NOT IN ('RESOLVED', 'CANCELLED', 'FALSE_ALARM')
         ORDER BY timestamp DESC
         LIMIT :limit
     """)

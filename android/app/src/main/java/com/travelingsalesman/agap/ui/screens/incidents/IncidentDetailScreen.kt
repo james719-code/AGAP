@@ -36,16 +36,24 @@ import com.travelingsalesman.agap.data.local.entity.IncidentMessageEntity
 import com.travelingsalesman.agap.data.local.entity.PredefinedMessageEntity
 import com.travelingsalesman.agap.data.local.TransmissionMode
 import com.travelingsalesman.agap.data.remote.dto.DispatchDto
+import com.travelingsalesman.agap.domain.model.ResponseSteps
 import com.travelingsalesman.agap.ui.components.coordinateText
 import com.travelingsalesman.agap.ui.components.AgapTopBar
+import com.travelingsalesman.agap.ui.components.ConfirmationDialog
+import com.travelingsalesman.agap.ui.components.ConfirmationRequest
 import com.travelingsalesman.agap.ui.components.StatusBadge
+import com.travelingsalesman.agap.ui.components.incidentChannelLabel
+import com.travelingsalesman.agap.ui.components.incidentClosingQuestion
+import com.travelingsalesman.agap.ui.components.readableCode
+import com.travelingsalesman.agap.ui.components.taskClosingQuestion
+import com.travelingsalesman.agap.ui.components.taskStepLabel
 import com.travelingsalesman.agap.ui.map.OsmdroidMapView
 import com.travelingsalesman.agap.ui.theme.*
 import com.travelingsalesman.agap.ui.theme.AgapStatus
 import java.text.SimpleDateFormat
 import java.util.*
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun IncidentDetailScreen(
     onNavigateBack: () -> Unit,
@@ -89,7 +97,7 @@ fun IncidentDetailScreen(
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(color = RedPrimary)
+                CircularProgressIndicator(color = AgapStatus.action)
             }
         } else {
             val emergencyType = EmergencyType.fromCode(incident.emergencyType)
@@ -106,7 +114,7 @@ fun IncidentDetailScreen(
                 TabRow(
                     selectedTabIndex = if (canUseMessages) selectedTab else 0,
                     containerColor = cardBg,
-                    contentColor = RedPrimary,
+                    contentColor = AgapStatus.action,
                     divider = { HorizontalDivider(color = borderCol.copy(alpha = 0.5f)) }
                 ) {
                     Tab(
@@ -169,7 +177,7 @@ fun IncidentDetailScreen(
                                             Icon(
                                                 Icons.Outlined.LocationOn,
                                                 contentDescription = null,
-                                                tint = RedPrimary,
+                                                tint = AgapStatus.action,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Spacer(Modifier.width(AgapSpacing.xs))
@@ -223,32 +231,33 @@ fun IncidentDetailScreen(
                             colors = CardDefaults.cardColors(containerColor = cardBg)
                         ) {
                             Column(modifier = Modifier.padding(AgapSpacing.lg)) {
-                                Row(
+                                // Beside large text, the status moves to its own line instead of breaking a word.
+                                FlowRow(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalArrangement = Arrangement.spacedBy(AgapSpacing.xs)
                                 ) {
                                     Text(
                                         text = emergencyType.label.uppercase(),
                                         fontSize = 20.sp,
                                         fontWeight = FontWeight.Black,
-                                        color = emergencyType.color,
+                                        color = textColorForAccent(emergencyType.color),
                                         letterSpacing = 0.5.sp
                                     )
-                                    StatusBadge(status = incident.status)
+                                    StatusBadge(incident.status, Modifier.align(Alignment.CenterVertically))
                                 }
 
                                 Spacer(modifier = Modifier.height(AgapSpacing.md))
 
                                 DetailRow("Incident ID", incident.incidentId, textColor, subTextColor)
                                 HorizontalDivider(modifier = Modifier.padding(vertical = AgapSpacing.xs), color = borderCol.copy(alpha = 0.5f))
-                                DetailRow("Channel", incident.channel, textColor, subTextColor)
+                                DetailRow("Channel", incidentChannelLabel(incident), textColor, subTextColor)
                                 HorizontalDivider(modifier = Modifier.padding(vertical = AgapSpacing.xs), color = borderCol.copy(alpha = 0.5f))
                                 DetailRow("Target Agency", targetAgencyTypeForIncident(incident), textColor, subTextColor)
                                 HorizontalDivider(modifier = Modifier.padding(vertical = AgapSpacing.xs), color = borderCol.copy(alpha = 0.5f))
                                 DetailRow("Coordinates", coordinateText(incident.latitude, incident.longitude, decimals = 6), textColor, subTextColor)
                                 HorizontalDivider(modifier = Modifier.padding(vertical = AgapSpacing.xs), color = borderCol.copy(alpha = 0.5f))
-                                DetailRow("Altitude", "%.2f m".format(incident.altitude), textColor, subTextColor)
+                                DetailRow("Altitude", if (incident.altitude != 0.0) "%.0f m".format(incident.altitude) else "Not reported", textColor, subTextColor)
                                 HorizontalDivider(modifier = Modifier.padding(vertical = AgapSpacing.xs), color = borderCol.copy(alpha = 0.5f))
                                 DetailRow("GPS Accuracy", if (incident.gpsAccuracy > 0.0) "Within %.0f m".format(incident.gpsAccuracy) else "Not reported", textColor, subTextColor)
                                 HorizontalDivider(modifier = Modifier.padding(vertical = AgapSpacing.xs), color = borderCol.copy(alpha = 0.5f))
@@ -261,22 +270,35 @@ fun IncidentDetailScreen(
                         if (uiState.userRole.uppercase() == "RESPONDER" || uiState.userRole.uppercase() == "ADMIN") {
                             Spacer(modifier = Modifier.height(AgapSpacing.xl))
 
-                            Row(
+                            val isClosed = ResponseSteps.isIncidentClosed(incident.status)
+                            var question by remember { mutableStateOf<ConfirmationRequest?>(null) }
+                            question?.let { asked ->
+                                ConfirmationDialog(
+                                    request = asked,
+                                    onDismiss = { question = null },
+                                    onConfirm = {
+                                        question = null
+                                        asked.onConfirm()
+                                    }
+                                )
+                            }
+
+                            FlowRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = AgapSpacing.xs, vertical = AgapSpacing.xs),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                horizontalArrangement = Arrangement.spacedBy(AgapSpacing.md)
                             ) {
                                 Text(
                                     text = "OPERATIONAL DISPATCH & ACTIONS",
+                                    modifier = Modifier.weight(1f).align(Alignment.CenterVertically),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Black,
                                     color = subTextColor,
                                     letterSpacing = 1.sp
                                 )
 
-                                if (uiState.userRole.uppercase() == "ADMIN") {
+                                if (uiState.userRole.uppercase() == "ADMIN" && !isClosed) {
                                     Button(
                                         onClick = {
                                             viewModel.fetchAvailableResponders()
@@ -291,15 +313,15 @@ fun IncidentDetailScreen(
                                     ) {
                                         Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(AgapSpacing.xs))
-                                        Text("ASSIGN UNIT", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Text("ASSIGN UNIT", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
 
                             Spacer(modifier = Modifier.height(AgapSpacing.sm))
 
-                            // Incident Status Quick Actions Row
-                            Card(
+                            // Only command can change the status of the whole incident.
+                            if (uiState.userRole.uppercase() == "ADMIN") Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(AgapShape.md)
@@ -314,25 +336,36 @@ fun IncidentDetailScreen(
                                         color = subTextColor
                                     )
                                     Spacer(modifier = Modifier.height(AgapSpacing.sm))
-                                    LazyRow(
+                                    if (isClosed) {
+                                        Text(
+                                            text = "This incident is closed. Its status can't change any more.",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = textColor
+                                        )
+                                    }
+                                    FlowRow(
                                         horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)
                                     ) {
-                                        val statusOptions = listOf(
-                                            "ACKNOWLEDGED" to BlueMedical,
-                                            "DISPATCHED" to AmberWarning,
-                                            "EN_ROUTE" to AmberWarning,
-                                            "ON_SCENE" to RedPrimary,
-                                            "RESOLVED" to GreenOnline,
-                                            "CANCELLED" to Color.Gray
-                                        )
-                                        items(statusOptions) { (st, col) ->
+                                        ResponseSteps.afterIncident(incident.status).forEach { st ->
+                                            val col = when (st) {
+                                                "ACKNOWLEDGED" -> AgapStatus.info
+                                                "DISPATCHED", "EN_ROUTE" -> AgapStatus.warning
+                                                "ON_SCENE" -> AgapStatus.action
+                                                "RESOLVED" -> AgapStatus.success
+                                                else -> subTextColor
+                                            }
+                                            val update = { viewModel.updateStatus(st) }
                                             OutlinedButton(
-                                                onClick = { viewModel.updateStatus(st) },
+                                                onClick = {
+                                                    val asked = incidentClosingQuestion(st, "${emergencyType.label} #${incident.incidentId}", update)
+                                                    if (asked == null) update() else question = asked
+                                                },
                                                 enabled = !uiState.isUpdatingStatus,
                                                 shape = AgapShape.sm,
-                                                border = BorderStroke(1.dp, col)
+                                                border = BorderStroke(1.dp, col),
+                                                colors = AgapButtonColors.outlined
                                             ) {
-                                                Text(st, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = col)
+                                                Text(readableCode(st), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = col)
                                             }
                                         }
                                     }
@@ -342,7 +375,7 @@ fun IncidentDetailScreen(
                             Spacer(modifier = Modifier.height(AgapSpacing.md))
 
                             if (uiState.isLoadingDispatches) {
-                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = RedPrimary)
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = AgapStatus.action)
                             } else if (uiState.dispatches.isEmpty()) {
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
@@ -359,14 +392,15 @@ fun IncidentDetailScreen(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = subTextColor
                                         )
-                                        if (uiState.userRole.uppercase() == "ADMIN") {
+                                        if (uiState.userRole.uppercase() == "ADMIN" && !isClosed) {
                                             Spacer(Modifier.height(AgapSpacing.sm))
                                             OutlinedButton(
                                                 onClick = {
                                                     viewModel.fetchAvailableResponders()
                                                     showAssignDialog = true
                                                 },
-                                                shape = AgapShape.sm
+                                                shape = AgapShape.sm,
+                                                colors = AgapButtonColors.outlined
                                             ) {
                                                 Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
                                                 Spacer(Modifier.width(AgapSpacing.sm))
@@ -379,13 +413,20 @@ fun IncidentDetailScreen(
                                 uiState.dispatches.forEach { dispatch ->
                                     DispatchActionCard(
                                         dispatch = dispatch,
+                                        // A responder can only change the task of their own unit.
+                                        steps = if (uiState.userRole.uppercase() == "ADMIN" || dispatch.id in uiState.responderDispatchIds) {
+                                            ResponseSteps.afterDispatch(dispatch.status)
+                                        } else emptyList(),
                                         isUpdating = uiState.isUpdatingStatus,
                                         textColor = textColor,
                                         subTextColor = subTextColor,
                                         borderCol = borderCol,
                                         cardBg = cardBg,
                                         onStatusClick = { status ->
-                                            viewModel.updateDispatchStatus(dispatch.id, status)
+                                            val update = { viewModel.updateDispatchStatus(dispatch.id, status) }
+                                            val unit = dispatch.unitCallsign ?: "Unit #${dispatch.unitId}"
+                                            val asked = taskClosingQuestion(status, unit, dispatch.incidentId, update)
+                                            if (asked == null) update() else question = asked
                                         }
                                     )
                                     Spacer(modifier = Modifier.height(AgapSpacing.sm))
@@ -431,7 +472,7 @@ fun IncidentDetailScreen(
                                 Text(
                                     text = "No available IDLE units found.",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = AmberWarning
+                                    color = AgapStatus.warning
                                 )
                             } else {
                                 LazyColumn(
@@ -524,22 +565,38 @@ private fun CommunicationsTab(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = AgapSpacing.lg),
-            contentPadding = PaddingValues(vertical = AgapSpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(AgapSpacing.md),
-            reverseLayout = true
-        ) {
-            items(messages.reversed(), key = { it.id }) { message ->
-                MessageBubble(message)
+        if (messages.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(AgapSpacing.xxl),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (userCanReply) "No messages yet. Pick a reply below to send the first one." else "No messages yet.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = AgapSpacing.lg),
+                contentPadding = PaddingValues(vertical = AgapSpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(AgapSpacing.md),
+                reverseLayout = true
+            ) {
+                items(messages.reversed(), key = { it.id }) { message ->
+                    MessageBubble(message)
+                }
             }
         }
 
         Surface(
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 4.dp,
             shadowElevation = 8.dp
         ) {
             Column(
@@ -573,7 +630,7 @@ private fun CommunicationsTab(
                         CircularProgressIndicator(
                             modifier = Modifier.size(22.dp),
                             strokeWidth = 2.dp,
-                            color = RedPrimary
+                            color = AgapStatus.action
                         )
                     }
                 }
@@ -618,18 +675,18 @@ private fun CommunicationsTab(
                                 contentPadding = PaddingValues(
                                     horizontal = AgapSpacing.md,
                                     vertical = AgapSpacing.sm
-                                )
+                                ),
+                                colors = AgapButtonColors.outlined
                             ) {
                                 Column(horizontalAlignment = Alignment.Start) {
                                     Text(
-                                        choice.messageText,
-                                        maxLines = 2,
+                                        choice.messageText, // never cut: one tap sends it
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
                                         "${choice.messageType} • Code ${choice.protocolCode}",
-                                        fontSize = 9.sp,
+                                        fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -642,6 +699,7 @@ private fun CommunicationsTab(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MessageBubble(message: IncidentMessageEntity) {
     val isSystem = message.isSystem
@@ -663,11 +721,12 @@ private fun MessageBubble(message: IncidentMessageEntity) {
 
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = alignment) {
         if (!isSystem) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.padding(start = AgapSpacing.sm, end = AgapSpacing.sm, bottom = AgapSpacing.xs)
             ) {
                 Text(
+                    modifier = Modifier.align(Alignment.CenterVertically),
                     text = buildString {
                         append(message.senderName)
                         append(" • ")
@@ -680,8 +739,6 @@ private fun MessageBubble(message: IncidentMessageEntity) {
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-
-                Spacer(modifier = Modifier.width(6.dp))
 
                 // Transport origin badge: BLE MESH vs ONLINE
                 Surface(
@@ -696,16 +753,16 @@ private fun MessageBubble(message: IncidentMessageEntity) {
                         Icon(
                             imageVector = if (isMesh) Icons.AutoMirrored.Outlined.BluetoothSearching else Icons.Outlined.Cloud,
                             contentDescription = if (isMesh) "BLE Mesh" else "Online",
-                            tint = if (isMesh) AgapStatus.info else GreenOnline,
+                            tint = if (isMesh) AgapStatus.info else AgapStatus.success,
                             modifier = Modifier.size(11.dp)
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = if (isMesh) "BLE MESH" else "ONLINE",
                             style = MaterialTheme.typography.labelSmall,
-                            fontSize = 9.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isMesh) AgapStatus.info else GreenOnline
+                            color = if (isMesh) AgapStatus.info else AgapStatus.success
                         )
                     }
                 }
@@ -749,10 +806,17 @@ private fun DetailRow(label: String, value: String, textColor: Color, subTextCol
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = AgapSpacing.xs),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(AgapSpacing.md)
     ) {
         Text(text = label, color = subTextColor, fontSize = 12.sp)
-        Text(text = value, color = textColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(
+            text = value,
+            color = textColor,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
@@ -772,9 +836,11 @@ private fun targetAgencyTypeForIncident(incident: com.travelingsalesman.agap.dat
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DispatchActionCard(
+internal fun DispatchActionCard(
     dispatch: DispatchDto,
+    steps: List<String>,
     isUpdating: Boolean,
     textColor: Color,
     subTextColor: Color,
@@ -782,14 +848,6 @@ private fun DispatchActionCard(
     cardBg: Color,
     onStatusClick: (String) -> Unit
 ) {
-    val nextStatuses = when (dispatch.status) {
-        "ASSIGNED" -> listOf("ACCEPTED", "CANCELLED")
-        "ACCEPTED" -> listOf("EN_ROUTE", "CANCELLED")
-        "EN_ROUTE" -> listOf("ON_SCENE", "CANCELLED")
-        "ON_SCENE" -> listOf("COMPLETED", "CANCELLED")
-        else -> emptyList()
-    }
-
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -820,36 +878,27 @@ private fun DispatchActionCard(
                 StatusBadge(status = dispatch.status)
             }
 
-            Spacer(modifier = Modifier.height(AgapSpacing.sm))
-
-            if (nextStatuses.isEmpty()) {
-                Text(
-                    text = "Terminal dispatch state",
-                    color = subTextColor,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)
+            if (steps.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(AgapSpacing.md))
+                Button(
+                    onClick = { onStatusClick(steps.first()) },
+                    enabled = !isUpdating,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = AgapShape.md
                 ) {
-                    nextStatuses.forEach { status ->
-                        Button(
-                            onClick = { onStatusClick(status) },
+                    Text(taskStepLabel(steps.first()), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                }
+                // On a line of their own, so nobody cancels a task by missing the button above.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
+                    steps.drop(1).forEach { step ->
+                        OutlinedButton(
+                            onClick = { onStatusClick(step) },
                             enabled = !isUpdating,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(44.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (status == "CANCELLED") RedPrimary else when (status) {
-                                    "ACCEPTED", "EN_ROUTE" -> AmberWarning
-                                    else -> GreenResolved
-                                }
-                            ),
-                            shape = AgapShape.md
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            shape = AgapShape.md,
+                            colors = AgapButtonColors.outlined
                         ) {
-                            Text(status, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                            Text(taskStepLabel(step), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
                         }
                     }
                 }

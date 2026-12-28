@@ -43,6 +43,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 import com.travelingsalesman.agap.data.remote.dto.CreateDispatchRequestDto
+import com.travelingsalesman.agap.domain.model.ResponseSteps
 
 interface IncidentRepository {
     val liveSyncState: StateFlow<LiveSyncState>
@@ -310,15 +311,11 @@ class IncidentRepositoryImpl @Inject constructor(
                 UpdateDispatchStatusRequestDto(newStatus)
             )
             if (response.isSuccessful) {
-                val incidentStatus = when (newStatus.uppercase()) {
-                    "EN_ROUTE", "ON_SCENE" -> newStatus.uppercase()
-                    "COMPLETED" -> "RESOLVED"
-                    "CANCELLED", "DECLINED", "CANCEL" -> "RECEIVED"
-                    else -> null
-                }
                 val local = incidentDao.getIncidentById(incidentId.toString())
-                if (local != null && incidentStatus != null) {
-                    incidentDao.insertIncident(local.copy(status = incidentStatus))
+                if (local != null) {
+                    // Nothing here tells whether another unit is on it. The next refresh does.
+                    val status = ResponseSteps.incidentAfterTask(local.status, newStatus, othersActive = false)
+                    incidentDao.insertIncident(local.copy(status = status))
                 }
                 Result.Success(true)
             } else {
@@ -418,7 +415,7 @@ class IncidentRepositoryImpl @Inject constructor(
         )).copy(
             currentLat = latitude,
             currentLon = longitude,
-            status = payload["status"]?.jsonPrimitive?.contentOrNull ?: current?.status ?: "AVAILABLE",
+            status = payload["status"]?.jsonPrimitive?.contentOrNull ?: current?.status ?: "IDLE",
             lastSeenAt = payload["last_seen_at"]?.jsonPrimitive?.contentOrNull,
             lastSyncedAt = System.currentTimeMillis()
         )

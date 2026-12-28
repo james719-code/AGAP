@@ -7,6 +7,7 @@ import com.travelingsalesman.agap.core.util.DeviceIdProvider
 import com.travelingsalesman.agap.data.local.AgapDatabase
 import com.travelingsalesman.agap.data.local.entity.*
 import com.travelingsalesman.agap.data.remote.dto.*
+import com.travelingsalesman.agap.domain.model.ResponseSteps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -288,8 +289,14 @@ internal class LocalOfflineTestData(private val context: Context, private val js
                     val dispatchId = parts.getOrNull(3)?.toLongOrNull()
                     if (dispatchId == null) return reply(array(rows("dispatches").filter { it.optLong("incident_id") == id }))
                     val record = find("dispatches", dispatchId) ?: return failure("Unknown test dispatch", 404)
-                    record.put("status", body.getString("status")); save()
-                    return reply(obj("status" to "success", "dispatch_id" to dispatchId, "new_status" to body.getString("status")))
+                    val status = body.getString("status")
+                    val othersActive = rows("dispatches").any {
+                        it.optLong("incident_id") == id && it.optLong("id") != dispatchId &&
+                            ResponseSteps.afterDispatch(it.optString("status")).isNotEmpty()
+                    }
+                    record.put("status", status)
+                    incident.put("status", ResponseSteps.incidentAfterTask(incident.getString("status"), status, othersActive)); save()
+                    return reply(obj("status" to "success", "dispatch_id" to dispatchId, "new_status" to status))
                 }
                 "messages" -> {
                     if (method == "GET") return reply(array(rows("messages").filter { it.optLong("incident_id") == id }))

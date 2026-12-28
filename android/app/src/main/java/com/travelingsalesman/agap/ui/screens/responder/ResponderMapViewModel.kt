@@ -28,6 +28,7 @@ import com.travelingsalesman.agap.location.HeadingReading
 import com.travelingsalesman.agap.location.IncidentMotion
 import com.travelingsalesman.agap.location.LocationRepository
 import com.travelingsalesman.agap.location.MovementTracker
+import com.travelingsalesman.agap.ui.components.readableCode
 import com.travelingsalesman.agap.ui.screens.report.hasValidIncidentCoordinates
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
@@ -374,7 +375,7 @@ class ResponderMapViewModel @Inject constructor(
         val normalizedStatus = normalizeResponderStatusValue(newStatus)
         if (normalizedStatus !in setOf("IDLE", "OFFLINE")) {
             _uiState.update {
-                it.copy(feedbackMessage = "Unit status can only be IDLE or OFFLINE here. Use dispatch controls for EN_ROUTE / ON_SCENE.")
+                it.copy(feedbackMessage = "Here you can only set your unit to Idle or Offline. Your task sets the rest.")
             }
             return
         }
@@ -385,7 +386,7 @@ class ResponderMapViewModel @Inject constructor(
         }
         if (hasActiveDispatch && normalizedStatus == "IDLE") {
             _uiState.update {
-                it.copy(feedbackMessage = "This unit has an active dispatch and cannot be set to IDLE yet.")
+                it.copy(feedbackMessage = "Your unit has an active task. Finish it before you set the unit to Idle.")
             }
             return
         }
@@ -399,7 +400,7 @@ class ResponderMapViewModel @Inject constructor(
 
         if (lat == null || lon == null) {
             _uiState.update {
-                it.copy(feedbackMessage = "GPS location is not available yet. Status was not sent with a fake position.")
+                it.copy(feedbackMessage = "Your status was not sent, because your location isn't available yet. Try again in a moment.")
             }
             return
         }
@@ -415,7 +416,7 @@ class ResponderMapViewModel @Inject constructor(
                             isLoading = false,
                             responderStatus = normalizedStatus,
                             myUnit = it.myUnit?.copy(status = normalizedStatus),
-                            feedbackMessage = "Responder status set to $normalizedStatus"
+                            feedbackMessage = "Your unit is now ${readableCode(normalizedStatus)}"
                         )
                     }
                 }
@@ -444,7 +445,7 @@ class ResponderMapViewModel @Inject constructor(
                     applyDispatchSnapshot(
                         dispatches = updatedDispatches,
                         completeLoading = true,
-                        feedbackMessage = "Dispatch updated to $newStatus"
+                        feedbackMessage = "Task updated: ${readableCode(newStatus)}"
                     )
                     fetchRemoteIncidents()
                 }

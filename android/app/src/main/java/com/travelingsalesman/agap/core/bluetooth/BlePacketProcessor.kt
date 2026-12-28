@@ -646,6 +646,6 @@ class BlePacketProcessor @Inject constructor(
 
 
     companion object {
-        private val TERMINAL_STATUSES = setOf("RESOLVED", "CANCELLED")
+        private val TERMINAL_STATUSES = setOf("RESOLVED", "CANCELLED", "FALSE_ALARM")
     }
 }
