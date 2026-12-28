@@ -36,6 +36,8 @@ import {
 import { exportIncidentsToCSV, exportIncidentsToJSON } from '@/lib/exportUtils';
 import { eligibleResponders, isIncidentDispatchable, requiredAgencyType as getRequiredAgencyType } from '@/lib/dispatchEligibility';
 import { incidentStatusLabel, incidentStatusTone } from '@/lib/incidentPresentation';
+import { TASK_STEP_LABELS, incidentClosingQuestion, taskClosingQuestion, type ClosingQuestion } from '@/lib/closingQuestion';
+import { ClosingDialog } from '@/components/incidents/ClosingDialog';
 
 const INCIDENT_STATUSES: IncidentStatus[] = [
   'RECEIVED',
@@ -67,7 +69,7 @@ const INCIDENT_TRANSITIONS: Record<IncidentStatus, IncidentStatus[]> = {
 // Mirrors dispatch_service.go's isAgencyTypeAllowedForIncident — the backend
 // rejects a dispatch outright if the unit's agency type doesn't match the
 // incident type, so the picker should only ever offer units that would pass.
-const DISPATCH_TRANSITIONS: Record<DispatchStatus, DispatchStatus[]> = {
+const DISPATCH_TRANSITIONS: Record<DispatchStatus, Exclude<DispatchStatus, 'ASSIGNED'>[]> = {
   ASSIGNED: ['ACCEPTED', 'CANCELLED'],
   ACCEPTED: ['EN_ROUTE', 'CANCELLED'],
   EN_ROUTE: ['ON_SCENE', 'COMPLETED', 'CANCELLED'],
@@ -148,6 +150,8 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
   const [statusHistoryLoading, setStatusHistoryLoading] = useState(false);
   const [statusHistoryError, setStatusHistoryError] = useState<string | null>(null);
   const [updatingDispatchId, setUpdatingDispatchId] = useState<number | null>(null);
+  const [closing, setClosing] = useState<{ question: ClosingQuestion; run: () => void } | null>(null);
+  const askFirst = (question: ClosingQuestion | null, run: () => void) => (question ? setClosing({ question, run }) : run());
   const [viewMode, setViewMode] = useState<'table' | 'map'>('table');
   const [selectedUnitId, setSelectedUnitId] = useState('');
   const [dispatching, setDispatching] = useState(false);
@@ -760,7 +764,10 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
                             size="sm"
                             variant="outline"
                             disabled={updating}
-                            onClick={() => handleStatusChange(st)}
+                            onClick={() => askFirst(
+                              incidentClosingQuestion(st, `${incidentStatusLabel(selectedIncident.incident_type)} #${selectedIncident.id}`),
+                              () => handleStatusChange(st)
+                            )}
                             className={`h-control text-sm ${st === 'CANCELLED' || st === 'FALSE_ALARM' ? 'text-[var(--status-danger)]' : ''}`}
                           >
                             {incidentStatusLabel(st)}
@@ -898,10 +905,13 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
                                   size="sm"
                                   variant="outline"
                                   disabled={updatingDispatchId === dispatch.id}
-                                  onClick={() => handleDispatchStatusChange(dispatch, status)}
+                                  onClick={() => askFirst(
+                                    taskClosingQuestion(status, dispatch.unit_callsign || `Unit #${dispatch.unit_id}`, selectedIncident.id),
+                                    () => handleDispatchStatusChange(dispatch, status)
+                                  )}
                                   className="text-xs font-bold rounded-md border-border bg-card text-muted-foreground hover:bg-accent"
                                 >
-                                  {status}
+                                  {TASK_STEP_LABELS[status]}
                                 </Button>
                               ))}
                               {DISPATCH_TRANSITIONS[dispatch.status].length === 0 && (
@@ -930,6 +940,8 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
               </DialogFooter>
         </Dialog>
       )}
+
+      {closing && <ClosingDialog question={closing.question} onConfirm={closing.run} onClose={() => setClosing(null)} />}
 
       {/* Citizen Incident Reports Modal */}
       {reportsIncident && (
