@@ -20,11 +20,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -45,6 +47,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
+import com.travelingsalesman.agap.ui.theme.GrayMore
 import com.travelingsalesman.agap.ui.theme.RedPrimary
 import kotlin.math.PI
 import kotlin.math.cos
@@ -52,18 +55,17 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * The types on the SOS dial, at most six. They stay as they are during a drag, so that a sync
- * cannot put another type under the finger or drop the SOS.
+ * What is on the SOS dial. It stays as it is while [isFrozen], such as during a drag, so that a
+ * sync cannot put another type under the finger or drop the SOS.
  */
 @Composable
-internal fun rememberDialOptions(
+internal fun rememberSosDial(
     emergencyTypes: List<EmergencyTypeOption>,
-    isDragging: Boolean
-): State<List<EmergencyTypeOption>> {
-    val offered = remember(emergencyTypes) {
-        orderEmergencyTypes(emergencyTypes.ifEmpty { defaultEmergencyTypeOptions() }).take(6)
-    }
-    return remember { mutableStateOf(offered) }.apply { if (!isDragging) value = offered }
+    isFrozen: Boolean,
+    pickedCode: String? = null
+): State<SosDial> {
+    val offered = remember(emergencyTypes, pickedCode) { SosDial(emergencyTypes, pickedCode) }
+    return remember { mutableStateOf(offered) }.apply { if (!isFrozen) value = offered }
 }
 
 /**
@@ -76,6 +78,7 @@ internal fun rememberDialOptions(
  * 4. The alert is armed only after the user crosses the outer dispatch ring.
  * 5. Releasing while armed sends exactly that emergency code.
  * 6. Releasing early or cancelling sends nothing.
+ * 7. More never sends. It opens the list of all types, and the type picked there takes its place.
  */
 @Composable
 fun EmergencySosJoystick(
@@ -89,8 +92,12 @@ fun EmergencySosJoystick(
     isPreview: Boolean = false
 ) {
     var isDragging by remember { mutableStateOf(false) }
-    val dialOptions = rememberDialOptions(emergencyTypes, isDragging)
-    val options = dialOptions.value
+    var pickedCode by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAllTypes by rememberSaveable { mutableStateOf(false) }
+    val dialState = rememberSosDial(emergencyTypes, isFrozen = isDragging, pickedCode)
+    val dial = dialState.value
+    // Another finger must not open the list in the middle of a drag.
+    val openAllTypes: () -> Unit = { if (!isDragging) showAllTypes = true }
 
     val haptics = LocalHapticFeedback.current
     fun performAlertHaptic() {
@@ -104,14 +111,21 @@ fun EmergencySosJoystick(
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
     var candidateIndex by remember { mutableIntStateOf(-1) }
     var armedHapticPlayed by remember { mutableStateOf(false) }
+    fun resetDrag() {
+        isDragging = false
+        candidateIndex = -1
+        dragOffset = Offset.Zero
+        armedHapticPlayed = false
+    }
 
-    val selectedIndex = options.indexOfFirst {
+    val selectedIndex = dial.types.indexOfFirst {
         it.code.equals(selectedTypeCode, ignoreCase = true)
     }
 
-    val candidate = options.getOrNull(candidateIndex)
-    val preview = candidate ?: options.getOrNull(selectedIndex)
-    val previewColor = preview?.iconTintColor() ?: RedPrimary
+    val candidate = dial.types.getOrNull(candidateIndex)
+    val isOnMore = dial.isMore(candidateIndex)
+    val preview = candidate ?: dial.types.getOrNull(selectedIndex)
+    val previewColor = if (isOnMore) GrayMore else preview?.iconTintColor() ?: RedPrimary
 
     Box(
         modifier = modifier.fillMaxWidth()
@@ -156,7 +170,7 @@ fun EmergencySosJoystick(
                 val dispatchThresholdPx = maxDragRadiusPx * 0.82f
                 val distance = offsetMagnitude(dragOffset)
 
-                val isArmed = isDragging && candidate != null && distance >= dispatchThresholdPx
+                val isArmed = isDragging && (candidate != null || isOnMore) && distance >= dispatchThresholdPx
 
                 val animatedX by animateFloatAsState(
                     targetValue = if (isDragging) dragOffset.x else 0f,
@@ -178,21 +192,21 @@ fun EmergencySosJoystick(
 
                 val handleColor by animateColorAsState(
                     targetValue = when {
-                        isArmed && candidate != null -> candidate.iconTintColor()
+                        isOnMore -> GrayMore
                         candidate != null -> candidate.iconTintColor()
                         else -> RedPrimary
                     },
                     label = "premium_sos_color"
                 )
 
-                val optionColors = options.map { it.iconTintColor() }
+                val laneColors = dial.types.map { it.iconTintColor() } + listOfNotNull(GrayMore.takeIf { dial.hasMore })
                 val canvasSurfaceVariant = MaterialTheme.colorScheme.surfaceVariant
                 val canvasOnSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
                 val canvasOutline = MaterialTheme.colorScheme.outline
                 val canvasDisc = MaterialTheme.colorScheme.surfaceContainerLow
                 val centerX = containerPx / 2f
                 val centerY = containerPx / 2f
-                val step = (2.0 * PI) / options.size.coerceAtLeast(1)
+                val step = (2.0 * PI) / dial.targetCount.coerceAtLeast(1)
 
                 Canvas(
                     modifier = Modifier.matchParentSize()
@@ -241,7 +255,7 @@ fun EmergencySosJoystick(
                         )
                     )
 
-                    options.forEachIndexed { index, _ ->
+                    laneColors.forEachIndexed { index, laneColor ->
                         val angle = (-PI / 2.0) + (index * step)
                         val lineEndRadius = ringRadiusPx - 39.dp.toPx()
                         val end = Offset(
@@ -251,7 +265,6 @@ fun EmergencySosJoystick(
 
                         val isCandidateLane = index == candidateIndex
                         val isSelectedLane = !isDragging && index == selectedIndex
-                        val laneColor = optionColors[index]
 
                         drawLine(
                             color = when {
@@ -293,36 +306,52 @@ fun EmergencySosJoystick(
                     }
                 }
 
-                options.forEachIndexed { index, option ->
+                repeat(dial.targetCount) { index ->
                     val angle = (-PI / 2.0) + (index * step)
                     val targetCenterX = centerX + ringRadiusPx * cos(angle).toFloat()
                     val targetCenterY = centerY + ringRadiusPx * sin(angle).toFloat()
                     val isCandidate = index == candidateIndex
-                    val isSelected = option.code.equals(selectedTypeCode, ignoreCase = true)
+                    // A long name grows away from the SOS button, which would cover it.
+                    val labelAlignment = BiasAlignment(-cos(angle).toFloat(), -1f)
+                    val targetModifier = Modifier
+                        .offset {
+                            IntOffset(
+                                x = (targetCenterX - targetWidthPx / 2f).roundToInt(),
+                                y = (targetCenterY - targetWidthPx / 2f).roundToInt()
+                            )
+                        }
+                        .size(targetSize)
+                        .zIndex(if (isCandidate) 4f else 2f)
 
-                    PremiumEmergencyTarget(
-                        option = option,
-                        isCandidate = isCandidate,
-                        isSelected = isSelected,
-                        enabled = !isLoading,
-                        showLabel = !largeText,
-                        // A long name grows away from the SOS button, which would cover it.
-                        labelAlignment = BiasAlignment(-cos(angle).toFloat(), -1f),
-                        onClick = {
-                            onTypeSelected(option.code)
-                            performAlertHaptic()
-                        },
-                        modifier = Modifier
-                            .offset {
-                                IntOffset(
-                                    x = (targetCenterX - targetWidthPx / 2f).roundToInt(),
-                                    y = (targetCenterY - targetWidthPx / 2f).roundToInt()
-                                )
-                            }
-                            .size(targetSize)
-                            .zIndex(if (isCandidate) 4f else 2f)
-                    )
+                    if (dial.isMore(index)) {
+                        MoreTypesTarget(
+                            isCandidate = isCandidate,
+                            enabled = !isLoading,
+                            showLabel = !largeText,
+                            labelAlignment = labelAlignment,
+                            onClick = openAllTypes,
+                            modifier = targetModifier
+                        )
+                    } else {
+                        val option = dial.types[index]
+                        PremiumEmergencyTarget(
+                            option = option,
+                            isCandidate = isCandidate,
+                            isSelected = option.code.equals(selectedTypeCode, ignoreCase = true),
+                            enabled = !isLoading,
+                            showLabel = !largeText,
+                            labelAlignment = labelAlignment,
+                            onClick = {
+                                onTypeSelected(option.code)
+                                performAlertHaptic()
+                            },
+                            modifier = targetModifier
+                        )
+                    }
                 }
+
+                // A change of these keys, such as the picker opening, stops the gesture below without a callback.
+                LaunchedEffect(isLoading, maxDragRadiusPx) { resetDrag() }
 
                 PremiumSosHandle(
                     isLoading = isLoading,
@@ -331,6 +360,7 @@ fun EmergencySosJoystick(
                     candidate = candidate,
                     handleColor = handleColor,
                     isPreview = isPreview,
+                    isOnMore = isOnMore,
                     modifier = Modifier
                         .align(Alignment.Center)
                         .testTag("sos-handle")
@@ -338,6 +368,7 @@ fun EmergencySosJoystick(
                             contentDescription = "SOS drag control"
                             stateDescription = when {
                                 isLoading -> "Sending"
+                                isOnMore -> if (isArmed) "Release to see all types" else "More emergency types, keep dragging"
                                 isArmed -> if (isPreview) "Release to sign in" else "Release to send ${candidate?.displayName}"
                                 candidate != null -> "${candidate.displayName} selected, keep dragging"
                                 else -> "Drag toward an emergency type"
@@ -354,28 +385,19 @@ fun EmergencySosJoystick(
                             if (!isLoading) {
                                 detectDragGestures(
                                     onDragStart = {
+                                        resetDrag()
                                         isDragging = true
-                                        candidateIndex = -1
-                                        dragOffset = Offset.Zero
-                                        armedHapticPlayed = false
                                     },
-                                    onDragCancel = {
-                                        isDragging = false
-                                        candidateIndex = -1
-                                        dragOffset = Offset.Zero
-                                        armedHapticPlayed = false
-                                    },
+                                    onDragCancel = { resetDrag() },
                                     onDragEnd = {
-                                        val target = dialOptions.value.getOrNull(candidateIndex)
-                                        val shouldSend = target != null &&
-                                            offsetMagnitude(dragOffset) >= dispatchThresholdPx
+                                        val target = dialState.value.types.getOrNull(candidateIndex)
+                                        val releasedOnMore = dialState.value.isMore(candidateIndex)
+                                        val passedRing = offsetMagnitude(dragOffset) >= dispatchThresholdPx
+                                        resetDrag()
 
-                                        isDragging = false
-                                        candidateIndex = -1
-                                        dragOffset = Offset.Zero
-                                        armedHapticPlayed = false
-
-                                        if (shouldSend && target != null) {
+                                        if (passedRing && releasedOnMore) {
+                                            showAllTypes = true
+                                        } else if (passedRing && target != null) {
                                             performAlertHaptic()
                                             onEmergencyTriggered(target.code)
                                         }
@@ -389,17 +411,17 @@ fun EmergencySosJoystick(
                                         dragOffset = next
 
                                         val nextCandidate = if (offsetMagnitude(next) >= selectionThresholdPx) {
-                                            nearestRadialIndex(next, dialOptions.value.size)
+                                            nearestRadialIndex(next, dialState.value.targetCount)
                                         } else {
                                             -1
                                         }
 
                                         if (nextCandidate != candidateIndex) {
                                             candidateIndex = nextCandidate
-                                            dialOptions.value.getOrNull(nextCandidate)?.let { target ->
+                                            dialState.value.types.getOrNull(nextCandidate)?.let { target ->
                                                 onTypeSelected(target.code)
-                                                performAlertHaptic()
                                             }
+                                            if (nextCandidate >= 0) performAlertHaptic()
                                         }
 
                                         val nowArmed = nextCandidate >= 0 &&
@@ -420,17 +442,33 @@ fun EmergencySosJoystick(
             }
             Spacer(Modifier.height(AgapSpacing.sm))
             if (largeText) {
-                LargeTextSosLabels(options, selectedTypeCode, !isLoading) {
+                LargeTextSosLabels(dial.types, selectedTypeCode, !isLoading, onMore = openAllTypes.takeIf { dial.hasMore }) {
                     onTypeSelected(it)
                     performAlertHaptic()
                 }
                 Spacer(Modifier.height(AgapSpacing.sm))
             }
+            // Stays during a drag, because a change of height here could move the dial.
+            dial.picked?.takeUnless { isLoading }?.let { PickedTypeHint(it, onShowAll = openAllTypes) }
             if (isDragging) {
-                DragInstruction(candidate, armedHapticPlayed, previewColor, Modifier.fillMaxWidth(), isPreview)
+                DragInstruction(candidate, armedHapticPlayed, previewColor, Modifier.fillMaxWidth(), isPreview, isOnMore)
             } else {
                 JoystickSafetyFooter(isLoading = isLoading, isPreview = isPreview)
             }
         }
+    }
+
+    if (showAllTypes) {
+        AllEmergencyTypesSheet(
+            types = dial.listed,
+            selectedCode = selectedTypeCode,
+            onPicked = {
+                pickedCode = it
+                showAllTypes = false
+                onTypeSelected(it)
+                performAlertHaptic()
+            },
+            onDismiss = { showAllTypes = false }
+        )
     }
 }

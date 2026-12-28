@@ -33,6 +33,35 @@ internal fun orderEmergencyTypes(
     )
 }
 
+/**
+ * What the six places on the SOS dial hold. With more than six types, the first five keep their
+ * places. The sixth is More, which opens a list of all types, or the type that was picked there.
+ */
+internal class SosDial(emergencyTypes: List<EmergencyTypeOption>, pickedCode: String? = null) {
+    /** All types in their usual order. */
+    val ordered: List<EmergencyTypeOption> =
+        orderEmergencyTypes(emergencyTypes.ifEmpty { defaultEmergencyTypeOptions() })
+
+    private val fixed = if (ordered.size <= PLACES) ordered else ordered.take(PLACES - 1)
+    private val others = ordered.drop(fixed.size)
+
+    val picked: EmergencyTypeOption? = others.firstOrNull { it.code.equals(pickedCode, ignoreCase = true) }
+
+    /** The types that a drag can send. More comes after them and is not a type. */
+    val types: List<EmergencyTypeOption> = fixed + listOfNotNull(picked)
+    val hasMore: Boolean = others.isNotEmpty() && picked == null
+    val targetCount: Int = if (hasMore) types.size + 1 else types.size
+
+    /** All types for the list behind More. Those without a place of their own come first. */
+    val listed: List<EmergencyTypeOption> = others + fixed
+
+    fun isMore(index: Int): Boolean = hasMore && index == types.size
+
+    private companion object {
+        const val PLACES = 6
+    }
+}
+
 internal fun clampOffset(
     offset: Offset,
     maxRadius: Float

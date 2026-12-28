@@ -58,6 +58,7 @@ val GreenActive = BrandGreen
 // ── Emergency-type accents (same luminance band) ────────
 val PurpleCrime = Color(0xFF5B61E0)     // Indigo
 val PurpleDisaster = Color(0xFF9A48C9)  // Violet
+val GrayMore = Color(0xFF687782)        // More on the SOS dial, which is not a type
 
 // ── Agency-type accents ─────────────────────────────────
 val BluePolice = Color(0xFF5B61E0)

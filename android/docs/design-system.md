@@ -40,6 +40,12 @@ real name of an added one, so nobody takes one type for another. An added type
 gets its icon and color from its agency through `EmergencyType.forAgency`, which
 uses the same mapping as the hosted API.
 
+Every type that is switched on must be reachable for an SOS. The SOS dial on Home
+and the SOS type picker have six places, clockwise from the top. With seven or
+more types, the first five keep their places and the sixth is More, which opens
+a list of all types. `SosDial` decides what each place holds for both, so people
+learn one layout. Do not shorten the list of types anywhere else.
+
 ## Layout and surfaces
 
 - Use `AgapSpacing` for layout gaps and padding.
@@ -84,6 +90,15 @@ exception before adding one.
 - The bottom SOS button only navigates. Tapping an emergency category only
   selects it. Dispatch still requires dragging the center control beyond the
   dispatch threshold and releasing.
+- More on Home never sends. A tap on it, or a drag past the ring and a release,
+  opens the list of all types. Picking a type there only puts it on the dial in
+  the place of More. The line below the dial then says to drag the red button to
+  that type, and its All types button opens the list again.
+- In the SOS type picker, choosing a type starts the 5-second countdown, from the
+  directions and from the list alike. More shows the list in the same window, and
+  Back returns to the directions. The list ignores taps for its first half
+  second, so a double tap on More cannot choose a type. Opening or scrolling it
+  leaves at least 15 seconds to choose.
 - Home puts a wrapping readiness row directly above the emergency card. Keep
   status information compact. Relay diagnostics belong in connection settings.
   The local test variant identifies its delivery preview.
@@ -96,8 +111,10 @@ exception before adding one.
   High-contrast category tiles and bearing marks make the emergency selector
   feel like a navigation instrument. The filled selection and drag feedback
   communicate state without relying on color alone. Above 130% text scaling,
-  icons stay in the dial and full-size wrapping category labels remain available
-  below it. The dial must not move when an emergency type changes during a drag.
+  icons stay in the dial and full-size wrapping category labels, More included,
+  remain available below it. The picker then lists all types without More.
+- The dial must not move or change its types during a drag. `rememberSosDial`
+  holds back a sync until the drag ends.
 - Bottom navigation sits in an inset surface with rounded corners. Preserve the
   full tab touch areas and keep its SOS action separate from dispatch.
 - Sign-in uses an open brand introduction, a grouped form, and a separate guest
@@ -135,6 +152,10 @@ Run it with:
 ```powershell
 .\gradlew.bat :app:connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=com.travelingsalesman.agap.ui.HomeUiTest'
 ```
+
+`MoreEmergencyTypesUiTest` checks that every type can be sent from the dial and
+chosen in the picker when there are more than six, at normal and at 200% text,
+and that More sends nothing. `SosDialTest` checks the places without a device.
 
 The tests save screenshots in the debug app's external files directory under
 `ui-review` while installed. Gradle may remove these when it uninstalls the

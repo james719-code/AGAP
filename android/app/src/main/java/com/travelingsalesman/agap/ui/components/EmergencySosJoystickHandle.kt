@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -47,7 +48,8 @@ internal fun PremiumSosHandle(
     candidate: EmergencyTypeOption?,
     handleColor: Color,
     modifier: Modifier = Modifier,
-    isPreview: Boolean = false
+    isPreview: Boolean = false,
+    isOnMore: Boolean = false
 ) {
     val handleContentColor = contentColorForAccent(handleColor)
     // The thumb is deliberately fixed-size for the gesture. Its full instruction and
@@ -160,12 +162,12 @@ internal fun PremiumSosHandle(
                     }
                 }
 
-                isArmed && candidate != null -> {
+                isArmed && (candidate != null || isOnMore) -> {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.CheckCircle,
+                            imageVector = if (isOnMore) Icons.Outlined.MoreHoriz else Icons.Filled.CheckCircle,
                             contentDescription = null,
                             tint = handleContentColor,
                             modifier = Modifier.size(19.dp)
@@ -180,7 +182,7 @@ internal fun PremiumSosHandle(
                         )
 
                         Text(
-                            text = if (isPreview) "to sign in" else "to send",
+                            text = if (isOnMore) "to choose" else if (isPreview) "to sign in" else "to send",
                             color = handleContentColor,
                             fontSize = controlLabelSize,
                             fontWeight = FontWeight.Bold,
@@ -189,12 +191,12 @@ internal fun PremiumSosHandle(
                     }
                 }
 
-                isDragging && candidate != null -> {
+                isDragging && (candidate != null || isOnMore) -> {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(
-                            imageVector = candidate.icon,
+                            imageVector = candidate?.icon ?: Icons.Outlined.MoreHoriz,
                             contentDescription = null,
                             tint = handleContentColor,
                             modifier = Modifier.size(20.dp)

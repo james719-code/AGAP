@@ -234,7 +234,8 @@ fun HomeScreen(
                     }
                 }
 
-                item {
+                // The key keeps the type picked from the list when the banner above comes or goes.
+                item(key = "sos-dial") {
                     // Works without a location: an SOS with no position is better than none.
                     EmergencySosJoystick(
                         emergencyTypes = uiState.emergencyTypes,

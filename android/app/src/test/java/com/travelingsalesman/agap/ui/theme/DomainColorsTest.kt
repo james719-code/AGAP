@@ -55,6 +55,7 @@ class DomainColorsTest {
         EmergencyType.entries.forEach { type ->
             assertTrue("${type.label} content contrast", contrast(type.color, contentColorForAccent(type.color)) >= 4.5f)
         }
+        assertTrue("More content contrast", contrast(GrayMore, contentColorForAccent(GrayMore)) >= 4.5f)
         listOf(
             PaletteTextPrimaryLight to PaletteBgLight,
             PaletteTextSecondaryLight to PaletteBgLight,

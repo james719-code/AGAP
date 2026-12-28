@@ -1,5 +1,6 @@
 package com.travelingsalesman.agap.ui.sos
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,13 +49,15 @@ import androidx.lifecycle.viewModelScope
 import com.travelingsalesman.agap.core.sos.SosCoordinator
 import com.travelingsalesman.agap.data.local.EmergencyPreferencesManager
 import com.travelingsalesman.agap.data.repository.EmergencyTypeRepository
+import com.travelingsalesman.agap.ui.components.EmergencyTypeList
 import com.travelingsalesman.agap.ui.components.EmergencyTypeOption
 import com.travelingsalesman.agap.ui.components.LargeTextSosLabels
+import com.travelingsalesman.agap.ui.components.MoreTypesTarget
 import com.travelingsalesman.agap.ui.components.PremiumEmergencyTarget
 import com.travelingsalesman.agap.ui.components.defaultEmergencyTypeOptions
 import com.travelingsalesman.agap.ui.components.nearestRadialIndex
 import com.travelingsalesman.agap.ui.components.offeredOrFirst
-import com.travelingsalesman.agap.ui.components.rememberDialOptions
+import com.travelingsalesman.agap.ui.components.rememberSosDial
 import com.travelingsalesman.agap.ui.components.toEmergencyTypeOptions
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
@@ -62,6 +66,7 @@ import javax.inject.Inject
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -105,10 +110,11 @@ fun SosAlertHost(modifier: Modifier = Modifier, viewModel: SosAlertViewModel = h
             emergencyTypes = types,
             secondsRemaining = seconds,
             onChosen = {
-                // The picker keeps its types during a swipe, so this one may just have been removed.
+                // The picker keeps its types during a swipe and in the list, so this one may just have been removed.
                 val type = types.offeredOrFirst(it.code)
                 coordinator.startCountdown(type.code, type.displayName)
             },
+            onKeepOpen = coordinator::keepPickerOpen,
             onCancel = coordinator::cancel
         )
     }
@@ -119,22 +125,44 @@ fun SosAlertHost(modifier: Modifier = Modifier, viewModel: SosAlertViewModel = h
     }
 }
 
-/** Swipe toward a type from anywhere, or tap it. Uses the same directions as the joystick. */
+/**
+ * Swipe toward a type from anywhere, or tap it. Uses the same directions as the joystick. With more
+ * types than the dial has places, More opens a list of all of them. Large text always has the list.
+ */
 @Composable
 internal fun SosTypePicker(
     emergencyTypes: List<EmergencyTypeOption>,
     secondsRemaining: Int,
     onChosen: (EmergencyTypeOption) -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    onKeepOpen: () -> Unit = {}
 ) {
     val choose by rememberUpdatedState(onChosen)
+    val keepOpen by rememberUpdatedState(onKeepOpen)
+    var swipe by remember { mutableStateOf(Offset.Zero) }
+    var showList by rememberSaveable { mutableStateOf(false) }
+    val openList = {
+        swipe = Offset.Zero
+        showList = true
+        keepOpen()
+    }
+    // A second tap on More must not choose the type that the list then has under the finger.
+    var isListReady by remember { mutableStateOf(false) }
+    LaunchedEffect(showList) {
+        if (showList) delay(LIST_GUARD_MS)
+        isListReady = showList
+    }
+    // Scrolling through many types takes time, and shows that someone is still choosing.
+    val listScroll = rememberScrollState()
+    LaunchedEffect(listScroll.isScrollInProgress) {
+        if (listScroll.isScrollInProgress) keepOpen()
+    }
     val density = LocalDensity.current
     val swipeThresholdPx = with(density) { SWIPE_THRESHOLD.toPx() }
     val largeText = density.fontScale > 1.3f
-    var swipe by remember { mutableStateOf(Offset.Zero) }
-    val dialOptions = rememberDialOptions(emergencyTypes, isDragging = swipe != Offset.Zero)
-    val options = dialOptions.value
-    val candidate = if (swipe.getDistance() >= swipeThresholdPx) nearestRadialIndex(swipe, options.size) else -1
+    val dialState = rememberSosDial(emergencyTypes, isFrozen = showList || swipe != Offset.Zero)
+    val dial = dialState.value
+    val candidate = if (swipe.getDistance() >= swipeThresholdPx) nearestRadialIndex(swipe, dial.targetCount) else -1
 
     Dialog(
         onDismissRequest = onCancel,
@@ -144,15 +172,16 @@ internal fun SosTypePicker(
             decorFitsSystemWindows = false
         )
     ) {
+        BackHandler(enabled = showList && !largeText) { showList = false }
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(
                 Modifier
                     .fillMaxSize()
                     .safeDrawingPadding()
-                    // With large text the list is tapped and may need to scroll instead.
+                    // The list is tapped and may need to scroll instead.
                     .then(
-                        if (largeText) {
-                            Modifier.verticalScroll(rememberScrollState())
+                        if (largeText || showList) {
+                            Modifier.verticalScroll(listScroll)
                         } else {
                             Modifier.pointerInput(swipeThresholdPx) {
                                 detectDragGestures(
@@ -162,8 +191,9 @@ internal fun SosTypePicker(
                                         val end = swipe
                                         swipe = Offset.Zero
                                         if (end.getDistance() >= swipeThresholdPx) {
-                                            val shown = dialOptions.value
-                                            shown.getOrNull(nearestRadialIndex(end, shown.size))?.let { choose(it) }
+                                            val shown = dialState.value
+                                            val index = nearestRadialIndex(end, shown.targetCount)
+                                            if (shown.isMore(index)) openList() else choose(shown.types[index])
                                         }
                                     },
                                     onDrag = { change, amount ->
@@ -186,7 +216,7 @@ internal fun SosTypePicker(
                         modifier = Modifier.semantics { heading() }
                     )
                     Text(
-                        if (largeText) "Tap one. You can still cancel." else "Swipe toward one, or tap it. You can still cancel.",
+                        if (largeText || showList) "Tap one. You can still cancel." else "Swipe toward one, or tap it. You can still cancel.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -195,27 +225,39 @@ internal fun SosTypePicker(
                 }
 
                 if (largeText) {
-                    LargeTextSosLabels(options, selectedCode = "", enabled = true) { code ->
-                        options.firstOrNull { it.code == code }?.let(onChosen)
+                    LargeTextSosLabels(dial.ordered, selectedCode = "", enabled = true) { code ->
+                        dial.ordered.firstOrNull { it.code == code }?.let(onChosen)
                     }
+                } else if (showList) {
+                    EmergencyTypeList(
+                        dial.listed,
+                        selectedCode = "",
+                        onChosen = { if (isListReady) onChosen(it) },
+                        modifier = Modifier.widthIn(max = 480.dp).padding(vertical = AgapSpacing.lg)
+                    )
                 } else {
                     BoxWithConstraints(
                         Modifier.widthIn(max = 380.dp).fillMaxWidth().aspectRatio(1f),
                         contentAlignment = Alignment.Center
                     ) {
                         val radius = (maxWidth - TARGET_SIZE) / 2
-                        options.forEachIndexed { index, option ->
-                            val angle = -PI / 2 + index * 2 * PI / options.size
-                            PremiumEmergencyTarget(
-                                option = option,
-                                isCandidate = index == candidate,
-                                isSelected = false,
-                                enabled = true,
-                                onClick = { onChosen(option) },
-                                modifier = Modifier
-                                    .offset(radius * cos(angle).toFloat(), radius * sin(angle).toFloat())
-                                    .size(TARGET_SIZE)
-                            )
+                        repeat(dial.targetCount) { index ->
+                            val angle = -PI / 2 + index * 2 * PI / dial.targetCount
+                            val place = Modifier
+                                .offset(radius * cos(angle).toFloat(), radius * sin(angle).toFloat())
+                                .size(TARGET_SIZE)
+                            if (dial.isMore(index)) {
+                                MoreTypesTarget(isCandidate = index == candidate, enabled = true, onClick = openList, modifier = place)
+                            } else {
+                                PremiumEmergencyTarget(
+                                    option = dial.types[index],
+                                    isCandidate = index == candidate,
+                                    isSelected = false,
+                                    enabled = true,
+                                    onClick = { onChosen(dial.types[index]) },
+                                    modifier = place
+                                )
+                            }
                         }
                     }
                 }
@@ -243,3 +285,4 @@ internal fun SosTypePicker(
 
 private val TARGET_SIZE = 96.dp
 private val SWIPE_THRESHOLD = 72.dp
+private const val LIST_GUARD_MS = 500L

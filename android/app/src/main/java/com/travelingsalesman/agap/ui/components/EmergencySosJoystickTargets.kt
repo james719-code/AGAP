@@ -9,11 +9,13 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -56,11 +58,32 @@ internal fun PremiumEmergencyTarget(
     enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
     showLabel: Boolean = true, labelAlignment: Alignment = Alignment.TopCenter
 ) {
-    val accent = option.iconTintColor()
     val active = isSelected || isCandidate
+    DialTarget(
+        icon = option.icon, label = option.label, description = option.displayName,
+        accent = option.iconTintColor(), active = active, enabled = enabled, onClick = onClick,
+        modifier = modifier.semantics { selected = active }, showLabel = showLabel, labelAlignment = labelAlignment
+    )
+}
+
+/** The place on the dial that opens the list of all types. It is not a type, so it can never be sent. */
+@Composable
+internal fun MoreTypesTarget(
+    isCandidate: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
+    showLabel: Boolean = true, labelAlignment: Alignment = Alignment.TopCenter
+) = DialTarget(
+    icon = Icons.Outlined.MoreHoriz, label = MORE_LABEL, description = "More emergency types",
+    accent = GrayMore, active = isCandidate, enabled = enabled, onClick = onClick,
+    modifier = modifier, showLabel = showLabel, labelAlignment = labelAlignment
+)
+
+@Composable
+private fun DialTarget(
+    icon: ImageVector, label: String, description: String, accent: Color, active: Boolean,
+    enabled: Boolean, onClick: () -> Unit, modifier: Modifier, showLabel: Boolean, labelAlignment: Alignment
+) {
     val foreground = MaterialTheme.colorScheme.onSurface
-    Column(modifier.semantics { selected = active }
-        .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+    Column(modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(AgapSpacing.xs, Alignment.CenterVertically)) {
         Surface(shape = AgapShape.circle,
@@ -69,13 +92,13 @@ internal fun PremiumEmergencyTarget(
             shadowElevation = if (active) 6.dp else 1.dp,
             border = if (active) null else BorderStroke(1.5.dp, accent.copy(alpha = 0.45f))) {
             Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
-                Icon(option.icon, contentDescription = option.displayName,
+                Icon(icon, contentDescription = description,
                     tint = if (active) contentColorForAccent(accent) else accent, modifier = Modifier.size(AgapSpacing.xxl))
             }
         }
         if (showLabel) {
             // An administrator can choose a long name. It may be larger than the tap area, which keeps its size.
-            Text(option.label, color = foreground, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            Text(label, color = foreground, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                 textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.wrapContentSize(labelAlignment, unbounded = true).widthIn(max = 96.dp))
         }
@@ -86,7 +109,8 @@ internal fun PremiumEmergencyTarget(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LargeTextSosLabels(
-    options: List<EmergencyTypeOption>, selectedCode: String, enabled: Boolean, onSelected: (String) -> Unit
+    options: List<EmergencyTypeOption>, selectedCode: String, enabled: Boolean,
+    onMore: (() -> Unit)? = null, onSelected: (String) -> Unit
 ) {
     FlowRow(
         modifier = Modifier.fillMaxWidth().selectableGroup(),
@@ -95,33 +119,48 @@ internal fun LargeTextSosLabels(
     ) {
         options.forEach { option ->
             val active = option.code.equals(selectedCode, ignoreCase = true)
-            val colors = MaterialTheme.colorScheme
-            Surface(
-                modifier = Modifier.heightIn(min = 48.dp).selectable(active, enabled, Role.RadioButton) { onSelected(option.code) },
-                shape = AgapShape.md,
-                color = if (active) colors.primaryContainer else colors.surface,
-                border = BorderStroke(1.dp, if (active) colors.primary else colors.outline)
-            ) {
-                Row(Modifier.padding(AgapSpacing.sm), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
-                    Icon(option.icon, null, tint = colors.onSurface, modifier = Modifier.size(AgapSpacing.xxl))
-                    // The weight keeps room for the check mark beside a long name.
-                    Text(option.label, style = MaterialTheme.typography.labelLarge, color = colors.onSurface,
-                        modifier = Modifier.weight(1f, fill = false))
-                    if (active) Icon(Icons.Outlined.CheckCircle, null, tint = colors.primary, modifier = Modifier.size(AgapSpacing.xl))
-                }
-            }
+            TypeLabel(option.icon, option.label, active, MaterialTheme.colorScheme.onSurface,
+                Modifier.selectable(active, enabled, Role.RadioButton) { onSelected(option.code) })
+        }
+        if (onMore != null) {
+            TypeLabel(Icons.Outlined.MoreHoriz, MORE_LABEL, active = false, MaterialTheme.colorScheme.onSurface,
+                Modifier.clickable(enabled, role = Role.Button, onClick = onMore))
+        }
+    }
+}
+
+/** An icon beside a whole name, however long that is. */
+@Composable
+internal fun TypeLabel(icon: ImageVector, label: String, active: Boolean, iconTint: Color, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.heightIn(min = 48.dp).then(modifier),
+        shape = AgapShape.md,
+        color = if (active) colors.primaryContainer else colors.surface,
+        border = BorderStroke(1.dp, if (active) colors.primary else colors.outline)
+    ) {
+        Row(Modifier.padding(AgapSpacing.sm), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
+            Icon(icon, null, tint = iconTint, modifier = Modifier.size(AgapSpacing.xxl))
+            // The weight keeps room for the check mark beside a long name.
+            Text(label, style = MaterialTheme.typography.labelLarge, color = colors.onSurface,
+                modifier = Modifier.weight(1f, fill = false))
+            if (active) Icon(Icons.Outlined.CheckCircle, null, tint = colors.primary, modifier = Modifier.size(AgapSpacing.xl))
         }
     }
 }
 
 @Composable
-internal fun DragInstruction(candidate: EmergencyTypeOption?, isArmed: Boolean, accent: Color, modifier: Modifier = Modifier, isPreview: Boolean = false) {
+internal fun DragInstruction(
+    candidate: EmergencyTypeOption?, isArmed: Boolean, accent: Color, modifier: Modifier = Modifier,
+    isPreview: Boolean = false, isOnMore: Boolean = false
+) {
     Surface(modifier, shape = AgapShape.md,
         color = if (isArmed) accent else MaterialTheme.colorScheme.surfaceContainer,
         contentColor = if (isArmed) contentColorForAccent(accent) else MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, if (isArmed) accent else MaterialTheme.colorScheme.outlineVariant)) {
         Text(when {
+            isOnMore -> if (isArmed) "Release to see all types" else "Keep dragging to see all types"
             isPreview && isArmed -> "Release to sign in • no alert is sent"
             isArmed && candidate != null -> "Release to send ${candidate.displayName} SOS"
             candidate != null -> "Keep dragging to confirm"
@@ -146,3 +185,5 @@ internal fun JoystickSafetyFooter(isLoading: Boolean, isPreview: Boolean) {
             modifier = Modifier.weight(1f, fill = false))
     }
 }
+
+private const val MORE_LABEL = "More"
