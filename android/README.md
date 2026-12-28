@@ -49,7 +49,7 @@ AGAP_API_PROVIDER=cloudflare
 AGAP_API_URL=https://agap-gateway.your-account.workers.dev/api/v1
 ```
 
-Rebuild the app and sign in with an approved AGAP account. Hosted builds use HTTP sync while the app is open. Background sync and queued uploads continue through Android's workers, and BLE-only mode blocks internet traffic. Sessions, cached records, and pending reports are stored separately for each hosted API URL. To upload reports queued against a previous endpoint, open the build configured for that endpoint.
+Rebuild the app and sign in with an approved AGAP account. Hosted builds use HTTP sync while the app is open. Background sync and queued uploads continue through Android's workers, and BLE-only mode blocks internet traffic. Sessions, cached records, and pending reports are stored separately for each hosted API URL. To upload reports queued against a previous endpoint, open the build configured for that endpoint. A release build rings for a new task within seconds if Firebase's `google-services.json` is in `app/src/release/`. See the [setup steps](../docs/deployment/hosted-deployment.md#ring-responders-phones-for-new-tasks-optional).
 
 ### Step 3: Open in Android Studio
 1. Launch **Android Studio**.

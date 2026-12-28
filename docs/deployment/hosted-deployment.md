@@ -16,6 +16,7 @@ In GitHub **Settings → Secrets and variables → Actions**, add these reposito
 | `AGAP_GATEWAY_SECRET` | A random 32-byte secret, identical for Cloudflare, Supabase, and any standby |
 | `AGAP_POSTGRES_URL` | Dedicated `agap_api` transaction pooler connection URL (see below) |
 | `AGAP_POSTGRES_CA_PEM` | Contents of the Supabase database CA certificate downloaded from Database Settings → SSL Configuration |
+| `AGAP_GOOGLE_SERVICES_JSON` and `AGAP_FCM_SERVICE_ACCOUNT` | Optional. They let [responders' phones ring for new tasks](#ring-responders-phones-for-new-tasks-optional). |
 
 Create a dedicated database role **before the first workflow run** in the Supabase dashboard SQL Editor. The password must be a unique random password (hex is easy to encode in the URL); do not reuse the project database password or paste it into GitHub source files.
 
@@ -41,6 +42,26 @@ Add these repository variables (non-secret values):
 Push to the default branch (`main`) or choose **Actions → Build, test, and deploy → Run workflow → all** for the first deployment. The workflow runs Android, frontend, and hosted contract tests before the production gate; then applies reviewed migrations, deploys Supabase, verifies its health, deploys the gateway, checks its health, deploys the tested frontend files, and publishes the APK. Later pushes deploy only changed components; workflow changes trigger a full run and failed or superseded pushes are included in the next successful push's change comparison. Manual targets permit retry or intentional configuration-only redeployment; use `all` for coordinated setup and recovery. Pull requests do not deploy or receive deployment credentials.
 
 Schema deployment adds the standard emergency types and ready-made messages. It does not import existing Turso data or create an administrator account. Follow the data preparation instructions below once, using a reviewed snapshot. Do not run the manual provider deployments as well. Database migrations are forward-only; a runtime health failure stops later stages but does not undo an already-applied migration. Correct the fault and rerun or use the targeted rollback instructions. [Cloudflare CI](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) · [Supabase CI](https://supabase.com/docs/guides/functions/deploy)
+
+### Ring responders' phones for new tasks (optional)
+
+When a unit is sent to an incident, Firebase Cloud Messaging can ring the phones of its people within seconds, also while AGAP is closed. Without this setup they ring when the app syncs, which is about every 15 minutes while it is closed. Firebase does not charge for these messages.
+
+1. Create a project in the [Firebase console](https://console.firebase.google.com/), or open the one for your [standby database](#5-add-the-optional-firebase-standby) if you have it. Google Analytics is not needed.
+2. Add an **Android** app to it with the package name `com.travelingsalesman.agap`. Download `google-services.json` and skip the other steps on that page, because AGAP already has that code.
+3. Open **Settings → Service accounts**, choose **Generate new private key**, and keep the file in a private place. Anyone who has it can send messages to the phones.
+4. In GitHub, add the whole text of both files as repository secrets: the file from step 2 as `AGAP_GOOGLE_SERVICES_JSON` and the file from step 3 as `AGAP_FCM_SERVICE_ACCOUNT`. They must come from the same Firebase project.
+5. Run **Actions → Build, test, and deploy → Run workflow → all** on `main`.
+6. Install the new `AGAP.apk` on the responders' phones, open it once, and allow notifications.
+
+To test it, close AGAP on a responder's phone and send their unit to a test incident. If the phone stays silent, look in **Supabase → Edge Functions → agap-postgres → Logs** for a line that starts with `AGAP push`. A 403 there means that the two files come from different projects, or that **Firebase Cloud Messaging API (V1)** is disabled under **Settings → Cloud Messaging**.
+
+- **Same project as the standby database:** the key from step 3 can also read that database. Instead, create a second service account the way [section 5](#5-add-the-optional-firebase-standby) shows, give it only the role **Firebase Cloud Messaging API Admin** (`roles/firebasecloudmessaging.admin`), and use its key.
+- **Without GitHub Actions:** put `google-services.json` in `android/app/src/release/`, where Git ignores it, and add `AGAP_FCM_SERVICE_ACCOUNT` to the Supabase function secrets. Debug builds have another package name, so they ring only when they sync.
+- **On the standby:** add `AGAP_FCM_SERVICE_ACCOUNT` to the Netlify site too.
+- **Turning it off:** delete both GitHub secrets and the `AGAP_FCM_SERVICE_ACCOUNT` secret in Supabase, then run the workflow again.
+
+[Firebase setup for Android](https://firebase.google.com/docs/android/setup) · [Firebase Cloud Messaging credentials](https://firebase.google.com/docs/cloud-messaging/send/v1-api)
 
 ## Alternative: manual provider deployment and data-migration reference
 
@@ -307,12 +328,12 @@ Pop-Location
 |---|---|
 | Local terminal during initial setup | `AGAP_ADMIN_USERNAME` and `AGAP_ADMIN_PASSWORD` for a fresh seed or an administrator reset |
 | Local terminal for Postgres data migration | `AGAP_MIGRATION_POSTGRES_URL` with the owner Session pooler URL and `AGAP_POSTGRES_CA_PEM` with the downloaded root CA |
-| Supabase Edge Function secrets | `AGAP_POSTGRES_URL` with the application Transaction pooler URL, `AGAP_POSTGRES_CA_PEM`, and `AGAP_GATEWAY_SECRET` |
+| Supabase Edge Function secrets | `AGAP_POSTGRES_URL` with the application Transaction pooler URL, `AGAP_POSTGRES_CA_PEM`, and `AGAP_GATEWAY_SECRET`. Optional: `AGAP_FCM_SERVICE_ACCOUNT`. |
 | Cloudflare local Wrangler config | `AGAP_BACKEND`, `AGAP_ALLOWED_ORIGINS`, `AGAP_SUPABASE_ORIGIN`, and `AGAP_FIRESTORE_ORIGIN` when using the standby |
 | Cloudflare Worker secret | `AGAP_GATEWAY_SECRET` |
 | GitHub Actions repository variables | See the GitHub Actions variable table at the beginning of this guide |
 | GitHub Actions repository secrets | See the GitHub Actions secret table at the beginning of this guide |
-| Netlify standby site only | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, and `AGAP_GATEWAY_SECRET` |
+| Netlify standby site only | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, and `AGAP_GATEWAY_SECRET`. Optional: `AGAP_FCM_SERVICE_ACCOUNT`. |
 | Local Firestore migration | Google Application Default Credentials. Set `GOOGLE_APPLICATION_CREDENTIALS` only when using a key file, or `FIRESTORE_EMULATOR_HOST` when using the local emulator. |
 | Local or manual client builds | For web, `VITE_API_PROVIDER` and `VITE_API_BASE_URL`. For Android, `AGAP_API_PROVIDER` and `AGAP_API_URL`. |
 

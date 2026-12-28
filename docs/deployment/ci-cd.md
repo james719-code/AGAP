@@ -43,6 +43,10 @@ Optional repository **Actions variables** configure the APK:
 Set externally reachable endpoints for builds used on real phones. Hosted
 providers require an HTTPS API URL ending in `/api/v1`.
 
+The optional repository **secret** `AGAP_GOOGLE_SERVICES_JSON` lets the release
+ring for a new task within seconds. See the [setup
+steps](hosted-deployment.md#ring-responders-phones-for-new-tasks-optional).
+
 Open GitHub **Actions → run → Artifacts** to download `agap-debug-<commit>`.
 Unzip it to get the APK. These are debug builds for testing; Play Store release
 signing and publication are not configured. Artifacts are retained for 14 days.
