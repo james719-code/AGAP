@@ -5,7 +5,6 @@ import { useWebSocket } from '@/context/WebSocketContext';
 import { hostedSecondaryRefreshMs, usesHostedApi } from '@/services/backend';
 import { useVisibleRefresh } from '@/hooks/useVisibleRefresh';
 
-// eslint-disable-next-line react-refresh/only-export-components
 export function useResponders(agencyId?: number, pollingIntervalMs = usesHostedApi ? hostedSecondaryRefreshMs : 0) {
   const [responders, setResponders] = useState<ResponderUnit[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -64,19 +63,21 @@ export function useResponders(agencyId?: number, pollingIntervalMs = usesHostedA
   }, [lastResponderLocation]);
 
   useEffect(() => {
-    if (!lastResponderUnitUpdate) return;
-    if (lastResponderUnitUpdate.kind === 'delete') {
-      setResponders((prev) => prev.filter((unit) => unit.id !== lastResponderUnitUpdate.responderId));
-      return;
-    }
+    queueMicrotask(() => {
+      if (!lastResponderUnitUpdate) return;
+      if (lastResponderUnitUpdate.kind === 'delete') {
+        setResponders((prev) => prev.filter((unit) => unit.id !== lastResponderUnitUpdate.responderId));
+        return;
+      }
 
-    const unit = lastResponderUnitUpdate.unit;
-    if (agencyId !== undefined && unit.agency_id !== agencyId) return;
-    setResponders((prev) => {
-      const exists = prev.some((candidate) => candidate.id === unit.id);
-      return exists
-        ? prev.map((candidate) => candidate.id === unit.id ? unit : candidate)
-        : [...prev, unit];
+      const unit = lastResponderUnitUpdate.unit;
+      if (agencyId !== undefined && unit.agency_id !== agencyId) return;
+      setResponders((prev) => {
+        const exists = prev.some((candidate) => candidate.id === unit.id);
+        return exists
+          ? prev.map((candidate) => candidate.id === unit.id ? unit : candidate)
+          : [...prev, unit];
+      });
     });
   }, [lastResponderUnitUpdate, agencyId]);
 

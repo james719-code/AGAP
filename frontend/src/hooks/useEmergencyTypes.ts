@@ -3,7 +3,6 @@ import { apiService } from '@/services/api';
 import type { EmergencyType } from '@/types/api';
 import { useWebSocket } from '@/context/WebSocketContext';
 
-// eslint-disable-next-line react-refresh/only-export-components
 export function useEmergencyTypes(includeInactive = true) {
   const { lastCatalogUpdate } = useWebSocket();
   const [emergencyTypes, setEmergencyTypes] = useState<EmergencyType[]>([]);
@@ -31,7 +30,9 @@ export function useEmergencyTypes(includeInactive = true) {
 
   useEffect(() => {
     if (lastCatalogUpdate?.catalog === 'emergency_types') {
-      fetchEmergencyTypes();
+      queueMicrotask(() => {
+        fetchEmergencyTypes();
+      });
     }
   }, [fetchEmergencyTypes, lastCatalogUpdate]);
 

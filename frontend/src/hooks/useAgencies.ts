@@ -3,7 +3,6 @@ import type { Agency } from '@/types/api';
 import { apiService } from '@/services/api';
 import { useWebSocket } from '@/context/WebSocketContext';
 
-// eslint-disable-next-line react-refresh/only-export-components
 export function useAgencies() {
   const { lastCatalogUpdate } = useWebSocket();
   const [agencies, setAgencies] = useState<Agency[]>([]);
@@ -32,7 +31,9 @@ export function useAgencies() {
 
   useEffect(() => {
     if (lastCatalogUpdate?.catalog === 'agencies') {
-      fetchAgencies();
+      queueMicrotask(() => {
+        fetchAgencies();
+      });
     }
   }, [fetchAgencies, lastCatalogUpdate]);
 

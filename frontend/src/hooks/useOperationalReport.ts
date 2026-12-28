@@ -19,9 +19,9 @@ export function useOperationalReport() {
       if (!silent) setLoading(false);
     }
   }, []);
-  useEffect(() => { void refetch(); }, [refetch]);
+  useEffect(() => { queueMicrotask(() => { void refetch(); }); }, [refetch]);
   useEffect(() => {
-    if (lastIncident || lastIncidentStatusChange || lastResponderUnitUpdate) void refetch(true);
+    if (lastIncident || lastIncidentStatusChange || lastResponderUnitUpdate) queueMicrotask(() => { void refetch(true); });
   }, [lastIncident, lastIncidentStatusChange, lastResponderUnitUpdate, refetch]);
   return { report, loading, error, refetch };
 }

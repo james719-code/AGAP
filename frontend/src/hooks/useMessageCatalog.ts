@@ -3,7 +3,6 @@ import { apiService } from '@/services/api';
 import type { PredefinedMessage } from '@/types/api';
 import { useWebSocket } from '@/context/WebSocketContext';
 
-// eslint-disable-next-line react-refresh/only-export-components
 export function useMessageCatalog(includeInactive = true) {
   const { lastCatalogUpdate } = useWebSocket();
   const [messages, setMessages] = useState<PredefinedMessage[]>([]);
@@ -31,7 +30,9 @@ export function useMessageCatalog(includeInactive = true) {
 
   useEffect(() => {
     if (lastCatalogUpdate?.catalog === 'messages') {
-      fetchMessages();
+      queueMicrotask(() => {
+        fetchMessages();
+      });
     }
   }, [fetchMessages, lastCatalogUpdate]);
 

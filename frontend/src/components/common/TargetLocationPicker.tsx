@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useEffectEvent } from 'react';
 import { Select } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { MapPin, Sparkles } from 'lucide-react';
@@ -6,7 +6,7 @@ import { formatTargetLocation } from '@/lib/targetIdFormatter';
 import { apiService } from '@/services/api';
 import type { Barangay, Municipality } from '@/types/api';
 
-export interface LocationPreset {
+interface LocationPreset {
   id: string;
   label: string;
   targetId: string;
@@ -14,7 +14,7 @@ export interface LocationPreset {
   lon: number;
 }
 
-export const TARGET_LOCATION_PRESETS: LocationPreset[] = [
+const TARGET_LOCATION_PRESETS: LocationPreset[] = [
   {
     id: 'legazpi-port',
     label: 'Legazpi Port Area Precinct (Brgy 44, Legazpi City)',
@@ -118,10 +118,13 @@ export const TargetLocationPicker: React.FC<TargetLocationPickerProps> = ({
     };
   }, [muniId]);
 
+  // Only a change in the fields reports a new location, not a new onChange from the parent.
+  const reportLocation = useEffectEvent((targetId: string) => onChange(targetId, initialLat, initialLon));
+
   useEffect(() => {
     if (selectedPreset !== 'custom' || !muniId || !brgyId) return;
     const cleanStName = stationName.trim().toUpperCase().replace(/\s+/g, '-').replace(/[^A-Z0-9-]/g, '') || 'UNIT';
-    onChange(`05-05-${muniId}-${brgyId}-01::${cleanStName}`, initialLat, initialLon);
+    reportLocation(`05-05-${muniId}-${brgyId}-01::${cleanStName}`);
   }, [muniId, brgyId, stationName, selectedPreset]);
 
   const handlePresetSelect = (presetId: string) => {

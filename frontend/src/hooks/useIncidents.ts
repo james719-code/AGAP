@@ -38,7 +38,6 @@ export interface UseIncidentsOptions {
   pollingIntervalMs?: number;
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
 export function useIncidents(initialFilter: IncidentFilter = {}, options: UseIncidentsOptions = {}) {
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [filter, setFilter] = useState<IncidentFilter>(initialFilter);
@@ -117,13 +116,16 @@ export function useIncidents(initialFilter: IncidentFilter = {}, options: UseInc
   }, [filter, fetchAll]);
 
   useEffect(() => {
-    void fetchIncidents();
+    queueMicrotask(() => {
+      void fetchIncidents();
+    });
   }, [fetchIncidents]);
 
   useVisibleRefresh(fetchIncidents, pollingIntervalMs);
 
   useEffect(() => {
-    if (lastIncident) {
+    queueMicrotask(() => {
+      if (!lastIncident) return;
       const identity = incidentIdentity(lastIncident);
       if (handledLiveIncidentRef.current === identity) return;
       handledLiveIncidentRef.current = identity;
@@ -141,42 +143,46 @@ export function useIncidents(initialFilter: IncidentFilter = {}, options: UseInc
         });
       }
       setTotal((prev) => prev + 1);
-    }
+    });
   }, [lastIncident, filter, fetchAll]);
 
   // Keep this list in sync with remote status changes (another dispatcher,
   // a responder accepting/completing a dispatch, etc.) instead of only
   // updating on our own updateStatus() calls or a full refetch.
   useEffect(() => {
-    if (!lastIncidentStatusChange) return;
+    queueMicrotask(() => {
+      if (!lastIncidentStatusChange) return;
 
-    // A status-filtered result can gain or lose membership after a remote
-    // transition. Refetching is the only correct way to preserve pagination.
-    if (filter.status || filter.closed_only) {
-      void fetchIncidents();
-      return;
-    }
-    setIncidents((prev) => {
-      const exists = prev.some((inc) => inc.id === lastIncidentStatusChange.incidentId);
-      if (!exists) return prev; // status change for an incident outside this filtered/paginated list
-      return prev.map((inc) =>
-        inc.id === lastIncidentStatusChange.incidentId
-          ? { ...inc, status: lastIncidentStatusChange.status }
-          : inc
-      );
+      // A status-filtered result can gain or lose membership after a remote
+      // transition. Refetching is the only correct way to preserve pagination.
+      if (filter.status || filter.closed_only) {
+        void fetchIncidents();
+        return;
+      }
+      setIncidents((prev) => {
+        const exists = prev.some((inc) => inc.id === lastIncidentStatusChange.incidentId);
+        if (!exists) return prev; // status change for an incident outside this filtered/paginated list
+        return prev.map((inc) =>
+          inc.id === lastIncidentStatusChange.incidentId
+            ? { ...inc, status: lastIncidentStatusChange.status }
+            : inc
+        );
+      });
     });
   }, [lastIncidentStatusChange, filter.status, filter.closed_only, fetchIncidents]);
 
   useEffect(() => {
-    if (!lastIncidentLocationUpdate) return;
-    setIncidents((prev) => {
-      const exists = prev.some((inc) => inc.id === lastIncidentLocationUpdate.incidentId);
-      if (!exists) return prev;
-      return prev.map((inc) =>
-        inc.id === lastIncidentLocationUpdate.incidentId
-          ? { ...inc, latitude: lastIncidentLocationUpdate.latitude, longitude: lastIncidentLocationUpdate.longitude, gps_accuracy: lastIncidentLocationUpdate.gpsAccuracy }
-          : inc
-      );
+    queueMicrotask(() => {
+      if (!lastIncidentLocationUpdate) return;
+      setIncidents((prev) => {
+        const exists = prev.some((inc) => inc.id === lastIncidentLocationUpdate.incidentId);
+        if (!exists) return prev;
+        return prev.map((inc) =>
+          inc.id === lastIncidentLocationUpdate.incidentId
+            ? { ...inc, latitude: lastIncidentLocationUpdate.latitude, longitude: lastIncidentLocationUpdate.longitude, gps_accuracy: lastIncidentLocationUpdate.gpsAccuracy }
+            : inc
+        );
+      });
     });
   }, [lastIncidentLocationUpdate]);
 
