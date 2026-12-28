@@ -5,6 +5,7 @@ import com.travelingsalesman.agap.data.remote.dto.AddUserDeviceRequest
 import com.travelingsalesman.agap.data.remote.dto.EmergencyContactDto
 import com.travelingsalesman.agap.data.remote.dto.LoginRequestDto
 import com.travelingsalesman.agap.data.remote.dto.LoginResponseDto
+import com.travelingsalesman.agap.data.remote.dto.PushRegistrationDto
 import com.travelingsalesman.agap.data.remote.dto.RegisterRequestDto
 import com.travelingsalesman.agap.data.remote.dto.RefreshRequestDto
 import com.travelingsalesman.agap.data.remote.dto.RegisterResponseDto
@@ -35,6 +36,9 @@ interface AuthApiService {
 
     @PUT("users/me")
     suspend fun updateProfile(@Body request: UpdateProfileRequestDto): Response<UserDto>
+
+    @PUT("users/me/push-registration")
+    suspend fun registerForPush(@Body request: PushRegistrationDto): Response<Unit>
 
     @GET("users/me/devices")
     suspend fun listUserDevices(): Response<List<UserDeviceDto>>

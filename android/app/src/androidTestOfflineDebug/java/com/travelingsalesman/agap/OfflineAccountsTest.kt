@@ -8,6 +8,7 @@ import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import com.travelingsalesman.agap.core.bluetooth.BleRelayScheduler
 import com.travelingsalesman.agap.core.network.NetworkModule
+import com.travelingsalesman.agap.core.notification.AndroidTaskNotifications
 import com.travelingsalesman.agap.core.util.DeviceIdProvider
 import com.travelingsalesman.agap.core.util.Result
 import com.travelingsalesman.agap.data.local.AgapDatabase
@@ -65,7 +66,8 @@ class OfflineAccountsTest {
             }).build()
         val retrofit = NetworkModule.provideRetrofit(client, json)
         auth = AuthRepositoryImpl(retrofit.create(AuthApiService::class.java), tokenManager,
-            ServerConfigManager(context), UserProfileRepository(database.profileDao()), source, database)
+            ServerConfigManager(context), UserProfileRepository(database.profileDao()), source, database,
+            AndroidTaskNotifications(context))
     }
 
     @After fun tearDown() = runBlocking {

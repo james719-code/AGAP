@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -93,7 +94,9 @@ internal fun AuthenticatedNavGraph(
     startDestination: String = AgapDestinations.LOGIN_ROUTE,
     navController: NavHostController = rememberNavController(),
     modifier: Modifier = Modifier,
-    onSosClick: (() -> Unit)? = null
+    onSosClick: (() -> Unit)? = null,
+    openIncidentId: String? = null,
+    onIncidentOpened: () -> Unit = {}
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
@@ -534,6 +537,14 @@ internal fun AuthenticatedNavGraph(
                         navController.navigate(AgapDestinations.incidentDetail(incidentId))
                     }
                 )
+            }
+        }
+
+        // Below the NavHost, because its pages must exist before one of them can open.
+        LaunchedEffect(openIncidentId) {
+            if (openIncidentId != null) {
+                navController.navigate(AgapDestinations.incidentDetail(openIncidentId))
+                onIncidentOpened()
             }
         }
     }

@@ -1,6 +1,11 @@
 package com.travelingsalesman.agap.data.repository
 
 import android.content.ContextWrapper
+import com.travelingsalesman.agap.core.notification.TaskNotifications
+import com.travelingsalesman.agap.data.local.inMemorySession
+import com.travelingsalesman.agap.data.local.signIn
+import com.travelingsalesman.agap.data.remote.ResponderApiService
+import com.travelingsalesman.agap.data.remote.dto.DispatchDto
 import com.travelingsalesman.agap.core.bluetooth.meshTokenOf
 import com.travelingsalesman.agap.core.bluetooth.toMeshHex
 import com.travelingsalesman.agap.core.notification.AdminAlertNotificationCoordinator
@@ -30,11 +35,14 @@ class NotificationRepositoryTest {
     private val notifications = linkedMapOf<Long, NotificationEntity>()
     private val alerts = linkedMapOf<Long, AdminAlertEntity>()
     private val told = mutableListOf<String>()
+    private val rung = mutableListOf<Long>()
 
     private var isOnline = true
     private var listed = listOf(alertDto())
     private var total: Int? = null
     private var stopCode = 200
+    private var listedNotifications = listOf(5L, 6L).map { NotificationDto(id = it, userId = 9L) }
+    private var dispatches: Response<List<DispatchDto>> = Response.success(emptyList())
 
     @Test
     fun `what was read on this phone stays read, and the server is told`() = runBlocking {
@@ -63,6 +71,111 @@ class NotificationRepositoryTest {
         assertFalse(repository.refreshNotifications())
         assertFalse(repository.refreshAlerts())
         assertEquals(before, alerts)
+    }
+
+    @Test
+    fun `a task rings once, whether Firebase or the sync brings it first`() = runBlocking {
+        session.signIn()
+        repository.refreshNotifications()
+
+        repository.receiveTask(push(id = 20))
+        repository.receiveTask(push(id = 20))
+        listTasks(20, 21)
+        repository.refreshNotifications()
+        repository.refreshNotifications()
+        repository.receiveTask(push(id = 21))
+
+        assertEquals(listOf(20L, 21L), rung)
+        val task = notifications.getValue(20L)
+        assertEquals("New dispatch assignment", task.title)
+        assertEquals("Your unit T-01 has been dispatched to incident #120", task.message)
+        assertEquals("120", task.referenceId)
+        assertEquals("What Firebase brought is the same as what the server lists", listed(20), task)
+    }
+
+    @Test
+    fun `nothing rings for someone who is not signed in here`() = runBlocking {
+        repository.receiveTask(push(id = 20))
+        session.signIn()
+        repository.receiveTask(push(id = 21, userId = 8L))
+        repository.receiveTask(push(id = 22))
+        session.clearAuthSession()
+        repository.receiveTask(push(id = 23))
+
+        assertEquals(listOf(22L), rung)
+        assertEquals("Nor is it saved for the next person", setOf(22L), notifications.keys)
+    }
+
+    @Test
+    fun `signing out during a refresh stops the ringing`() = runBlocking {
+        session.signIn()
+        repository.refreshNotifications()
+        listTasks(20)
+        whenDispatchesAreAsked = { session.clearAuthSession() }
+
+        repository.refreshNotifications()
+        assertEquals(emptyList<Long>(), rung)
+    }
+
+    @Test
+    fun `the tasks in the first list after signing in are old`() = runBlocking {
+        listTasks(20)
+        repeat(2) {
+            session.signIn()
+            repository.refreshNotifications()
+            session.clearAuthSession()
+            notifications.clear()
+        }
+        assertEquals(emptyList<Long>(), rung)
+
+        session.signIn()
+        repository.refreshNotifications()
+        listTasks(20, 21)
+        repository.refreshNotifications()
+        assertEquals(listOf(21L), rung)
+    }
+
+    @Test
+    fun `the sync rings only for tasks that are new, unread and still open`() = runBlocking {
+        session.signIn()
+        repository.refreshNotifications()
+
+        listTasks(20, 21, 22, 23)
+        listedNotifications += taskDto(24).copy(isRead = true)
+        listedNotifications += NotificationDto(id = 25, userId = 9L, type = "UNIT_DISPATCHED", incidentId = 120)
+        dispatches = Response.success(listOf(dispatch(120, "ON_SCENE"), dispatch(121, "CANCELLED"), dispatch(122, "COMPLETED"),
+            dispatch(123, "ASSIGNED"), dispatch(124, "ASSIGNED")))
+        repository.refreshNotifications()
+        assertEquals(listOf(20L, 23L), rung)
+        assertEquals("All of them are listed", (20L..25L).toSet(), notifications.keys - setOf(5L, 6L))
+    }
+
+    @Test
+    fun `a task rings when the server can't say whether it is still open, and is tried again without a connection`() = runBlocking {
+        session.signIn()
+        repository.refreshNotifications()
+
+        listTasks(20)
+        whenDispatchesAreAsked = { throw IOException("offline") }
+        assertFalse(repository.refreshNotifications())
+        assertEquals(emptyList<Long>(), rung)
+
+        whenDispatchesAreAsked = {}
+        dispatches = Response.error(500, "".toResponseBody())
+        assertTrue(repository.refreshNotifications())
+        assertEquals(listOf(20L), rung)
+    }
+
+    @Test
+    fun `a push that is not a complete task is ignored`() = runBlocking {
+        session.signIn()
+        listOf("id", "user_id", "type").forEach { repository.receiveTask(push(id = 20) - it) }
+        repository.receiveTask(push(id = 20) + ("id" to "twenty"))
+        repository.receiveTask(push(id = 20) + ("type" to "NEW_INCIDENT"))
+        repository.receiveTask(emptyMap())
+
+        assertEquals(emptyList<Long>(), rung)
+        assertEquals(emptySet<Long>(), notifications.keys)
     }
 
     @Test
@@ -155,10 +268,40 @@ class NotificationRepositoryTest {
         createdAt = 0L, isRead = isRead, isPlaceholder = isPlaceholder
     )
 
+    /** Task 20 is about incident 120, and so on. */
+    private fun taskDto(id: Long) = NotificationDto(
+        id = id, userId = 9L, type = "DISPATCH_ASSIGNMENT", incidentId = 100 + id,
+        payload = "Your unit T-01 has been dispatched to incident #${100 + id}", sentAt = "2026-12-28T08:00:00.000Z"
+    )
+
+    private fun listTasks(vararg ids: Long) {
+        listedNotifications = ids.map(::taskDto)
+        dispatches = Response.success(ids.map { dispatch(100 + it, "ASSIGNED") })
+    }
+
+    private fun dispatch(incidentId: Long, status: String) = DispatchDto(id = incidentId, incidentId = incidentId, unitId = 1, status = status)
+
+    private fun push(id: Long, userId: Long = 9L) = mapOf(
+        "id" to "$id", "user_id" to "$userId", "incident_id" to "${100 + id}", "type" to "DISPATCH_ASSIGNMENT",
+        "payload" to "Your unit T-01 has been dispatched to incident #${100 + id}", "sent_at" to "2026-12-28T08:00:00.000Z"
+    )
+
+    /** The same task, as the sync saves it. */
+    private suspend fun listed(id: Long): NotificationEntity {
+        notifications.clear()
+        listTasks(id)
+        repository.refreshNotifications()
+        return notifications.getValue(id)
+    }
+
+    private var whenDispatchesAreAsked: suspend () -> Unit = {}
+
+    private val session = inMemorySession()
+
     private val api = fake<NotificationApiService> { name, args ->
         if (!isOnline) throw IOException("offline")
         when (name) {
-            "listNotifications" -> Response.success(listOf(5L, 6L).map { NotificationDto(id = it, userId = 9L) })
+            "listNotifications" -> Response.success(listedNotifications)
             "markAsRead" -> Response.success(MarkReadResponseDto()).also { told += "read ${args[0]}" }
             "listAlerts" -> Response.success(AlertListResponseDto(listed, total ?: listed.size, limit = 50, offset = 0))
             "deleteAlert" -> if (stopCode == 200) Response.success(Unit) else Response.error<Unit>(stopCode, "".toResponseBody())
@@ -171,6 +314,8 @@ class NotificationRepositoryTest {
         notificationDao = fake<NotificationDao> { name, args ->
             when (name) {
                 "getReadIds" -> notifications.values.filter { it.isRead }.map { it.id }
+                "getIds" -> notifications.keys.toList()
+                "insertIfNew" -> (args[0] as NotificationEntity).let { if (notifications.putIfAbsent(it.id, it) == null) it.id else -1L }
                 "insertNotifications" -> Unit.also { notifications += (args[0] as List<NotificationEntity>).associateBy { it.id } }
                 "markAsRead" -> Unit.also { notifications.computeIfPresent(args[0] as Long) { _, it -> it.copy(isRead = true) } }
                 else -> error("Unexpected NotificationDao.$name")
@@ -191,7 +336,17 @@ class NotificationRepositoryTest {
             }
         },
         apiService = api,
-        adminAlertNotifications = AdminAlertNotificationCoordinator(ContextWrapper(null))
+        adminAlertNotifications = AdminAlertNotificationCoordinator(ContextWrapper(null)),
+        responderApi = fake<ResponderApiService> { name, _ ->
+            check(name == "getMyDispatches")
+            runBlocking { whenDispatchesAreAsked() }
+            dispatches
+        },
+        authTokenManager = session,
+        taskNotifications = object : TaskNotifications {
+            override fun ring(task: NotificationEntity) { rung += task.id }
+            override fun clear() = Unit
+        }
     )
 
     /** Suspend functions work here because each fake answers without suspending. */

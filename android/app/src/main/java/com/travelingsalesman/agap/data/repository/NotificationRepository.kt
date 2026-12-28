@@ -13,6 +13,9 @@ interface NotificationRepository {
 
     /** False when the server couldn't be asked. */
     suspend fun refreshNotifications(): Boolean
+
+    /** Rings for a task that Firebase brought. */
+    suspend fun receiveTask(push: Map<String, String>)
     suspend fun markAsRead(id: Long)
     suspend fun markAllAsRead()
 

@@ -82,6 +82,7 @@ class AuthTokenManager internal constructor(
     private val ACCOUNT_STATUS_KEY = stringPreferencesKey("account_status")
     private val IS_VERIFIED_KEY = booleanPreferencesKey("is_verified")
     private val IS_GUEST_KEY = booleanPreferencesKey("is_guest")
+    private val NOTIFICATIONS_LISTED_KEY = booleanPreferencesKey("notifications_listed")
 
     // Read these together so navigation never combines a new token with an old role.
     val appSession: Flow<AppSession> = preferences.data.map { prefs ->
@@ -191,6 +192,15 @@ class AuthTokenManager internal constructor(
             prefs[IS_VERIFIED_KEY] = user.isVerified
         }
         Unit
+    }
+
+    /** False until the notifications were listed once after signing in. */
+    suspend fun hasListedNotifications(): Boolean = preferences.data.first()[NOTIFICATIONS_LISTED_KEY] == true
+
+    suspend fun setNotificationsListed() {
+        preferences.edit { prefs ->
+            if (!prefs[AUTH_TOKEN_KEY].isNullOrBlank()) prefs[NOTIFICATIONS_LISTED_KEY] = true
+        }
     }
 
     suspend fun getRefreshToken(): String? = preferences.data.first()[REFRESH_TOKEN_KEY]

@@ -1,3 +1,4 @@
+import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 import java.io.FileInputStream
 import java.net.URI
 import java.util.Locale
@@ -11,7 +12,11 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    alias(libs.plugins.google.services)
 }
+
+// Push needs the Firebase settings in src/release/google-services.json. Without that file, AGAP is built without push.
+googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.IGNORE }
 
 /**
  * A deliberately small source-level guard for the design-system rules. It is
@@ -189,6 +194,9 @@ dependencies {
     // Fused Location Provider
     implementation(libs.play.services.location)
     implementation(libs.play.services.nearby)
+
+    // Push for new tasks
+    implementation(libs.firebase.messaging)
 
     // Security & Crypto
     implementation(libs.security.crypto)

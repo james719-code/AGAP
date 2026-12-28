@@ -3,17 +3,22 @@ package com.travelingsalesman.agap.data.repository
 import com.travelingsalesman.agap.core.bluetooth.meshTokenOf
 import com.travelingsalesman.agap.core.bluetooth.toMeshHex
 import com.travelingsalesman.agap.core.notification.AdminAlertNotificationCoordinator
+import com.travelingsalesman.agap.core.notification.TaskNotifications
+import com.travelingsalesman.agap.data.local.AuthTokenManager
 import com.travelingsalesman.agap.data.local.dao.AdminAlertDao
 import com.travelingsalesman.agap.data.local.dao.NotificationDao
 import com.travelingsalesman.agap.data.local.entity.AdminAlertEntity
 import com.travelingsalesman.agap.data.local.entity.NotificationEntity
 import com.travelingsalesman.agap.data.remote.NotificationApiService
+import com.travelingsalesman.agap.data.remote.ResponderApiService
 import com.travelingsalesman.agap.data.remote.dto.AdminAlertDto
 import com.travelingsalesman.agap.data.remote.dto.AlertCategory
 import com.travelingsalesman.agap.data.remote.dto.AlertSeverity
 import com.travelingsalesman.agap.data.remote.dto.CreateAlertRequestDto
 import com.travelingsalesman.agap.data.remote.dto.NotificationDto
+import com.travelingsalesman.agap.data.remote.dto.notificationFromPush
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -30,7 +35,10 @@ class NotificationRepositoryImpl @Inject constructor(
     private val notificationDao: NotificationDao,
     private val adminAlertDao: AdminAlertDao,
     private val apiService: NotificationApiService,
-    private val adminAlertNotifications: AdminAlertNotificationCoordinator
+    private val adminAlertNotifications: AdminAlertNotificationCoordinator,
+    private val responderApi: ResponderApiService,
+    private val authTokenManager: AuthTokenManager,
+    private val taskNotifications: TaskNotifications
 ) : NotificationRepository {
 
     override fun getUnreadCount(): Flow<Int> = notificationDao.getUnreadCount()
@@ -42,16 +50,42 @@ class NotificationRepositoryImpl @Inject constructor(
         return try {
             val listed = apiService.listNotifications().body() ?: return false
             val entities = listed.map { it.toNotificationEntity(::parseServerTime) }
+            // The first list after signing in has old tasks, and the person is looking at the app.
+            val isFirstList = !authTokenManager.hasListedNotifications()
+            if (!isFirstList) ringForNewTasks(entities)
             val readHere = notificationDao.getReadIds().toSet()
             notificationDao.insertNotifications(entities.map { it.copy(isRead = it.isRead || it.id in readHere) })
             // These were read while the server couldn't be told. Without this, they'd be unread again.
             entities.filter { !it.isRead && it.id in readHere }.forEach { apiService.markAsRead(it.id) }
+            if (isFirstList) authTokenManager.setNotificationsListed()
             true
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
             false
         }
+    }
+
+    override suspend fun receiveTask(push: Map<String, String>) {
+        val task = notificationFromPush(push)?.toNotificationEntity(::parseServerTime) ?: return
+        if (task.type == TASK_TYPE) ringOnce(task)
+    }
+
+    /** Firebase usually brought these before. This is for a phone that it did not reach. */
+    private suspend fun ringForNewTasks(listed: List<NotificationEntity>) {
+        val known = notificationDao.getIds().toSet()
+        val tasks = listed.filter { it.type == TASK_TYPE && !it.isRead && it.id !in known }
+        if (tasks.isEmpty()) return
+        // The phone may have been off for hours. A task that is over by now doesn't ring.
+        val dispatches = responderApi.getMyDispatches().body()
+        val open = dispatches?.filter { it.status.uppercase() !in CLOSED_TASKS }?.map { it.incidentId.toString() }
+        tasks.filter { open == null || it.referenceId in open }.forEach { ringOnce(it) }
+    }
+
+    /** Firebase and the sync can bring the same task at the same moment. Only the one that saves it rings. */
+    private suspend fun ringOnce(task: NotificationEntity) {
+        val isForThisPerson = authTokenManager.userId.first() == task.userId
+        if (isForThisPerson && notificationDao.insertIfNew(task) != -1L) taskNotifications.ring(task)
     }
 
     override suspend fun markAsRead(id: Long) {
@@ -191,6 +225,11 @@ class NotificationRepositoryImpl @Inject constructor(
     private suspend fun markEnded(ids: List<Long>) {
         adminAlertDao.markEnded(ids)
         ids.forEach(adminAlertNotifications::hideAlert)
+    }
+
+    private companion object {
+        const val TASK_TYPE = "DISPATCH_ASSIGNMENT"
+        val CLOSED_TASKS = setOf("COMPLETED", "CANCELLED")
     }
 
     private fun parseServerTime(time: String): Long {

@@ -10,6 +10,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.travelingsalesman.agap.data.local.dao.NotificationDao
 import com.travelingsalesman.agap.data.local.entity.IncidentEntity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -20,7 +21,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.util.ArrayDeque
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -33,6 +33,7 @@ import javax.inject.Singleton
  * - once a burst enters summary mode, subsequent events keep updating that one
  *   summary for a short period instead of rebuilding a notification storm.
  * - only one audible/vibration alert is allowed per minute during sustained bursts.
+ * - an SOS that this responder got as a task doesn't ring here, because it rings as that task.
  *
  * A bulk Room/API synchronization can add hundreds of incidents in a few seconds.
  * This class intentionally keeps notification presentation bounded while leaving
@@ -40,7 +41,8 @@ import javax.inject.Singleton
  */
 @Singleton
 class EmergencyNotificationCoordinator @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val notificationDao: NotificationDao
 ) {
     companion object {
         /** Relayed replies carry no proof of who wrote them. */
@@ -66,7 +68,8 @@ class EmergencyNotificationCoordinator @Inject constructor(
 
     private data class AlertItem(
         val key: String,
-        val line: String
+        val line: String,
+        val serverIncidentId: String? = null
     )
 
     private data class BatchSnapshot(
@@ -78,9 +81,8 @@ class EmergencyNotificationCoordinator @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mutex = Mutex()
     private val recentKeys = LinkedHashMap<String, Long>()
-    private val recentLines = ArrayDeque<String>(MAX_LINES)
+    private val batch = mutableListOf<AlertItem>()
 
-    private var batchCount = 0
     private var pendingCountHint: Int? = null
     private var flushJob: Job? = null
     @Volatile
@@ -108,7 +110,8 @@ class EmergencyNotificationCoordinator @Inject constructor(
             }
             AlertItem(
                 key = "SOS:$stableIdentity",
-                line = "${incident.emergencyType} • $path • #${incident.incidentId.take(12)}"
+                line = "${incident.emergencyType} • $path • #${incident.incidentId.take(12)}",
+                serverIncidentId = incident.serverIncidentId?.toString() ?: incident.incidentId
             )
         }
         enqueue(items, pendingCount)
@@ -172,22 +175,14 @@ class EmergencyNotificationCoordinator @Inject constructor(
 
                     recentKeys[item.key] = now
                     trimRecentKeysLocked()
-
-                    // Count every unique alert, but retain only a tiny number of
-                    // human-readable lines. Memory stays bounded even for a burst
-                    // containing hundreds or thousands of SOS rows.
-                    batchCount++
-                    if (recentLines.size >= MAX_LINES) {
-                        recentLines.removeFirst()
-                    }
-                    recentLines.addLast(item.line)
+                    batch += item
                 }
 
                 if (pendingCount != null) {
                     pendingCountHint = pendingCount.coerceAtLeast(0)
                 }
 
-                if (batchCount > 0 && flushJob?.isActive != true) {
+                if (batch.isNotEmpty() && flushJob?.isActive != true) {
                     flushJob = scope.launch {
                         delay(BATCH_WINDOW_MS)
                         flush()
@@ -198,25 +193,22 @@ class EmergencyNotificationCoordinator @Inject constructor(
     }
 
     private suspend fun flush() {
+        // Asked only now, because a task can reach the phone a moment after its SOS.
+        val tasks = notificationDao.getTaskIncidentIds().toSet()
         val snapshot = mutex.withLock {
-            if (batchCount <= 0) {
+            val alerts = batch.filter { it.serverIncidentId !in tasks }
+            BatchSnapshot(
+                count = alerts.size,
+                pending = pendingCountHint,
+                lines = alerts.takeLast(MAX_LINES).map { it.line }
+            ).also {
+                batch.clear()
+                pendingCountHint = null
                 flushJob = null
-                null
-            } else {
-                BatchSnapshot(
-                    count = batchCount,
-                    pending = pendingCountHint,
-                    lines = recentLines.toList()
-                ).also {
-                    batchCount = 0
-                    pendingCountHint = null
-                    recentLines.clear()
-                    flushJob = null
-                }
             }
-        } ?: return
+        }
 
-        if (!canPostNotifications()) return
+        if (snapshot.count == 0 || !canPostNotifications()) return
 
         val now = System.currentTimeMillis()
         val shouldAlert = now - lastAudibleAlertAt >= MIN_AUDIBLE_ALERT_INTERVAL_MS

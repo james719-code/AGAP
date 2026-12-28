@@ -1,5 +1,6 @@
 package com.travelingsalesman.agap.data.repository
 
+import com.travelingsalesman.agap.core.notification.TaskNotifications
 import com.travelingsalesman.agap.core.util.Result
 import com.travelingsalesman.agap.core.util.UserMessageResolver
 import com.travelingsalesman.agap.data.local.AuthTokenManager
@@ -69,7 +70,8 @@ class AuthRepositoryImpl @Inject constructor(
     private val serverConfigManager: ServerConfigManager,
     private val userProfileRepository: UserProfileRepository,
     private val offlineTestDataSource: OfflineTestDataSource,
-    private val database: AgapDatabase
+    private val database: AgapDatabase,
+    private val taskNotifications: TaskNotifications
 ) : AuthRepository {
 
     override val authToken: Flow<String?> = authTokenManager.authToken
@@ -418,6 +420,8 @@ class AuthRepositoryImpl @Inject constructor(
         // FORCE_BLE_MESH network gate after the authenticated session ends.
         serverConfigManager.resetBleOnlyToAuto(reason = "logout")
         authTokenManager.clearAuthSession()
+        // Last, because a task can still ring until the session is gone.
+        taskNotifications.clear()
     }
 
     private fun EmergencyContactDto.toEntity(userId: Long) =

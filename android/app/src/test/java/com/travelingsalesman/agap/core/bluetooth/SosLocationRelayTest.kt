@@ -379,7 +379,7 @@ class SosLocationRelayTest {
             predefinedMessageDao = fake { _, _ -> null },
             relayScheduler = scheduler,
             visibilityPolicy = BleVisibilityPolicy(),
-            emergencyNotifications = EmergencyNotificationCoordinator(context),
+            emergencyNotifications = EmergencyNotificationCoordinator(context, fake { _, _ -> emptyList<String>() }),
             adminAlertNotifications = AdminAlertNotificationCoordinator(context)
         )
 

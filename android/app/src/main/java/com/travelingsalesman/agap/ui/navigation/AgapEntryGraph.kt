@@ -33,6 +33,8 @@ fun AgapNavGraph(
     navController: NavHostController = rememberNavController(),
     modifier: Modifier = Modifier,
     onSosClick: (() -> Unit)? = null,
+    openIncidentId: String? = null,
+    onIncidentOpened: () -> Unit = {},
     sessionViewModel: AppSessionViewModel = hiltViewModel()
 ) {
     val session by sessionViewModel.session.collectAsStateWithLifecycle()
@@ -73,7 +75,9 @@ fun AgapNavGraph(
             AuthenticatedNavGraph(
                 startDestination = destination,
                 modifier = Modifier.fillMaxSize(),
-                onSosClick = onSosClick
+                onSosClick = onSosClick,
+                openIncidentId = openIncidentId,
+                onIncidentOpened = onIncidentOpened
             )
         }
         currentSession.isGuest -> GuestExperience(

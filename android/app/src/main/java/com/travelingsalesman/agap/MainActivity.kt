@@ -2,6 +2,7 @@ package com.travelingsalesman.agap
 
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -21,6 +22,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,6 +36,8 @@ import com.travelingsalesman.agap.core.bluetooth.BleMeshService
 import com.travelingsalesman.agap.core.bluetooth.ResponderTelemetryService
 import com.travelingsalesman.agap.data.local.AuthTokenManager
 import com.travelingsalesman.agap.data.local.ServerConfigManager
+import com.travelingsalesman.agap.data.local.entity.NotificationEntity
+import com.travelingsalesman.agap.data.repository.NotificationRepository
 import com.travelingsalesman.agap.ui.navigation.AgapDestinations
 import com.travelingsalesman.agap.ui.navigation.AgapNavGraph
 import com.travelingsalesman.agap.ui.sos.SosAlertHost
@@ -66,6 +71,12 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var checkInManager: CheckInManager
+
+    @Inject
+    lateinit var notificationRepository: NotificationRepository
+
+    /** The incident of a task whose notification was tapped, until its page opens. */
+    private var tappedIncidentId by mutableStateOf<String?>(null)
 
     private val requestPermissionsLauncher =
         registerForActivityResult(
@@ -125,6 +136,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         super.onCreate(savedInstanceState)
+        // Android gives the same intent again when it restores the app or opens it from the recent apps.
+        val isFromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !isFromHistory) readTappedTask(intent)
+
         if (BuildConfig.HOSTED_BACKEND && !BuildConfig.OFFLINE_TEST) {
             lifecycleScope.launch {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -208,6 +223,9 @@ class MainActivity : ComponentActivity() {
                     startDestination =
                         initialDestination,
 
+                    openIncidentId = tappedIncidentId,
+                    onIncidentOpened = { tappedIncidentId = null },
+
                     onSosClick = {
 
                         Timber.d(
@@ -233,6 +251,16 @@ class MainActivity : ComponentActivity() {
             }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readTappedTask(intent)
+    }
+
+    private fun readTappedTask(intent: Intent) {
+        tappedIncidentId = intent.getStringExtra(EXTRA_TASK_INCIDENT_ID) ?: return
+        lifecycleScope.launch { notificationRepository.markAsRead(intent.getLongExtra(EXTRA_TASK_NOTIFICATION_ID, 0L)) }
     }
 
     override fun onResume() {
@@ -466,6 +494,16 @@ class MainActivity : ComponentActivity() {
 
         const val EXTRA_INITIAL_DARK_MODE =
             "agap_initial_dark_mode"
+
+        private const val EXTRA_TASK_INCIDENT_ID = "agap_task_incident_id"
+        private const val EXTRA_TASK_NOTIFICATION_ID = "agap_task_notification_id"
+
+        /** Opens the page of a task, in the app that is already running if there is one. */
+        fun openTask(context: Context, task: NotificationEntity): Intent =
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(EXTRA_TASK_INCIDENT_ID, task.referenceId)
+                .putExtra(EXTRA_TASK_NOTIFICATION_ID, task.id)
 
         private const val BATTERY_OPTIMIZATION_PREFS = "battery_optimization"
         private const val BATTERY_OPTIMIZATION_REQUESTED = "request_attempted"

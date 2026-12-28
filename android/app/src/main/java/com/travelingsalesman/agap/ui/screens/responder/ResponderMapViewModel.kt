@@ -553,10 +553,16 @@ class ResponderMapViewModel @Inject constructor(
             )
         }
 
-        // A dispatch can arrive between full incident syncs. Fetch each missing
-        // assignment directly so its card, marker and route become usable
-        // without waiting for a manual pull-to-refresh.
-        hydrateAssignmentIncidents(activeDispatches)
+        viewModelScope.launch {
+            // First its notification, so that a new task rings as a task and not as a new SOS.
+            if ((activeDispatchIds - previousActiveDispatchIds).isNotEmpty()) {
+                notificationRepository.refreshNotifications()
+            }
+            // A dispatch can arrive between full incident syncs. Fetch each missing
+            // assignment directly so its card, marker and route become usable
+            // without waiting for a manual pull-to-refresh.
+            hydrateAssignmentIncidents(activeDispatches)
+        }
     }
 
     private fun hydrateAssignmentIncidents(dispatches: List<DispatchDto>) {

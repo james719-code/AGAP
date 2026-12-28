@@ -147,7 +147,7 @@ class BlePacketProcessorTest {
         predefinedMessageDao = fake { name, _ -> error("Unexpected PredefinedMessageDao.$name") },
         relayScheduler = BleRelayScheduler(relayDao),
         visibilityPolicy = BleVisibilityPolicy(),
-        emergencyNotifications = EmergencyNotificationCoordinator(ContextWrapper(null)),
+        emergencyNotifications = EmergencyNotificationCoordinator(ContextWrapper(null), fake { _, _ -> emptyList<String>() }),
         adminAlertNotifications = AdminAlertNotificationCoordinator(ContextWrapper(null))
     )
 

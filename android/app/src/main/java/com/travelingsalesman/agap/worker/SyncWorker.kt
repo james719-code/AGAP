@@ -2,6 +2,7 @@ package com.travelingsalesman.agap.worker
 
 import com.travelingsalesman.agap.core.bluetooth.BleMeshLog
 import com.travelingsalesman.agap.core.network.RealtimeSyncCoordinator
+import com.travelingsalesman.agap.core.push.PushRegistration
 import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.Constraints
@@ -45,7 +46,8 @@ class SyncWorker @AssistedInject constructor(
     private val notificationRepository: NotificationRepository,
     private val serverConfigManager: ServerConfigManager,
     private val authTokenManager: AuthTokenManager,
-    private val realtimeSyncCoordinator: RealtimeSyncCoordinator
+    private val realtimeSyncCoordinator: RealtimeSyncCoordinator,
+    private val pushRegistration: PushRegistration
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -73,6 +75,17 @@ class SyncWorker @AssistedInject constructor(
 
             val meshEventResult = flushPendingPacketsUseCase.flushMeshDeliveryEvents()
             Timber.i("SyncWorker: Mesh delivery event upload success=${meshEventResult is com.travelingsalesman.agap.core.util.Result.Success}.")
+
+            // Broadcasts and updates about someone's SOS must also arrive while no page asks for them.
+            // This comes before the incidents, so that a new task rings as a task and not as a new SOS.
+            val now = System.currentTimeMillis()
+            if (now - lastNotificationsAtMs >= NOTIFICATIONS_INTERVAL_MS || lastNotificationsUserId != syncUserId) {
+                lastNotificationsAtMs = now
+                lastNotificationsUserId = syncUserId
+                notificationRepository.refreshAlerts()
+                notificationRepository.refreshNotifications()
+                pushRegistration.ensure()
+            }
 
             // Pull authoritative downlink data before resolving queued replies so
             // packetHash -> server incident mappings and catalog IDs are current.
@@ -109,15 +122,6 @@ class SyncWorker @AssistedInject constructor(
             // Resolve/upload locally-authored offline incident replies only after
             // downlink has refreshed packetHash -> server incident mappings.
             val uploadedReplies = incidentMessagingRepository.flushPendingReplies()
-
-            // Broadcasts and updates about someone's SOS must also arrive while no page asks for them.
-            val now = System.currentTimeMillis()
-            if (now - lastNotificationsAtMs >= NOTIFICATIONS_INTERVAL_MS || lastNotificationsUserId != syncUserId) {
-                lastNotificationsAtMs = now
-                lastNotificationsUserId = syncUserId
-                notificationRepository.refreshAlerts()
-                notificationRepository.refreshNotifications()
-            }
 
             Timber.i(
                 "SyncWorker finished downlink pull: Incidents=${incidentResult is com.travelingsalesman.agap.core.util.Result.Success}, " +

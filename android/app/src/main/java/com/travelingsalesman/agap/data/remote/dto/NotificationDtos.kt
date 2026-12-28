@@ -47,6 +47,23 @@ data class NotificationDto(
     }
 }
 
+/** A push has the same fields as the notification in the API, all as text. Null when one is missing that the app needs. */
+fun notificationFromPush(data: Map<String, String>): NotificationDto? {
+    return NotificationDto(
+        id = data["id"]?.toLongOrNull() ?: return null,
+        userId = data["user_id"]?.toLongOrNull() ?: return null,
+        type = data["type"] ?: return null,
+        payload = data["payload"],
+        incidentId = data["incident_id"]?.toLongOrNull(),
+        sentAt = data["sent_at"]
+    )
+}
+
+@Serializable
+data class PushRegistrationDto(
+    @SerialName("installation_id") val installationId: String
+)
+
 /** The code at the end of "Incident status changed to EN_ROUTE", which people read as "en route". */
 private val STATUS_CODE = Regex("(?<=changed to )[A-Z_]+$")
 
