@@ -836,6 +836,19 @@
 .agap-map .leaflet-container {
   background: var(--muted);
 }
+/* Zoom buttons and map credits follow the theme; Leaflet's own are always white. */
+.agap-map .leaflet-container .leaflet-bar { border-color: var(--border); }
+.agap-map .leaflet-container .leaflet-bar a {
+  background: var(--card);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+.agap-map .leaflet-container .leaflet-bar a:hover { background: var(--accent); }
+.agap-map .leaflet-container .leaflet-bar a.leaflet-disabled { background: var(--muted); color: var(--muted-foreground); }
+.agap-map .leaflet-container .leaflet-control-attribution { background: var(--card); color: var(--muted-foreground); }
+.agap-map .leaflet-container .leaflet-control-attribution a { color: var(--foreground); }
+.agap-map .leaflet-container .leaflet-popup-close-button { color: var(--muted-foreground); }
+.agap-map .leaflet-container .leaflet-popup-close-button:hover { color: var(--foreground); }
 
 /* ─────────────────────────────────────────────────────────────
    Emergency-operations layer

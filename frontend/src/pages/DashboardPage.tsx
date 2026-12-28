@@ -12,7 +12,7 @@ import { hostedRefreshMs, usesHostedApi } from '@/services/backend';
 import { deduplicateIncidents } from '@/lib/incidentIdentity';
 import { formatTargetLocation } from '@/lib/targetIdFormatter';
 import { cn } from '@/lib/utils';
-import { incidentQueueRank, NEEDS_ASSIGNMENT_STATUSES, incidentStatusLabel } from '@/lib/incidentPresentation';
+import { incidentQueueRank, NEEDS_ASSIGNMENT_STATUSES, incidentStatusLabel, incidentStatusTone } from '@/lib/incidentPresentation';
 import type { IncidentType } from '@/types/api';
 
 const ACTIVE_DISPATCH_STATUSES = new Set(['ASSIGNED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE']);
@@ -247,10 +247,13 @@ export const DashboardPage: React.FC = () => {
             {selectedIncident && (
               <div className="absolute inset-x-3 bottom-3 z-[500] flex items-center justify-between gap-3 rounded-xl border border-border bg-card/95 px-4 py-3 text-sm shadow-lg backdrop-blur sm:inset-x-auto sm:left-3 sm:max-w-sm">
                 <div className="min-w-0">
-                  <Link to={'/dashboard/incidents?incidentId=' + selectedIncident.id} className="font-semibold text-primary hover:underline">
-                    {incidentStatusLabel(selectedIncident.incident_type)} · #{selectedIncident.id}
-                  </Link>
-                  <p className="truncate text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <Link to={'/dashboard/incidents?incidentId=' + selectedIncident.id} className="font-semibold text-primary hover:underline">
+                      {incidentStatusLabel(selectedIncident.incident_type)} · #{selectedIncident.id}
+                    </Link>
+                    <span className={`status-pill ${incidentStatusTone(selectedIncident.status)}`}>{incidentStatusLabel(selectedIncident.status)}</span>
+                  </div>
+                  <p className="mt-1 truncate text-xs text-muted-foreground">
                     {formatTargetLocation(selectedIncident.target_id, selectedIncident.latitude, selectedIncident.longitude).readable}
                   </p>
                 </div>
@@ -261,7 +264,7 @@ export const DashboardPage: React.FC = () => {
             )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
-            <MapLegend />
+            <MapLegend showClosed />
             <span className="font-mono text-xs text-muted-foreground tabular-nums">{mapIncidents.length} records</span>
           </div>
         </section>

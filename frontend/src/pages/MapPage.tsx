@@ -41,6 +41,9 @@ export const MapPage: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const incidentForUnitRef = React.useRef<number | undefined>(undefined);
+  const detailsRef = React.useRef<HTMLElement>(null);
+  // Heights of the search strip above, and of the legend and "Fit locations" below.
+  const floatingPanels = React.useMemo(() => ({ top: 130, bottom: 130, details: detailsRef }), []);
   const deferredSearchQuery = React.useDeferredValue(searchQuery);
 
   const incidentCategories = React.useMemo(
@@ -159,11 +162,12 @@ export const MapPage: React.FC = () => {
           selectedIncidentId={selectedIncident?.id}
           onSelectIncident={(inc) => setSelectedIncident(inc)}
           className="h-full w-full"
+          floatingPanels={floatingPanels}
         />
       </section>
 
       {/* Command strip: search, filters, live state */}
-      <div className="map-float left-3 right-3 top-3 p-2 sm:left-4 sm:right-auto sm:top-4 sm:w-[26rem] lg:left-16">
+      <div className="map-float left-3 right-3 top-3 p-2 sm:left-16 sm:right-auto sm:top-4 sm:w-[26rem]">
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -258,35 +262,39 @@ export const MapPage: React.FC = () => {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-            <label className="flex cursor-pointer items-center gap-2">
+            <label className="flex min-h-6 cursor-pointer items-center gap-2">
               <input type="checkbox" checked={activeOpsOnly} onChange={(e) => setActiveOpsOnly(e.target.checked)} className="size-4 accent-[var(--primary)]" />
               <span className="text-xs font-medium">Active operations only</span>
             </label>
-            <label className="flex cursor-pointer items-center gap-2">
+            <label className="flex min-h-6 cursor-pointer items-center gap-2">
               <input type="checkbox" checked={showRespondersOnMap} onChange={(e) => setShowRespondersOnMap(e.target.checked)} className="size-4 accent-[var(--primary)]" />
               <span className="text-xs font-medium">Show responder units</span>
             </label>
             <Button type="button" variant="ghost" size="sm" className="ml-auto h-8 text-xs" onClick={() => { setSelectedCategory('ALL'); setActiveOpsOnly(true); setShowRespondersOnMap(true); }}>Reset</Button>
           </div>
+          <div className="border-t border-border pt-3 min-[860px]:hidden">
+            <MapLegend showResponders={showRespondersOnMap} showClosed={!activeOpsOnly} />
+          </div>
         </div>
       </div>
 
       {dataError && (
-        <div role="alert" className="map-float left-3 right-3 top-[7.5rem] flex items-center justify-between gap-3 px-4 py-3 text-xs text-[var(--status-danger)] sm:left-4 sm:right-auto sm:w-[26rem] lg:left-16">
+        <div role="alert" className="map-float left-3 right-3 top-[7.5rem] flex items-center justify-between gap-3 px-4 py-3 text-xs text-[var(--status-danger)] sm:left-16 sm:right-auto sm:w-[26rem]">
           <span>{dataError}</span>
           <button type="button" onClick={handleRefresh} className="shrink-0 font-semibold underline underline-offset-2">Retry</button>
         </div>
       )}
 
-      {/* Legend */}
-      <div className="map-float bottom-4 left-4 hidden px-3 py-2.5 md:block">
-        <MapLegend showResponders={showRespondersOnMap} />
+      {/* Legend: smaller screens have it inside Filters */}
+      <div className="map-float bottom-4 left-4 hidden px-3 py-2.5 min-[860px]:block">
+        <MapLegend showResponders={showRespondersOnMap} showClosed={!activeOpsOnly} />
       </div>
 
-      {/* Incident detail panel */}
+      {/* Incident detail panel: beside the search strip only when both fit */}
       <aside
+        ref={detailsRef}
         aria-label="Incident details"
-        className="map-float bottom-3 left-3 right-3 max-h-[55%] overflow-y-auto sm:bottom-auto sm:left-auto sm:right-4 sm:top-4 sm:max-h-[calc(100%-2rem)] sm:w-[22rem]"
+        className="map-float bottom-3 left-3 right-3 max-h-[55%] overflow-y-auto sm:left-auto sm:right-4 sm:max-h-[calc(100%-8.5rem)] sm:w-[22rem] min-[860px]:bottom-auto min-[860px]:top-4 min-[860px]:max-h-[calc(100%-2rem)]"
       >
         {selectedIncident ? (
           <div>
@@ -313,6 +321,7 @@ export const MapPage: React.FC = () => {
 
               <div>
                 <p className="text-sm font-semibold">{formatTargetLocation(selectedIncident.target_id, selectedIncident.latitude, selectedIncident.longitude).readable}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{formatTargetLocation(selectedIncident.target_id, selectedIncident.latitude, selectedIncident.longitude).subText}</p>
                 {hasUsableCoordinates(selectedIncident.latitude, selectedIncident.longitude) && <p className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">{selectedIncident.latitude.toFixed(5)}, {selectedIncident.longitude.toFixed(5)}</p>}
                 <MovementLabel incident={selectedIncident} />
               </div>
