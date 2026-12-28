@@ -312,7 +312,8 @@ private fun ResponderMapSection(
                 showResponders = true,
                 zoomLevel = 15.0,
                 isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f,
-                isOnline = uiState.isOnline
+                isOnline = uiState.isOnline,
+                creditAlignment = Alignment.BottomStart // "Expand map" is at the top
             )
 
             Surface(
@@ -506,7 +507,7 @@ private fun ResponderFullMapOverlay(
                 isOnline = uiState.isOnline
             )
             // Below the map rather than over it, so map controls stay reachable.
-            directionCard(Modifier.padding(AgapSpacing.md))
+            directionCard(Modifier.padding(bottom = BottomBarRise).padding(AgapSpacing.md))
         }
     }
 }

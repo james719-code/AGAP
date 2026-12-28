@@ -520,7 +520,8 @@ private fun MapSection(
                  *   fetch it once and persist it
                  * - normal refreshes do not replace existing cached tiles
                  */
-                isOnline = isOnline
+                isOnline = isOnline,
+                creditAlignment = Alignment.BottomStart // "Expand map" is at the top
             )
 
             Surface(

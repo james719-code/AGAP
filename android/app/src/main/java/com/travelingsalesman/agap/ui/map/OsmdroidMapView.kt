@@ -25,16 +25,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
 import com.travelingsalesman.agap.data.local.ServerConfigManager
 import com.travelingsalesman.agap.data.local.entity.IncidentEntity
 import com.travelingsalesman.agap.data.local.entity.ResponderUnitEntity
 import com.travelingsalesman.agap.core.routing.RouteCoordinate
-import com.travelingsalesman.agap.ui.theme.EmergencyType
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
+import com.travelingsalesman.agap.ui.theme.contentColorForAccent
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
@@ -81,7 +83,9 @@ fun OsmdroidMapView(
     showResponders: Boolean = true,
     zoomLevel: Double = 15.0,
     isDarkTheme: Boolean = isSystemInDarkTheme(),
-    isOnline: Boolean = true
+    isOnline: Boolean = true,
+    /** Where the map credit sits. Pick a corner that nothing else on the page covers. */
+    creditAlignment: Alignment = Alignment.TopStart
 ) {
     val context = LocalContext.current
     val effectiveOnline = isOnline && !ServerConfigManager.isBleOnlyActive && !com.travelingsalesman.agap.BuildConfig.OFFLINE_TEST
@@ -146,7 +150,8 @@ fun OsmdroidMapView(
         booleanArrayOf(false)
     }
 
-    Box(modifier = modifier) {
+    // The map view draws past its own edges, so it showed around the card below it.
+    Box(modifier = modifier.clipToBounds()) {
     AndroidView(
         factory = { mapView },
         modifier = Modifier.fillMaxSize(),
@@ -209,12 +214,14 @@ fun OsmdroidMapView(
 
             if (configuredDarkTheme[0] != isDarkTheme) {
                 val filter = if (isDarkTheme) {
+                    // Inverts the brightness but keeps the hue. A plain inversion turned
+                    // water brown and main roads blue, so a road looked like a river.
                     ColorMatrixColorFilter(
                         ColorMatrix(
                             floatArrayOf(
-                                -0.75f, 0f, 0f, 0f, 200f,
-                                0f, -0.75f, 0f, 0f, 200f,
-                                0f, 0f, -0.75f, 0f, 200f,
+                                0.4305f, -1.0725f, -0.108f, 0f, 200f,
+                                -0.3195f, -0.3225f, -0.108f, 0f, 200f,
+                                -0.3195f, -1.0725f, 0.642f, 0f, 200f,
                                 0f, 0f, 0f, 1f, 0f
                             )
                         )
@@ -293,7 +300,7 @@ fun OsmdroidMapView(
                             )
                         icon = createPremiumPinDrawable(
                             context = context,
-                            fillColor = Color.parseColor("#E9573F"),
+                            fillColor = MapPins.chosenPlace.toArgb(),
                             label = "PIN",
                             focused = true
                         )
@@ -313,7 +320,7 @@ fun OsmdroidMapView(
 
                     val userMarker = Marker(map).apply {
                         position = userPoint
-                        title = "Command device"
+                        title = "This phone"
                         snippet =
                             "GPS: %.5f, %.5f".format(
                                 location.latitude,
@@ -321,8 +328,8 @@ fun OsmdroidMapView(
                             )
                         icon = createPremiumPinDrawable(
                             context = context,
-                            fillColor = Color.parseColor("#2DBE7F"),
-                            label = "ME",
+                            fillColor = MapPins.thisPhone.toArgb(),
+                            label = MapPins.PHONE_LETTERS,
                             focused = false
                         )
                         setAnchor(
@@ -377,10 +384,8 @@ fun OsmdroidMapView(
                                 "${incident.status} • $sourceTag"
                             icon = createPremiumPinDrawable(
                                 context = context,
-                                fillColor = incidentPinColor(incident),
-                                label = emergencyShortLabel(
-                                    incident.emergencyType
-                                ),
+                                fillColor = MapPins.incident(incident.emergencyType, incident.status).toArgb(),
+                                label = MapPins.incidentLetter(incident.emergencyType),
                                 focused = isFocused
                             )
                             setAnchor(
@@ -415,10 +420,8 @@ fun OsmdroidMapView(
                                 "Responder Unit • Agency #${responder.agencyId}"
                             icon = createPremiumPinDrawable(
                                 context = context,
-                                fillColor = responderPinColor(
-                                    responder.status
-                                ),
-                                label = "R",
+                                fillColor = MapPins.unit(responder.status).toArgb(),
+                                label = MapPins.UNIT_LETTER,
                                 focused = routeResponderId == responder.id
                             )
                             setAnchor(
@@ -590,15 +593,17 @@ fun OsmdroidMapView(
             }
         }
     )
-    if (com.travelingsalesman.agap.BuildConfig.OFFLINE_TEST) {
-        Text(
-            "© OpenStreetMap contributors · Local test area",
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.align(Alignment.TopStart).padding(AgapSpacing.sm)
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)).padding(AgapSpacing.xs)
-        )
-    }
+    // OpenStreetMap's licence requires this credit on every map, not only in the test build.
+    Text(
+        if (com.travelingsalesman.agap.BuildConfig.OFFLINE_TEST) "© OpenStreetMap contributors · Local test area"
+        else "© OpenStreetMap contributors",
+        color = MaterialTheme.colorScheme.onSurface,
+        style = MaterialTheme.typography.labelSmall,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.align(creditAlignment).padding(AgapSpacing.sm)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)).padding(AgapSpacing.xs)
+    )
     }
 }
 
@@ -693,44 +698,6 @@ private fun buildOverlaySignature(
 
     return result
 }
-
-private fun incidentPinColor(
-    incident: IncidentEntity
-): Int {
-    if (
-        incident.status.equals(
-            "RESOLVED",
-            ignoreCase = true
-        )
-    ) {
-        return Color.parseColor("#2DBE7F")
-    }
-
-    return EmergencyType.fromCode(incident.emergencyType).color.toArgb()
-}
-
-private fun responderPinColor(
-    status: String
-): Int {
-    return when (status.uppercase()) {
-        "DISPATCHED",
-        "EN_ROUTE" ->
-            Color.parseColor("#F0A132")
-
-        "ON_SCENE" ->
-            Color.parseColor("#2DBE7F")
-
-        "OFFLINE" ->
-            Color.parseColor("#747B86")
-
-        else ->
-            Color.parseColor("#20A7C8")
-    }
-}
-
-private fun emergencyShortLabel(
-    type: String
-): String = EmergencyType.fromCode(type).label.take(1)
 
 private data class PinCacheKey(
     val density: Float,
@@ -846,7 +813,7 @@ private fun createPremiumPinDrawable(
     val textPaint = Paint(
         Paint.ANTI_ALIAS_FLAG
     ).apply {
-        color = Color.WHITE
+        color = contentColorForAccent(androidx.compose.ui.graphics.Color(fillColor)).toArgb()
         textAlign = Paint.Align.CENTER
         textSize =
             dp(

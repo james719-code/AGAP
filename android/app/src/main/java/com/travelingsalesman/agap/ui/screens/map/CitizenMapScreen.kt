@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -101,11 +102,13 @@ fun CitizenMapScreen(
                     isDarkTheme = bgColor.luminance() < 0.5f
                 )
 
-                // Top status pill: compact so the map stays visible.
+                // Top status pill: compact so the map stays visible, and below the map credit,
+                // which gets taller with larger text.
+                val creditHeight = with(LocalDensity.current) { MaterialTheme.typography.labelSmall.lineHeight.toDp() }
                 Surface(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(start = AgapSpacing.lg, end = AgapSpacing.lg, top = AgapSpacing.xxl + AgapSpacing.sm),
+                        .padding(start = AgapSpacing.lg, end = AgapSpacing.lg, top = creditHeight + AgapSpacing.xl),
                     shape = AgapShape.pill,
                     color = cardBg,
                     shadowElevation = 6.dp,

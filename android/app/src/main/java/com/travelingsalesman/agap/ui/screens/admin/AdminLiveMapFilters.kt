@@ -10,8 +10,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -22,14 +26,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.travelingsalesman.agap.ui.components.LimitTextSize
+import com.travelingsalesman.agap.ui.map.MapLegendEntry
+import com.travelingsalesman.agap.ui.map.MapPins
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
+import com.travelingsalesman.agap.ui.theme.AgapStatus
 import com.travelingsalesman.agap.ui.theme.BlueMedical
-import com.travelingsalesman.agap.ui.theme.EmergencyType
-import com.travelingsalesman.agap.ui.theme.GreenOnline
+import com.travelingsalesman.agap.ui.theme.contentColorForAccent
 
 @Composable
 internal fun LiveMapLegendV2(
@@ -46,7 +55,9 @@ internal fun LiveMapLegendV2(
         shadowElevation = 2.dp
     ) {
         Column(
-            modifier = Modifier.padding(AgapSpacing.md),
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(AgapSpacing.md),
             verticalArrangement = Arrangement.spacedBy(AgapSpacing.sm)
         ) {
             Text(
@@ -57,65 +68,44 @@ internal fun LiveMapLegendV2(
                 letterSpacing = 0.sp
             )
 
-            LegendRowV2(
-                color = EmergencyType.DISASTER.color,
-                label = EmergencyType.DISASTER.label
-            )
-
-            LegendRowV2(
-                color = EmergencyType.MEDICAL.color,
-                label = EmergencyType.MEDICAL.label
-            )
-
-            LegendRowV2(
-                color = EmergencyType.FIRE.color,
-                label = EmergencyType.FIRE.label
-            )
-
-            LegendRowV2(
-                color = EmergencyType.ACCIDENT.color,
-                label = EmergencyType.ACCIDENT.label
-            )
-
-            LegendRowV2(
-                color = EmergencyType.CRIME.color,
-                label = EmergencyType.CRIME.label
-            )
-
-            LegendRowV2(
-                color = BlueMedical,
-                label = "Responder"
-            )
-
-            LegendRowV2(
-                color = GreenOnline,
-                label = "Command device"
-            )
+            MapPins.legend.forEach { LegendRowV2(it) }
         }
     }
 }
 
 @Composable
-internal fun LegendRowV2(
-    color: Color,
-    label: String
-) {
+internal fun LegendRowV2(entry: MapLegendEntry) {
     Row(
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Looks like the pin, letters included, so colors alone never have to tell them apart.
         Box(
             modifier = Modifier
-                .size(9.dp)
+                .size(20.dp)
                 .clip(CircleShape)
-                .background(color)
-        )
+                .background(entry.color)
+                .clearAndSetSemantics {},
+            contentAlignment = Alignment.Center
+        ) {
+            LimitTextSize(1f) {
+                Text(
+                    text = entry.letters,
+                    color = contentColorForAccent(entry.color),
+                    fontSize = 11.sp,
+                    lineHeight = 11.sp,
+                    letterSpacing = (-0.5).sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
 
         Spacer(Modifier.width(AgapSpacing.sm))
 
         Text(
-            text = label,
+            text = entry.label,
             color = MapTextMuted,
             fontSize = 11.sp,
+            lineHeight = 16.sp,
             fontWeight = FontWeight.Medium
         )
     }
@@ -173,7 +163,7 @@ internal fun LiveMapFilterPanelV2(
                 ) {
                     Text(
                         text = "DONE",
-                        color = BlueMedical,
+                        color = AgapStatus.info,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -211,7 +201,10 @@ internal fun FilterRowV2(
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
@@ -233,7 +226,7 @@ internal fun FilterRowV2(
 
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
                 checkedTrackColor = BlueMedical,

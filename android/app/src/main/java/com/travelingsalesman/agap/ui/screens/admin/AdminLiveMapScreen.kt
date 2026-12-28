@@ -3,8 +3,6 @@ package com.travelingsalesman.agap.ui.screens.admin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -20,8 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -253,24 +249,6 @@ fun AdminLiveMapScreen(
             isOnline = uiState.isOnline
         )
 
-        /*
-         * Compact theme-aware header scrim.
-         */
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(122.dp)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.62f),
-                            Color.Transparent
-                        )
-                    )
-                )
-        )
-
         LiveMapHeaderV2(
             activeCount = mapIncidents.count { it.status.uppercase() !in LIVE_MAP_CLOSED_STATUSES },
             responderCount = responderEntities.size,
@@ -282,12 +260,9 @@ fun AdminLiveMapScreen(
             },
             modifier = Modifier
                 .align(Alignment.TopCenter)
+                .background(MapBackdrop) // the title stays readable over any map
                 .statusBarsPadding()
-                .padding(
-                    start = AgapSpacing.md,
-                    end = AgapSpacing.md,
-                    top = AgapSpacing.sm
-                )
+                .padding(horizontal = AgapSpacing.md, vertical = AgapSpacing.sm)
         )
 
         LiveStatusChipV2(
@@ -342,48 +317,6 @@ fun AdminLiveMapScreen(
                     top = 150.dp
                 )
         )
-
-        if (showLegend) {
-            LiveMapLegendV2(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(
-                        end = 72.dp,
-                        top = 150.dp
-                    )
-            )
-        }
-
-        if (showFilters) {
-            LiveMapFilterPanelV2(
-                showIncidents = showIncidents,
-                showResponders = showResponders,
-                onlyOpen = onlyOpen,
-                onShowIncidentsChange = {
-                    showIncidents = it
-                    if (!it) {
-                        focusedIncidentId = null
-                    }
-                },
-                onShowRespondersChange = {
-                    showResponders = it
-                },
-                onOnlyOpenChange = {
-                    onlyOpen = it
-                },
-                onClose = {
-                    showFilters = false
-                },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(
-                        top = 66.dp,
-                        end = AgapSpacing.md
-                    )
-            )
-        }
 
         if (selectedIncident != null && showIncidents) {
             SelectedIncidentCardV2(
@@ -474,6 +407,51 @@ fun AdminLiveMapScreen(
                         start = AgapSpacing.md,
                         end = AgapSpacing.md,
                         bottom = 10.dp
+                    )
+            )
+        }
+
+        // After the card, so that an open panel is never behind it.
+        if (showLegend) {
+            LiveMapLegendV2(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(
+                        end = 72.dp,
+                        top = 150.dp,
+                        bottom = AgapSpacing.sm
+                    )
+            )
+        }
+
+        if (showFilters) {
+            LiveMapFilterPanelV2(
+                showIncidents = showIncidents,
+                showResponders = showResponders,
+                onlyOpen = onlyOpen,
+                onShowIncidentsChange = {
+                    showIncidents = it
+                    if (!it) {
+                        focusedIncidentId = null
+                    }
+                },
+                onShowRespondersChange = {
+                    showResponders = it
+                },
+                onOnlyOpenChange = {
+                    onlyOpen = it
+                },
+                onClose = {
+                    showFilters = false
+                },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(
+                        top = 66.dp,
+                        end = AgapSpacing.md
                     )
             )
         }
