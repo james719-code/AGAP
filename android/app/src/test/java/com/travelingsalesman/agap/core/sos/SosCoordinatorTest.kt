@@ -108,6 +108,36 @@ class SosCoordinatorTest {
     }
 
     @Test
+    fun `using the list leaves at least 15 seconds and never fewer than before`() = run {
+        coordinator.requestPicker(SosCoordinator.TILE_PICKER_TIMEOUT_MS)
+        await { it.pickerSecondsRemaining == 30 }
+        coordinator.keepPickerOpen()
+        assertEquals(30, coordinator.state.value.pickerSecondsRemaining)
+
+        now.addAndGet(28_000)
+        await { it.pickerSecondsRemaining == 2 }
+        coordinator.keepPickerOpen()
+        assertEquals(15, coordinator.state.value.pickerSecondsRemaining)
+
+        now.addAndGet(14_999)
+        await { it.pickerSecondsRemaining == 1 }
+        now.addAndGet(1)
+        await { it.message == "No emergency was chosen. Nothing was sent." }
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test
+    fun `using the list does not bring back a closed picker`() = run {
+        coordinator.requestPicker()
+        await { it.pickerSecondsRemaining != null }
+        coordinator.cancel()
+        coordinator.keepPickerOpen()
+
+        assertNull(coordinator.state.value.pickerSecondsRemaining)
+        assertFalse(coordinator.state.value.isBusy)
+    }
+
+    @Test
     fun `picker is only for signed-in citizens`() = run {
         for (other in listOf(
             AppSession(isAuthenticated = false, role = null, isGuest = true),

@@ -68,6 +68,7 @@ class SosCoordinator internal constructor(
     private val countdown = SosCountdown()
     private var countdownLabel = ""
     private var ticker: Job? = null
+    private var pickerDeadline = 0L
     private var locationFix: Deferred<EmergencyLocationFix>? = null
 
     /** Asks which emergency it is. Nothing is sent if the person does not choose in time. */
@@ -85,12 +86,20 @@ class SosCoordinator internal constructor(
     @Synchronized
     private fun openPicker(timeoutMs: Long) {
         if (_state.value.isBusy) return
-        val deadline = clock() + timeoutMs
-        _state.update { it.copy(pickerSecondsRemaining = secondsUntil(deadline), message = null) }
+        pickerDeadline = clock() + timeoutMs
+        _state.update { it.copy(pickerSecondsRemaining = secondsUntil(pickerDeadline), message = null) }
         startLocationLookup()
         ticker = scope.launch {
-            while (tickPicker(deadline)) delay(tickMs)
+            while (tickPicker()) delay(tickMs)
         }
+    }
+
+    /** Gives someone who is busy with the list of types at least 15 more seconds. */
+    @Synchronized
+    fun keepPickerOpen() {
+        if (_state.value.pickerSecondsRemaining == null) return
+        pickerDeadline = maxOf(pickerDeadline, clock() + PICKER_TIMEOUT_MS)
+        _state.update { it.copy(pickerSecondsRemaining = secondsUntil(pickerDeadline)) }
     }
 
     /** Opens the cancel window. Ignored while another SOS is counting down or being sent. */
@@ -129,14 +138,14 @@ class SosCoordinator internal constructor(
     private fun showMessage(message: String) = _state.update { it.copy(message = message) }
 
     @Synchronized
-    private fun tickPicker(deadline: Long): Boolean {
+    private fun tickPicker(): Boolean {
         // Choosing a type or cancelling may have won the race against this tick.
         if (_state.value.pickerSecondsRemaining == null) return false
-        if (clock() >= deadline) {
+        if (clock() >= pickerDeadline) {
             close("No emergency was chosen. Nothing was sent.")
             return false
         }
-        _state.update { it.copy(pickerSecondsRemaining = secondsUntil(deadline)) }
+        _state.update { it.copy(pickerSecondsRemaining = secondsUntil(pickerDeadline)) }
         return true
     }
 
