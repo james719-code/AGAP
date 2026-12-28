@@ -37,6 +37,13 @@ test('an alert shows the text of the server, which names a type that an administ
   assert.equal(notificationLabel({ type: 'INCIDENT_TYPE_UPDATED' }), 'Incident type updated');
 });
 
+test('the status in an alert is readable, and the rest of the text stays as it is', () => {
+  const label = (payload) => notificationLabel({ type: 'INCIDENT_STATUS_UPDATED', payload });
+  assert.equal(label('Incident status changed to EN_ROUTE'), 'Incident status changed to en route');
+  assert.equal(label('Incident status changed to FALSE_ALARM'), 'Incident status changed to false alarm');
+  assert.equal(label('Unit R-12 was dispatched to incident #72 (MEDICAL)'), 'Unit R-12 was dispatched to incident #72 (MEDICAL)');
+});
+
 test('only the SOS of a missed check-in timer is labelled as one', () => {
   assert.equal(isMissedCheckIn({ description: 'Missed check-in. The person did not check in by 2026-12-27 21:30.' }), true);
   assert.equal(isMissedCheckIn({ description: 'They said they had a Missed check-in' }), false);

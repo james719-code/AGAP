@@ -36,5 +36,7 @@ const NOTIFICATION_LABELS: Record<string, string> = {
 
 /** The server's own text says the most. Only it has the real name of a type that an administrator added. */
 export function notificationLabel({ type, payload }: Pick<Notification, 'type' | 'payload'>): string {
-  return payload?.trim() || NOTIFICATION_LABELS[type] || incidentStatusLabel(type);
+  // "Incident status changed to EN_ROUTE" ends with a code, which people read as "en route".
+  const text = payload?.trim().replace(/(changed to )([A-Z_]+)$/, (_, start, code) => start + incidentStatusLabel(code).toLowerCase());
+  return text || NOTIFICATION_LABELS[type] || incidentStatusLabel(type);
 }
