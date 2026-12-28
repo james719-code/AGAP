@@ -1,5 +1,7 @@
 package com.travelingsalesman.agap.core.sync
 
+import kotlin.time.Duration.Companion.minutes
+
 object ThrottleConfig {
     /**
      * Optional random delay before a reconnect flush. Emergency queue draining no
@@ -27,6 +29,12 @@ object ThrottleConfig {
      * Maximum retry attempts per packet during a single flush run.
      */
     const val MAX_RETRY_ATTEMPTS = 3
+
+    /**
+     * How long packets and reports the server refused wait after its latest refusal. It takes
+     * a change on the server for one of them to be accepted, so there is no hurry.
+     */
+    val REFUSED_RETRY_INTERVAL = 15.minutes
 
     /**
      * Maximum emergency queue items handled in one WorkManager run. Ten items at

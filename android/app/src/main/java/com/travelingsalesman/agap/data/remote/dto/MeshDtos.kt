@@ -22,7 +22,6 @@ data class MeshDeliveryEventsBatchRequestDto(
 
 @Serializable
 data class MeshDeliveryEventsBatchResponseDto(
-    @SerialName("success") val success: Boolean,
     @SerialName("recorded") val recorded: Int = 0
 )
 

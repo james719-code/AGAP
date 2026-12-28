@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -58,16 +59,20 @@ class FakeReportDao : ReportDao {
         reports.filter { it.syncState != "SYNCED" }
 
     override suspend fun getNextPendingReport(): LocalIncidentReportEntity? =
-        reports.firstOrNull { it.syncState != "SYNCED" }
+        getPendingReports().minWithOrNull(compareBy({ it.refusedAtMs }, { it.observedTimestampMs }))
 
     override suspend fun hasPendingReports(): Boolean =
-        reports.any { it.syncState != "SYNCED" }
+        getPendingReports().any { it.refusedAtMs == null }
+
+    override suspend fun markRefused(uuid: String, atMs: Long) {
+        reports.replaceAll { if (it.reportUuid == uuid) it.copy(refusedAtMs = atMs) else it }
+    }
 
     override fun getAllReportsFlow(): Flow<List<LocalIncidentReportEntity>> =
         flowOf(reports)
 
     override fun observePendingReportCount(): Flow<Int> =
-        flowOf(reports.count { it.syncState != "SYNCED" })
+        flowOf(reports.count { it.syncState != "SYNCED" && it.refusedAtMs == null })
 
     override fun getRecentLocalSosHistoryFlow(limit: Int): Flow<List<LocalIncidentReportEntity>> =
         flowOf(reports.sortedByDescending { it.observedTimestampMs }.take(limit))
@@ -114,7 +119,47 @@ class IncidentReportRepositoryTest {
 
             assertTrue(result is Result.Error)
             assertEquals("PENDING_INTERNET", reportDao.reports.single().syncState)
+            assertNull(reportDao.reports.single().refusedAtMs)
         }
+    }
+
+    @Test
+    fun refusedReport_isNotOnlyWaitingForANearbyDevice() = runBlocking {
+        for ((status, delivery) in listOf(400 to ReportDelivery.REFUSED_BY_SERVER, 503 to ReportDelivery.QUEUED_FOR_RELAY)) {
+            val reportDao = FakeReportDao()
+            val relayDao = CountingRelayDao()
+            val api = FakeIncidentReportApiService().apply { errorCode = status }
+
+            val result = IncidentReportRepository(reportDao, api, BleRelayScheduler(relayDao))
+                .submitReport(SubmitReportParams(emergencyType = "FLOOD")) as Result.Success
+
+            assertEquals(delivery, result.data.delivery)
+            assertEquals("$status", status == 400, result.data.message.startsWith("The server did not accept your report."))
+            assertEquals("$status", status == 400, reportDao.reports.single().refusedAtMs != null)
+            assertEquals("QUEUED_OFFLINE", reportDao.reports.single().syncState)
+            assertEquals("A nearby phone may still get it through", 1, relayDao.queued)
+        }
+    }
+
+    @Test
+    fun refusedInternetOnlyReport_saysSoAndIsNotRelayed() = runBlocking {
+        val reportDao = FakeReportDao()
+        val relayDao = CountingRelayDao()
+        val api = FakeIncidentReportApiService().apply { errorCode = 400 }
+
+        val result = IncidentReportRepository(reportDao, api, BleRelayScheduler(relayDao)).submitReport(
+            SubmitReportParams(emergencyType = "FLOOD", transmissionMode = TransmissionMode.FORCE_INTERNET)
+        ) as Result.Error
+
+        assertTrue(result.message, result.message!!.startsWith("The server did not accept your report."))
+        assertEquals("PENDING_INTERNET", reportDao.reports.single().syncState)
+        assertNotNull(reportDao.reports.single().refusedAtMs)
+        assertEquals(0, relayDao.queued)
+    }
+
+    private class CountingRelayDao : FakeRelayDao() {
+        var queued = 0
+        override suspend fun enqueueRelay(packet: RelayQueueEntity): Long = (++queued).toLong()
     }
 
     @Test

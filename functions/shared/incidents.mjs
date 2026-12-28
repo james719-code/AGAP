@@ -34,6 +34,10 @@ const messageSelect = `SELECT m.*, p.code AS predefined_code, p.message_en, s.us
   FROM incident_messages m LEFT JOIN predefined_messages p ON m.predefined_message_id = p.id
   LEFT JOIN users s ON m.sender_user_id = s.id LEFT JOIN users r ON m.receiver_user_id = r.id`;
 
+/** The notification for a new incident. A note replaces the type when the listed type is not the real one. */
+export const newIncidentText = (type, note) =>
+  note ? `New incident received. ${note}` : `New ${type.toLowerCase()} incident received`;
+
 export function incident(row) {
   const { target_id_raw, region_code, province_code, municipality_code, barangay_code, zone_code, ...record } = row;
   return { ...record, target_id: {
@@ -113,7 +117,7 @@ async function create(db, request, user) {
     { sql: `INSERT INTO notifications (user_id, incident_id, type, payload)
         SELECT u.id, i.id, 'NEW_INCIDENT', ? FROM users u JOIN incidents i ON i.incident_uuid = ?
         WHERE changes() = 1 AND u.role = 'ADMIN' AND u.account_status = 'APPROVED'`,
-      args: [`New ${type.toLowerCase()} incident received`, uuid] },
+      args: [newIncidentText(type), uuid] },
     { sql: 'SELECT * FROM incidents WHERE incident_uuid = ?', args: [uuid] },
   ], 'write');
   return json(incident(result.rows[0]), inserted.rowsAffected ? 201 : 200);

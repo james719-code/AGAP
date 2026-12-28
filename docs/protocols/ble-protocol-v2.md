@@ -56,6 +56,8 @@ Bits 3..1 : Emergency Classification Type
 Bit 0     : Immediate Danger Flag (1 = Immediate Life-Threatening Danger, 0 = Standard)
 ```
 
+An SOS with type `UNKNOWN` is a real SOS, and receivers treat it like any other. Phones send it for every type without a code of its own, such as one an administrator added. The hosted API lists it as an accident and tells dispatchers that the type is not known, until the sender's own report [names the type](data-sync.md#3-full-detail-enrichment-sync).
+
 ### 3.2 Byte 1 (Metadata)
 ```text
 Bits 7..6 : Subject Relation
@@ -100,6 +102,8 @@ Every emergency packet explicitly specifies its `location_source`:
 2. **`MAP_PIN` (`01`)**: Citizen manually tapped position on offline map. `accuracy` is set to `255` (unknown/manual).
 3. **`BARANGAY_REFERENCE` (`10`)**: Representative centroid coordinate of selected Barangay from offline cache. `accuracy` is set to `255`.
 4. **`UNKNOWN` (`11`)**: Location unavailable. `latE7` & `lonE7` are set to `0, 0`. `accuracy` is set to `255`. Receivers **MUST NEVER** plot `(0,0)` on maps.
+
+A latitude beyond ±90 or a longitude beyond ±180 is not a place. Receivers keep and relay such an SOS as `UNKNOWN`, without the position.
 
 > [!CAUTION]
 > Devices must never silently substitute sample, default home, or relay device coordinates for an emergency location.

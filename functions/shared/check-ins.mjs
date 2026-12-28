@@ -1,7 +1,7 @@
 import { deny, isCitizen } from './access.mjs';
-import { date, types } from './incidents.mjs';
-import { acceptReport, reportInput, reportKey } from './mobile.mjs';
-import { HttpError, first, json, marks, now, number, oneOf, query, readBody, rows, string } from './http.mjs';
+import { date } from './incidents.mjs';
+import { acceptReport, emergencyTypes, reportInput, reportKey, reportedType } from './mobile.mjs';
+import { HttpError, first, json, marks, now, number, query, readBody, rows, string } from './http.mjs';
 
 const minute = 60_000;
 export const graceMs = 5 * minute;
@@ -51,12 +51,12 @@ function position(body) {
   return { latitude, longitude, gps_accuracy_meters: accuracy, location_observed_at: observed > now() ? now() : observed };
 }
 
-export function armInput(body, user) {
+export async function armInput(body, user, listTypes) {
   if (!isCitizen(user)) deny('Only citizens can set a check-in timer');
   const due = dueTime(body.due_at);
   return {
     user_id: user.id, report_uuid: reportKey(body.report_uuid, 'report_uuid'), transport_token: reportKey(body.transport_token, 'transport_token'),
-    emergency_type: oneOf(body.emergency_type, types, 'emergency_type'),
+    emergency_type: (await reportedType(body.emergency_type, listTypes)).code,
     note: body.note == null ? '' : string(body.note, 'note', 500, true), due_at: due, raise_at: later(due, graceMs),
     ...(position(body) ?? { latitude: null, longitude: null, gps_accuracy_meters: null, location_observed_at: null }),
   };
@@ -129,25 +129,27 @@ export function missedDescription(timer, accountStatus) {
 }
 
 /** The timer's SOS as a normal citizen report. */
-function missedReport(timer, user, spareIds) {
+async function missedReport(timer, user, listTypes, spareIds) {
   // Used only if another account already holds the timer's IDs. Still the same on every retry.
   const spare = (value) => spareIds ? `${value.slice(0, 100)}-check-in` : value;
-  const input = reportInput({
+  // The type may have been deleted since the timer was set. The SOS then gives its code as the name.
+  const withOwn = async () => [...await listTypes(), { code: timer.emergency_type, name: timer.emergency_type }];
+  const input = await reportInput({
     report_uuid: spare(timer.report_uuid), transport_token: spare(timer.transport_token), submission_type: 'CHECK_IN_TIMER',
     emergency_type: timer.emergency_type, description: missedDescription(timer, user.account_status),
     location_source: timer.latitude == null ? 'UNKNOWN' : 'GPS', latitude: timer.latitude, longitude: timer.longitude,
     gps_accuracy_meters: timer.gps_accuracy_meters, origin_channel: 'ONLINE',
-  }, { id: user.id, role: 'CITIZEN', device_id: user.device_id });
+  }, { id: user.id, role: 'CITIZEN', device_id: user.device_id }, withOwn);
   input.packet.positionAt = timer.location_observed_at;
   return input;
 }
 
-export async function submitMissed(timer, user, accept) {
+export async function submitMissed(timer, user, listTypes, accept) {
   try {
-    return await accept(missedReport(timer, user, false));
+    return await accept(await missedReport(timer, user, listTypes, false));
   } catch (error) {
     if (!(error instanceof HttpError && error.status === 403)) throw error;
-    return accept(missedReport(timer, user, true));
+    return accept(await missedReport(timer, user, listTypes, true));
   }
 }
 
@@ -170,7 +172,7 @@ const owned = (db, uuid, user) => first(db, 'SELECT * FROM check_in_timers WHERE
 async function raise(db, timer) {
   const user = await first(db, 'SELECT id, device_id, account_status FROM users WHERE id = ?', [timer.user_id]);
   if (!user) return;
-  const report = await submitMissed(timer, user, (input) => acceptReport(db, input));
+  const report = await submitMissed(timer, user, emergencyTypes(db), (input) => acceptReport(db, input));
   const text = missedDescription(timer, user.account_status);
   const stamp = now();
   await db.batch([
@@ -216,7 +218,7 @@ export async function runCheckIns(db) {
 }
 
 async function arm(db, body, user) {
-  const timer = armInput(body, user);
+  const timer = await armInput(body, user, emergencyTypes(db));
   const columns = Object.keys(timer);
   const values = Object.values(timer);
   const { report_uuid: uuid, transport_token: token } = timer;

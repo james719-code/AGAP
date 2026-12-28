@@ -5,7 +5,11 @@
 
 ## Behind the hosted API
 
-List hosted features this server does not have, one per line. None recorded yet.
+List hosted features this server does not have, one per line.
+
+- Relay history from phones: `POST /mesh/events/batch` here needs a `packet_uuid`, which the app does not send, and one event with an unknown packet type fails the whole batch.
+- Relayed SOS packets with a wrong value: `POST /telemetry/uplink` here saves an impossible position as it is. An unknown emergency type gets a server error, so the phone keeps retrying that packet and the ones behind it wait.
+- Emergency types that an administrator added: `POST /incident-reports` here answers an SOS of such a type with a server error, so the phone keeps retrying it, and `POST /check-in-timers` refuses it.
 
 The AGAP backend is a high-performance Go ingestion engine designed to process emergency telemetry packets, perform transport token deduplication, route incidents by emergency classification type, manage rescue unit dispatching, handle gateway minimal-to-full report enrichment, and stream real-time emergency events to the GIS Command Center Dashboard over WebSocket.
 

@@ -54,12 +54,19 @@ data class PendingPacketEntity(
     @ColumnInfo(name = "origin_device_id")
     val originDeviceId: String? = null,
 
+    /** The highest goes first. Below zero, the server has refused the packet, once or more. */
     @ColumnInfo(name = "priority")
-    val priority: Int = 10,
+    val priority: Int = DEFAULT_PRIORITY,
 
     @ColumnInfo(name = "created_at")
     val createdAt: Long = System.currentTimeMillis()
-)
+) {
+    val isRefused: Boolean get() = priority < 0
+
+    companion object {
+        const val DEFAULT_PRIORITY = 10
+    }
+}
 
 @Entity(
     tableName = "mesh_delivery_events",

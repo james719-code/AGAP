@@ -361,16 +361,21 @@ fun LocalSosCard(
     val syncState = report.syncState.uppercase(Locale.ROOT)
     // A reply proves that someone has this SOS, even while this phone is still offline.
     val isAnsweredOffline = relayedReply != null && syncState != "SYNCED"
-    val (syncLabel, syncColor) = if (isAnsweredOffline) Pair("REPLY RECEIVED", GreenOnline) else when (syncState) {
-        "SYNCED" -> if (isCitizen) Pair("RECEIVED BY DISPATCH", GreenOnline) else Pair("DELIVERED TO COMMAND", GreenOnline)
-        "BLE_ONLY" -> if (isCitizen) Pair("SEARCHING NEARBY RELAYS", BlueMedical) else Pair("GATT MESH SEARCHING", BlueMedical)
-        "QUEUED_OFFLINE" -> if (isCitizen) Pair("SAVED (WAITING FOR CONNECTION)", AmberWarning) else Pair("QUEUED (OFFLINE)", AmberWarning)
+    val isRefused = report.refusedAtMs != null && syncState != "SYNCED"
+    val (syncLabel, syncColor) = when {
+        isAnsweredOffline -> Pair("REPLY RECEIVED", GreenOnline)
+        isRefused -> Pair("NOT ACCEPTED YET", AmberWarning)
+        syncState == "SYNCED" -> if (isCitizen) Pair("RECEIVED BY DISPATCH", GreenOnline) else Pair("DELIVERED TO COMMAND", GreenOnline)
+        syncState == "BLE_ONLY" -> if (isCitizen) Pair("SEARCHING NEARBY RELAYS", BlueMedical) else Pair("GATT MESH SEARCHING", BlueMedical)
+        syncState == "QUEUED_OFFLINE" -> if (isCitizen) Pair("SAVED (WAITING FOR CONNECTION)", AmberWarning) else Pair("QUEUED (OFFLINE)", AmberWarning)
         else -> if (isCitizen) Pair("SENDING SOS...", BlueMedical) else Pair("PENDING UPLINK", BlueMedical)
     }
     val deliveryDetail = when {
         onOpenIncidentTimeline != null ->
             "Command received this SOS. Open the incident timeline for dispatch updates."
         isAnsweredOffline -> EmergencyNotificationCoordinator.RELAYED_REPLY_NOTE
+        isRefused ->
+            "Saved on this device. The server did not accept it; delivery will be tried again."
         syncState == "SYNCED" ->
             "Command receipt is recorded. An incident timeline will appear when a reference is available."
         syncState == "BLE_ONLY" ->

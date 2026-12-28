@@ -15,7 +15,9 @@ import com.travelingsalesman.agap.data.remote.dto.CreateReportRequestDto
 import com.travelingsalesman.agap.domain.model.LocationSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
+import retrofit2.HttpException
 import java.io.IOException
+import java.net.HttpURLConnection.HTTP_BAD_REQUEST
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -52,6 +54,8 @@ data class SubmitReportResult(
 enum class ReportDelivery {
     RECEIVED_BY_DISPATCH,
     QUEUED_FOR_RELAY,
+    /** Kept and sent again later. Also queued for relay. */
+    REFUSED_BY_SERVER,
     LOCAL_TEST
 }
 
@@ -150,8 +154,13 @@ class IncidentReportRepository @Inject constructor(
                     return Result.Error(IOException("Internet-only mode selected, but no internet connection is available."))
                 }
 
-                return tryInternetSubmission(localReport, params, reportUuid, transportTokenHex)
-                    ?: Result.Error(IOException("Internet-only submission failed. BLE fallback is disabled in Internet-only mode."))
+                val onlineResult = tryInternetSubmission(localReport, params, reportUuid, transportTokenHex)
+                if (onlineResult is Result.Success) return onlineResult
+                if (!onlineResult.isRefusal()) {
+                    return Result.Error(IOException("Internet-only submission failed. BLE fallback is disabled in Internet-only mode."))
+                }
+                reportDao.markRefused(reportUuid, System.currentTimeMillis())
+                return Result.Error(IOException("The server did not accept your report. AGAP keeps trying. If you need help now, call 911."))
             }
 
             TransmissionMode.AUTO -> {
@@ -160,31 +169,44 @@ class IncidentReportRepository @Inject constructor(
                     "token" to BleMeshLog.token(transportTokenHex),
                     "onlineObserved" to params.isOnline
                 )
+                var isRefused = false
                 if (params.isOnline) {
                     val onlineResult = tryInternetSubmission(localReport, params, reportUuid, transportTokenHex)
-                    if (onlineResult != null) return onlineResult
+                    if (onlineResult is Result.Success) return onlineResult
+                    isRefused = onlineResult.isRefusal()
                 }
 
                 enqueueBlePacket(params, tokenBytes)
-                reportDao.insertReport(localReport.copy(syncState = "QUEUED_OFFLINE"))
+                reportDao.insertReport(
+                    localReport.copy(
+                        syncState = "QUEUED_OFFLINE",
+                        refusedAtMs = if (isRefused) System.currentTimeMillis() else null
+                    )
+                )
                 return Result.Success(
                     SubmitReportResult(
                         reportUuid = reportUuid,
                         transportTokenHex = transportTokenHex,
-                        message = "AGAP is looking for a nearby device to relay your report.",
-                        delivery = ReportDelivery.QUEUED_FOR_RELAY
+                        message = if (isRefused) {
+                            "The server did not accept your report. AGAP keeps trying, and is also looking for a " +
+                                "nearby device to relay it. If you need help now, call 911."
+                        } else {
+                            "AGAP is looking for a nearby device to relay your report."
+                        },
+                        delivery = if (isRefused) ReportDelivery.REFUSED_BY_SERVER else ReportDelivery.QUEUED_FOR_RELAY
                     )
                 )
             }
         }
     }
 
+    /** The error is an [HttpException] when the server answered. */
     private suspend fun tryInternetSubmission(
         localReport: LocalIncidentReportEntity,
         params: SubmitReportParams,
         reportUuid: String,
         transportTokenHex: String
-    ): Result<SubmitReportResult>? {
+    ): Result<SubmitReportResult> {
         return try {
             BleMeshLog.d(
                 "REPORT_HTTP_ATTEMPT",
@@ -238,7 +260,7 @@ class IncidentReportRepository @Inject constructor(
                     "token" to BleMeshLog.token(transportTokenHex),
                     "code" to response.code()
                 )
-                null
+                Result.Error(HttpException(response))
             }
         } catch (e: Exception) {
             BleMeshLog.w(
@@ -247,9 +269,12 @@ class IncidentReportRepository @Inject constructor(
                 "errorType" to e::class.java.simpleName,
                 error = e
             )
-            null
+            Result.Error(e)
         }
     }
+
+    private fun Result<*>.isRefusal(): Boolean =
+        ((this as? Result.Error)?.exception as? HttpException)?.code() == HTTP_BAD_REQUEST
 
     private suspend fun enqueueBlePacket(params: SubmitReportParams, tokenBytes: ByteArray) {
         val packetType = if (params.submissionType == "QUICK_SOS") {

@@ -3,7 +3,7 @@ import {
   timerReply, timersPath,
 } from './check-ins.mjs';
 import { eq } from './firestore-auth.mjs';
-import { acceptReport } from './firestore-mobile.mjs';
+import { acceptReport, emergencyTypes } from './firestore-mobile.mjs';
 import { HttpError, now, readBody } from './http.mjs';
 
 // Same behaviour as check-ins.mjs, which explains the RAISING state.
@@ -21,7 +21,7 @@ async function sentIncident(tx, { report_uuid: uuid, transport_token: token }) {
 async function raise(db, timer) {
   const user = await db.get('users', timer.user_id);
   if (!user) return;
-  const report = await submitMissed(timer, user, (input) => acceptReport(db, input));
+  const report = await submitMissed(timer, user, emergencyTypes(db), (input) => acceptReport(db, input));
   const text = missedDescription(timer, user.account_status);
   await db.transaction(async (tx) => {
     const stamp = now();
@@ -72,7 +72,7 @@ export async function runFirestoreCheckIns(db) {
 }
 
 async function arm(db, body, user) {
-  const timer = armInput(body, user);
+  const timer = await armInput(body, user, emergencyTypes(db));
   const { created, mine } = await db.transaction(async (tx) => {
     const byUuid = await tx.find(table, [eq('report_uuid', timer.report_uuid)]);
     const byToken = await tx.find(table, [eq('transport_token', timer.transport_token)]);

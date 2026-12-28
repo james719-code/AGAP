@@ -252,7 +252,9 @@ class BlePacketProcessor @Inject constructor(
                     gpsAccuracy = packet.storedAccuracy(),
                     timestamp = createdAtMs,
                     hopCount = packet.hopCount,
-                    originDeviceId = packet.originDeviceId ?: waitingUpload.originDeviceId
+                    originDeviceId = packet.originDeviceId ?: waitingUpload.originDeviceId,
+                    // The server may accept this position even if it refused the last one.
+                    priority = PendingPacketEntity.DEFAULT_PRIORITY
                 )
             )
         } else if (!isOwnReport && waitingUpload == null) {

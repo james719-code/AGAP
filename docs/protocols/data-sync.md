@@ -31,6 +31,8 @@ Admin / Dispatcher Dashboard
 3. **Gateway Ingestion**: Any AGAP node (Citizen, Responder, or Admin device) that receives the BLE packet and possesses an active internet connection acts as an automatic **Gateway Ingestion Node**.
 4. **Minimal Uplink**: The gateway posts the raw packet metadata to `POST /api/v1/telemetry/uplink`.
 5. **Minimal Incident Creation**: The backend creates an incident with `data_level = MINIMAL`, linking it to the 6-byte `transport_token`.
+6. **Wrong Values**: The gateway did not write the packet and cannot correct it, so one wrong value must not cost an SOS. The hosted API leaves out a position or device ID that cannot be right, and lists an unknown type as an accident with a note for dispatchers. In `POST /api/v1/mesh/events/batch` it skips events with wrong values and records the rest.
+7. **Refused Packets**: When the server refuses a packet (HTTP 400), the gateway keeps it, but uploads all others first. It then tries the refused ones again. After each refusal it waits 15 minutes, or until the app restarts. After any other failure, the gateway stops and retries the same packet later.
 
 ---
 
@@ -53,6 +55,20 @@ Updated Dashboard (Shows Citizen Name, Phone, Address, Full Notes)
 1. **Token Matching**: The Citizen device sends its full local incident payload (including citizen identity, phone number, description notes, detailed address fields) along with the original `transport_token`.
 2. **In-Place Upgrade**: The backend matches the existing `MINIMAL` record by `transport_token`, updates its fields to `data_level = FULL`, and broadcasts an `INCIDENT_UPDATED` WebSocket event.
 3. **No Duplication**: Strict database uniqueness on `transport_token` prevents duplicate incident creation.
+4. **Refused Reports**: When the server refuses a phone's own SOS or report (HTTP 400), the app says so instead of only looking for a nearby device. It keeps the report, but uploads all others first. It then tries the report again, at most every 15 minutes. After any other failure, the phone stops and retries the same report later.
+5. **Added Types**: An incident has one of the five standard types, but an administrator can add emergency types. The hosted API lists an added type under the standard type of its agency:
+
+   | Agency of the added type | Listed as |
+   | --- | --- |
+   | `POLICE` | `CRIME` |
+   | `FIRE` | `FIRE` |
+   | `MEDICAL` | `MEDICAL` |
+   | `DRRMO` | `DISASTER` |
+   | `RESCUE`, `VOLUNTEER` or none | `ACCIDENT` |
+
+   - The report keeps the real code. A note with the type's name goes into the incident's status history and the administrators' notification.
+   - Letter case does not matter, because the SOS button sends codes in capitals. A type that was switched off still counts, because phones keep it. A code that is not in `emergency_types` is refused (HTTP 400).
+   - A relayed SOS cannot name an added type, so it is first listed as an accident of unknown type. When the sender's own report arrives, the server corrects the listed type, adds the note to the history, and sends administrators an `INCIDENT_TYPE_UPDATED` notification.
 
 ---
 

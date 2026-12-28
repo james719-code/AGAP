@@ -44,6 +44,9 @@ internal fun ReportStatusScreen(result: SubmitReportResult?, pendingMessage: Str
         ReportDelivery.QUEUED_FOR_RELAY ->
             Triple("Waiting for a nearby relay", Icons.Outlined.Schedule, AgapStatus.warning)
 
+        ReportDelivery.REFUSED_BY_SERVER ->
+            Triple("Dispatch has not received your report", Icons.Outlined.Schedule, AgapStatus.warning)
+
         ReportDelivery.LOCAL_TEST ->
             Triple("Test report saved on this phone", Icons.Outlined.PhoneAndroid, AgapStatus.info)
 
@@ -51,7 +54,7 @@ internal fun ReportStatusScreen(result: SubmitReportResult?, pendingMessage: Str
     }
     val detail = when (result?.delivery) {
         ReportDelivery.RECEIVED_BY_DISPATCH -> "Your report is available to the emergency response team. This confirms delivery, not that help is on the way."
-        ReportDelivery.QUEUED_FOR_RELAY -> "Your report is saved on this phone. ${result.message}"
+        ReportDelivery.QUEUED_FOR_RELAY, ReportDelivery.REFUSED_BY_SERVER -> "Your report is saved on this phone. ${result.message}"
         ReportDelivery.LOCAL_TEST -> "This report stayed on your phone in the offline test app."
         null -> pendingMessage ?: "AGAP will retry delivery when it can connect."
     }

@@ -187,6 +187,21 @@ test('Android reports, BLE retries and incremental sync respect account ownershi
   const events = [{ packet_hash: packet.packet_hash, packet_type: 'SOS', event_type: 'RELAYED', recorded_at: packet.timestamp }];
   assert.equal((await expectJson(await api(responder.token, '/mesh/events/batch', 'POST', { events }), 200)).recorded, 1);
   assert.equal((await expectJson(await api(responder.token, '/mesh/events/batch', 'POST', { events }), 200)).recorded, 0);
+  // A phone's history also holds types the database does not store. They must not hold up the others.
+  const history = ['STATUS:6', 'ACK', 'ANNOUNCEMENT', 'INCIDENT_REPORT', 'STATUS', 'SOS'].map((packet_type) => (
+    { packet_hash: packet.packet_hash, packet_type, event_type: 'RECEIVED', recorded_at: packet.timestamp }));
+  assert.equal((await expectJson(await api(responder.token, '/mesh/events/batch', 'POST', { events: history }), 200)).recorded, 3);
+  assert.deepEqual(sqlite.prepare(`SELECT p.packet_type FROM mesh_delivery_events e JOIN mesh_packets p ON p.id = e.packet_id
+    WHERE e.event_type = 'RECEIVED' ORDER BY e.id`).all().map((row) => row.packet_type), ['ACK', 'STATUS', 'SOS']);
+  // The same goes for an event with a value that cannot be right.
+  const good = { ...events[0], event_type: 'UPLINKED' };
+  const damaged = [{ latitude: 200 }, { longitude: -200 }, { latitude: '13' }, { recorded_at: 'yesterday' },
+    { packet_hash: 'not an ID' }, { packet_hash: undefined }].map((values) => ({ ...good, ...values }));
+  assert.equal((await expectJson(await api(responder.token, '/mesh/events/batch', 'POST',
+    { events: [good, ...damaged, null, { ...good, event_type: 'TARGET_REACHED' }] }), 200)).recorded, 2);
+  for (const batch of [undefined, 'none', Array(201).fill(good)]) {
+    assert.equal((await api(responder.token, '/mesh/events/batch', 'POST', { events: batch })).status, 400);
+  }
   const upload = () => api(responder.token, '/telemetry/uplink', 'POST', packet);
   assert.equal((await expectJson(await upload(), 200)).deduplicated, false);
   assert.equal((await expectJson(await upload(), 200)).deduplicated, true);
@@ -214,4 +229,119 @@ test('Android reports, BLE retries and incremental sync respect account ownershi
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM incidents').get().count, 1);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM notifications WHERE type = ?').get('NEW_INCIDENT').count, 1);
   assert.equal(sqlite.prepare('SELECT incident_id FROM mesh_packets WHERE packet_uuid = ?').get(packet.packet_uuid).incident_id, incidentId);
+});
+
+test('a relayed SOS is kept when one of its values cannot be right', async (t) => {
+  const { call } = fixture(t);
+  const { token } = await expectJson(await call(`${endpoint}/auth/login`, { method: 'POST', body: credentials }), 200);
+  const upload = (id, values) => call(`${endpoint}/telemetry/uplink`, { method: 'POST', token, body: {
+    packet_uuid: id, packet_hash: id, target_id: { raw: `BLE-BLE-BLE-BLE::${id}` }, incident_type: 'MEDICAL', channel: 'BLE_MESH',
+    latitude: 13.14, longitude: 123.74, gps_accuracy: 5, sender_device_id: 'device-a', ...values,
+  } });
+  const relay = async (id, values) => (await expectJson(await upload(id, values), 200)).incident;
+  const position = async (...packet) => {
+    const { latitude, longitude, gps_accuracy } = await relay(...packet);
+    return [latitude, longitude, gps_accuracy];
+  };
+
+  assert.deepEqual(await position('too-far-north', { latitude: 200 }), [0, 0, 0]);
+  assert.deepEqual(await position('too-far-west', { longitude: -200 }), [0, 0, 0]);
+  assert.deepEqual(await position('no-position', { latitude: 0, longitude: 0, gps_accuracy: 0 }), [0, 0, 0]);
+  assert.deepEqual(await position('on-the-edge', { latitude: -90, longitude: 180 }), [-90, 180, 5]);
+  // PostgreSQL cannot store a NUL character. Without a device, the SOS is anonymous.
+  assert.equal((await relay('bad-device', { sender_device_id: 'DEV\u0000X' })).sender_device_id, '');
+
+  const unknown = await relay('new-type', { incident_type: 'UNKNOWN' });
+  assert.equal(unknown.incident_type, 'ACCIDENT');
+  const [received] = await expectJson(await call(`${endpoint}/incidents/${unknown.id}/status-history`, { token }), 200);
+  assert.match(received.notes, /type of emergency is not known/);
+  const notifications = await expectJson(await call(`${endpoint}/notifications`, { token }), 200);
+  assert.match(notifications.find((item) => item.incident_id === unknown.id).payload, /^New incident received\. The type of emergency is not known/);
+  assert.equal(notifications.filter((item) => item.payload === 'New medical incident received').length, 5);
+
+  // The retired type is not an SOS of its own, and a phone that is online can correct its values.
+  for (const values of [{ incident_type: 'LOCATION_UPDATE' }, { channel: 'ONLINE', latitude: 200 }, { channel: 'ONLINE', incident_type: 'UNKNOWN' }]) {
+    assert.equal((await upload('refused', values)).status, 400, JSON.stringify(values));
+  }
+});
+
+test('an SOS of an added type is listed under the type of its agency, and names the real one', async (t) => {
+  const { call } = fixture(t);
+  const api = async (token, path, method = 'GET', body, status = 200) => {
+    const response = await call(`${endpoint}${path}`, { token, method, body });
+    return status === 204 ? assert.equal(response.status, 204) : expectJson(response, status);
+  };
+  const login = async (username) => (await api(null, '/auth/login', 'POST', { ...credentials, username, device_id: `device-${username}` })).token;
+  const admin = await login('admin');
+  const { user } = await api(null, '/auth/register', 'POST', { ...credentials, username: 'citizen-a', device_id: 'device-citizen-a' }, 201);
+  await api(admin, `/admin/users/${user.id}/verify`, 'PUT');
+  const citizen = await login('citizen-a');
+  const add = (code, name, target_agency_type, values = {}) =>
+    api(admin, '/emergency-types', 'POST', { code, name, target_agency_type, ...values }, 201);
+  let count = 0;
+  const send = (emergency_type, status = 201, key = `added-${++count}`) =>
+    api(citizen, '/incident-reports', 'POST', { report_uuid: `report-${key}`, transport_token: key, emergency_type }, status);
+  const seen = async (id) => {
+    const [incident, history, notifications] = await Promise.all([api(admin, `/incidents/${id}`),
+      api(admin, `/incidents/${id}/status-history`), api(admin, '/notifications')]);
+    return { type: incident.incident_type, history: history.map((row) => [row.status, row.notes]),
+      notifications: notifications.filter((item) => item.incident_id === id).map((item) => [item.type, item.payload]).sort() };
+  };
+
+  for (const [agency, type, label] of [['POLICE', 'CRIME', 'Crime'], ['FIRE', 'FIRE', 'Fire'], ['MEDICAL', 'MEDICAL', 'Medical'],
+    ['DRRMO', 'DISASTER', 'Disaster'], ['RESCUE', 'ACCIDENT', 'Accident'], ['VOLUNTEER', 'ACCIDENT', 'Accident'], [null, 'ACCIDENT', 'Accident']]) {
+    // The web console stores the code as it was typed. The SOS button sends it in capitals.
+    const code = `Added-${agency}`;
+    await add(code, `Type of ${agency}`, agency);
+    const { report } = await send(code.toUpperCase());
+    const note = `Reported type: Type of ${agency} (listed under ${label}).`;
+    assert.equal(report.emergency_type, code);
+    assert.deepEqual(await seen(report.incident_id), { type, history: [['RECEIVED', note]],
+      notifications: [['NEW_INCIDENT', `New incident received. ${note}`]] });
+  }
+
+  // The standard types stay as they are.
+  const { report: standard } = await send('medical');
+  assert.equal(standard.emergency_type, 'MEDICAL');
+  assert.deepEqual(await seen(standard.incident_id), { type: 'MEDICAL', history: [['RECEIVED', null]],
+    notifications: [['NEW_INCIDENT', 'New medical incident received']] });
+
+  // Phones keep a type that was switched off. One that is not in the table is refused.
+  const retired = await add('retired', 'Retired', 'FIRE', { is_active: false });
+  assert.equal((await send('RETIRED')).report.emergency_type, 'retired');
+  await api(admin, `/emergency-types/${retired.id}`, 'DELETE', undefined, 204);
+  for (const type of ['RETIRED', 'UNKNOWN', ' ', 7, null]) {
+    assert.equal((await send(type, 400)).error, 'Invalid emergency_type', String(type));
+  }
+
+  // Codes that differ only in letter case are different types to the database.
+  await add('flood', 'Flooded road', 'POLICE');
+  await add('FLOOD', 'Flood rescue', 'DRRMO');
+  assert.deepEqual([(await send('flood')).report.emergency_type, (await send('FLOOD')).report.emergency_type], ['flood', 'FLOOD']);
+
+  // A relayed SOS cannot name the type. The sender's own report does, once.
+  const relay = async (key, incident_type) => (await api(admin, '/telemetry/uplink', 'POST', { packet_uuid: key, packet_hash: key,
+    target_id: { raw: `BLE-BLE-BLE-BLE::${key}` }, incident_type, channel: 'BLE_MESH', latitude: 13.14, longitude: 123.74,
+    sender_device_id: 'device-citizen-a' })).incident.id;
+  const relayed = await relay('relayed-first', 'UNKNOWN');
+  await api(admin, `/incidents/${relayed}/status`, 'PUT', { status: 'ACKNOWLEDGED' });
+  const before = await seen(relayed);
+  assert.equal(before.type, 'ACCIDENT');
+  assert.match(before.history[0][1], /type of emergency is not known/);
+  const { server_time: cursor } = await api(admin, '/sync/changes');
+  assert.equal((await send('FLOOD', 201, 'relayed-first')).report.incident_id, relayed);
+  const named = { type: 'DISASTER', history: [...before.history, ['ACKNOWLEDGED', 'Reported type: Flood rescue (listed under Disaster).']],
+    notifications: [['INCIDENT_TYPE_UPDATED', 'Reported type: Flood rescue (listed under Disaster).'], ...before.notifications] };
+  assert.deepEqual(await seen(relayed), named);
+  const { incidents: [changed] } = await api(admin, `/sync/changes?since=${encodeURIComponent(cursor)}`);
+  assert.deepEqual([changed.id, changed.incident_type], [relayed, 'DISASTER']);
+  await send('FLOOD', 201, 'relayed-first');
+  await relay('relayed-first', 'UNKNOWN');
+  assert.deepEqual(await seen(relayed), named);
+
+  // A type that the relayed SOS did name stays.
+  const known = await relay('relayed-known', 'FIRE');
+  const asFire = await seen(known);
+  await send('FLOOD', 201, 'relayed-known');
+  assert.deepEqual(await seen(known), asFire);
 });
