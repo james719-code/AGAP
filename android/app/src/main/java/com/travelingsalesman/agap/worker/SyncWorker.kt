@@ -15,6 +15,7 @@ import com.travelingsalesman.agap.data.repository.AgencyRepository
 import com.travelingsalesman.agap.data.repository.EmergencyTypeRepository
 import com.travelingsalesman.agap.data.repository.IncidentRepository
 import com.travelingsalesman.agap.data.repository.IncidentMessagingRepository
+import com.travelingsalesman.agap.data.repository.NotificationRepository
 import com.travelingsalesman.agap.data.repository.PredefinedMessageRepository
 import com.travelingsalesman.agap.data.repository.ResponderRepository
 import com.travelingsalesman.agap.data.repository.TelemetryRepository
@@ -41,6 +42,7 @@ class SyncWorker @AssistedInject constructor(
     private val predefinedMessageRepository: PredefinedMessageRepository,
     private val syncStateManager: SyncStateManager,
     private val responderRepository: ResponderRepository,
+    private val notificationRepository: NotificationRepository,
     private val serverConfigManager: ServerConfigManager,
     private val authTokenManager: AuthTokenManager,
     private val realtimeSyncCoordinator: RealtimeSyncCoordinator
@@ -108,6 +110,15 @@ class SyncWorker @AssistedInject constructor(
             // downlink has refreshed packetHash -> server incident mappings.
             val uploadedReplies = incidentMessagingRepository.flushPendingReplies()
 
+            // Broadcasts and updates about someone's SOS must also arrive while no page asks for them.
+            val now = System.currentTimeMillis()
+            if (now - lastNotificationsAtMs >= NOTIFICATIONS_INTERVAL_MS || lastNotificationsUserId != syncUserId) {
+                lastNotificationsAtMs = now
+                lastNotificationsUserId = syncUserId
+                notificationRepository.refreshAlerts()
+                notificationRepository.refreshNotifications()
+            }
+
             Timber.i(
                 "SyncWorker finished downlink pull: Incidents=${incidentResult is com.travelingsalesman.agap.core.util.Result.Success}, " +
                         "Agencies=${agencyResult is com.travelingsalesman.agap.core.util.Result.Success}, " +
@@ -128,6 +139,16 @@ class SyncWorker @AssistedInject constructor(
     companion object {
         private const val WORK_NAME = "AgapEventDrivenSyncWork"
         private const val PERIODIC_WORK_NAME = "AgapPeriodicSyncWork"
+
+        /** This worker runs every 15 seconds while the app is open. That is more often than these need. */
+        private const val NOTIFICATIONS_INTERVAL_MS = 60_000L
+
+        @Volatile
+        private var lastNotificationsAtMs = 0L
+
+        /** Someone who just signed in on this phone must not wait for the interval of the person before them. */
+        @Volatile
+        private var lastNotificationsUserId: Long? = null
 
         fun enqueueEventDrivenSync(context: Context) {
             if (com.travelingsalesman.agap.BuildConfig.OFFLINE_TEST) return

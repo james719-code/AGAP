@@ -4,6 +4,7 @@ import android.content.ContextWrapper
 import com.travelingsalesman.agap.core.notification.AdminAlertNotificationCoordinator
 import com.travelingsalesman.agap.core.notification.EmergencyNotificationCoordinator
 import com.travelingsalesman.agap.data.local.dao.PendingPacketDao
+import com.travelingsalesman.agap.data.local.entity.AdminAlertEntity
 import com.travelingsalesman.agap.data.local.entity.IncidentEntity
 import com.travelingsalesman.agap.data.local.entity.MeshDeliveryEventEntity
 import com.travelingsalesman.agap.data.local.entity.PendingPacketEntity
@@ -22,6 +23,7 @@ class BlePacketProcessorTest {
     private val incidents = mutableListOf<IncidentEntity>()
     private val history = mutableListOf<MeshDeliveryEventEntity>()
     private val relayed = mutableListOf<String>()
+    private val alerts = mutableListOf<AdminAlertEntity>()
 
     @Test
     fun `SOS from outside the world is kept and relayed without a position`() = runBlocking {
@@ -65,7 +67,29 @@ class BlePacketProcessorTest {
         assertEquals(13.15, uploads.values.single().latitude, 1e-6)
     }
 
+    @Test
+    fun `announcement of an alert that this phone already has adds no second one`() = runBlocking {
+        receive(announcement("uuid-from-the-server"))
+        assertEquals(meshTokenOf("uuid-from-the-server").toMeshHex(), alerts.single().uuid)
+        assertTrue(alerts.single().isPlaceholder)
+
+        alerts += alerts.single().copy(id = 41L, uuid = "another-from-the-server", isPlaceholder = false)
+        receive(announcement("another-from-the-server"))
+        assertEquals(2, alerts.size)
+    }
+
     private val start = System.currentTimeMillis() - 10 * 60_000L
+
+    private fun announcement(uuid: String): ByteArray = BleMeshPacketCodec.encodeEmergencyPacket(
+        packetType = BleMeshPacketType.ANNOUNCEMENT,
+        emergencyType = "ANNOUNCEMENT",
+        immediateDanger = true,
+        subjectRelation = "SELF",
+        hopCount = 0,
+        locationSource = LocationSource.UNKNOWN,
+        transportToken = meshTokenOf(uuid),
+        severityCode = 2
+    )
 
     private fun sos(type: String = "MEDICAL", latitude: Double = 13.14, minutesLater: Int = 0): ByteArray =
         BleMeshPacketCodec.encodeEmergencyPacket(
@@ -103,7 +127,13 @@ class BlePacketProcessorTest {
                 else -> error("Unexpected IncidentDao.$name")
             }
         },
-        adminAlertDao = fake { name, _ -> error("Unexpected AdminAlertDao.$name") },
+        adminAlertDao = fake { name, args ->
+            when (name) {
+                "getUuids" -> alerts.map { it.uuid }
+                "insertAlerts" -> Unit.also { alerts += (args[0] as List<*>).map { it as AdminAlertEntity } }
+                else -> error("Unexpected AdminAlertDao.$name")
+            }
+        },
         reportDao = fake { _, _ -> null },
         pendingPacketDao = fake<PendingPacketDao> { name, args ->
             when (name) {

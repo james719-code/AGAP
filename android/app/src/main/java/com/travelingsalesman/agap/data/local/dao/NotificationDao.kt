@@ -24,6 +24,12 @@ interface NotificationDao {
     @Query("UPDATE notifications SET isRead = 1 WHERE id = :id")
     suspend fun markAsRead(id: Long)
 
+    @Query("SELECT id FROM notifications WHERE isRead = 1")
+    suspend fun getReadIds(): List<Long>
+
+    @Query("UPDATE notifications SET isRead = 1")
+    suspend fun markAllAsRead()
+
     @Query("DELETE FROM notifications")
     suspend fun clearAll()
 }

@@ -32,4 +32,8 @@ data class AdminAlertEntity(
      * that hasn't been synced with the full body from the server yet.
      */
     val isPlaceholder: Boolean = false
-)
+) {
+    /** Command stopped it, or its time is over. */
+    fun hasEnded(now: Long = System.currentTimeMillis()): Boolean =
+        !isActive || (expiresAt != null && expiresAt <= now)
+}

@@ -77,6 +77,18 @@ fun SentMessagesScreen(
         }
     }
 
+    var question by remember { mutableStateOf<ConfirmationRequest?>(null) }
+    question?.let { asked ->
+        ConfirmationDialog(
+            request = asked,
+            onDismiss = { question = null },
+            onConfirm = {
+                question = null
+                asked.onConfirm()
+            }
+        )
+    }
+
     val bgColor = MaterialTheme.colorScheme.background
     val cardBg = MaterialTheme.colorScheme.surface
     val borderCol = MaterialTheme.colorScheme.surfaceVariant
@@ -102,7 +114,7 @@ fun SentMessagesScreen(
     ) { innerPadding ->
         PullToRefreshBox(
             isRefreshing = uiState.isRefreshing,
-            onRefresh = { viewModel.refresh() },
+            onRefresh = viewModel::refresh,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
@@ -121,7 +133,8 @@ fun SentMessagesScreen(
                     )
                     OutlinedButton(
                         onClick = onNavigateToNotifications,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = AgapSpacing.md)
+                        modifier = Modifier.fillMaxWidth().padding(bottom = AgapSpacing.md),
+                        colors = AgapButtonColors.outlined
                     ) { Text("See my SOS and reports") }
                 }
 
@@ -145,7 +158,7 @@ fun SentMessagesScreen(
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Outlined.Send,
                                         contentDescription = null,
-                                        tint = RedPrimary,
+                                        tint = AgapStatus.action,
                                         modifier = Modifier.padding(end = AgapSpacing.xs)
                                     )
                                     Text(
@@ -162,9 +175,9 @@ fun SentMessagesScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceEvenly
                             ) {
-                                MetricItem("My SOS", "${uiState.mySosHistory.size}", RedPrimary, subTextColor)
-                                MetricItem("Queue", "${uiState.meshQueue.size}", AmberWarning, subTextColor)
-                                MetricItem("Relayed", "${uiState.relayedEvents.size}", GreenOnline, subTextColor)
+                                MetricItem("My SOS", "${uiState.mySosHistory.size}", AgapStatus.action, subTextColor)
+                                MetricItem("Queue", "${uiState.meshQueue.size + uiState.waitingUploads.size}", AgapStatus.warning, subTextColor)
+                                MetricItem("Relayed", "${uiState.relayedEvents.size}", AgapStatus.success, subTextColor)
                             }
                         }
                     }
@@ -177,11 +190,11 @@ fun SentMessagesScreen(
                     PrimaryTabRow(
                         selectedTabIndex = selectedTab.ordinal,
                         containerColor = bgColor,
-                        contentColor = RedPrimary,
+                        contentColor = AgapStatus.action,
                         indicator = {
                             TabRowDefaults.PrimaryIndicator(
                                 modifier = Modifier.tabIndicatorOffset(selectedTab.ordinal),
-                                color = RedPrimary
+                                color = AgapStatus.action
                             )
                         },
                         divider = { HorizontalDivider(color = borderCol.copy(alpha = 0.5f)) }
@@ -192,12 +205,14 @@ fun SentMessagesScreen(
                                 selected = isSelected,
                                 onClick = { selectedTab = tab },
                                 text = {
-                                    Text(
-                                        text = tab.title,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) RedPrimary else subTextColor
-                                    )
+                                    LimitTextSize(1.3f) {
+                                        Text(
+                                            text = tab.title,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) AgapStatus.action else subTextColor
+                                        )
+                                    }
                                 }
                             )
                         }
@@ -249,7 +264,10 @@ fun SentMessagesScreen(
                                                 announcement = item,
                                                 textColor = textColor,
                                                 subTextColor = subTextColor,
-                                                onClick = { selectedAnnouncement = item }
+                                                onClick = {
+                                                    selectedAnnouncement = item
+                                                    viewModel.markAsRead(item.id)
+                                                }
                                             )
                                         }
                                         is AdminAlertEntity -> {
@@ -276,7 +294,7 @@ fun SentMessagesScreen(
                         }
                     }
                     selectedTab == SentTab.MY_SOS -> {
-                        if (uiState.mySosHistory.isEmpty() && uiState.sentPackets.isEmpty()) {
+                        if (uiState.mySosHistory.isEmpty()) {
                             EmptyStatePlaceholder(
                                 message = "No emergency SOS alerts in your local history.",
                                 textColor = textColor,
@@ -310,25 +328,14 @@ fun SentMessagesScreen(
                                             }
                                     )
                                 }
-                                items(uiState.sentPackets, key = { "sent_pkt_${it.packetHash}" }) { packet ->
-                                    PendingPacketCard(
-                                        packet = packet,
-                                        cardBg = cardBg,
-                                        borderCol = borderCol,
-                                        textColor = textColor,
-                                        subTextColor = subTextColor,
-                                        onRelay = { viewModel.retryViaMesh(packet) },
-                                        onDelete = { viewModel.deletePendingPacket(packet.packetHash) }
-                                    )
-                                }
                                 item { Spacer(modifier = Modifier.height(AgapSpacing.lg + BottomBarRise)) }
                             }
                         }
                     }
                     selectedTab == SentTab.QUEUE -> {
-                        if (uiState.meshQueue.isEmpty()) {
+                        if (uiState.meshQueue.isEmpty() && uiState.waitingUploads.isEmpty()) {
                             EmptyStatePlaceholder(
-                                message = "No BLE mesh messages waiting for peer delivery.",
+                                message = "Nothing is waiting to be sent.",
                                 textColor = textColor,
                                 subTextColor = subTextColor
                             )
@@ -347,12 +354,25 @@ fun SentMessagesScreen(
                                         onRelayNow = { viewModel.retryMeshQueueNow(queued.queueId) }
                                     )
                                 }
+                                items(uiState.waitingUploads, key = { "upload_${it.packetHash}" }) { packet ->
+                                    PendingPacketCard(
+                                        packet = packet,
+                                        cardBg = cardBg,
+                                        borderCol = borderCol,
+                                        textColor = textColor,
+                                        subTextColor = subTextColor,
+                                        onRelay = { viewModel.retryViaMesh(packet) },
+                                        onDelete = {
+                                            question = deleteWaitingSosQuestion { viewModel.deletePendingPacket(packet.packetHash) }
+                                        }
+                                    )
+                                }
                                 item { Spacer(modifier = Modifier.height(AgapSpacing.lg + BottomBarRise)) }
                             }
                         }
                     }
                     selectedTab == SentTab.RELAYED -> {
-                        if (uiState.relayedEvents.isEmpty() && uiState.relayedPackets.isEmpty()) {
+                        if (uiState.relayedEvents.isEmpty()) {
                             EmptyStatePlaceholder(
                                 message = "No mesh packets relayed by this device.",
                                 textColor = textColor,
@@ -372,18 +392,6 @@ fun SentMessagesScreen(
                                         subTextColor = subTextColor
                                     )
                                 }
-                                items(uiState.relayedPackets, key = { "relayed_pkt_${it.packetHash}" }) { packet ->
-                                    PendingPacketCard(
-                                        packet = packet,
-                                        cardBg = cardBg,
-                                        borderCol = borderCol,
-                                        textColor = textColor,
-                                        subTextColor = subTextColor,
-                                        deliveredToPeer = true,
-                                        onRelay = {},
-                                        onDelete = { viewModel.deletePendingPacket(packet.packetHash) }
-                                    )
-                                }
                                 item { Spacer(modifier = Modifier.height(AgapSpacing.lg + BottomBarRise)) }
                             }
                         }
@@ -398,7 +406,7 @@ fun SentMessagesScreen(
         AlertDialog(
             onDismissRequest = { selectedAnnouncement = null },
             confirmButton = {
-                TextButton(onClick = { selectedAnnouncement = null }) {
+                TextButton(onClick = { selectedAnnouncement = null }, colors = AgapButtonColors.text) {
                     Text("CLOSE")
                 }
             },
@@ -427,14 +435,15 @@ fun SentMessagesScreen(
             onDismissRequest = { selectedAlert = null },
             confirmButton = {
                 TextButton(onClick = { selectedAlert = null }) {
-                    Text("CLOSE", color = RedPrimary, fontWeight = FontWeight.Bold)
+                    Text("CLOSE", color = AgapStatus.action, fontWeight = FontWeight.Bold)
                 }
             },
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val severityColor = when (alert.severity.uppercase()) {
-                        "EMERGENCY", "CRITICAL" -> RedPrimary
-                        "WARNING" -> AmberWarning
+                    val severityColor = when {
+                        alert.hasEnded() -> subTextColor
+                        alert.severity.uppercase() in setOf("EMERGENCY", "CRITICAL") -> RedPrimary
+                        alert.severity.equals("WARNING", ignoreCase = true) -> AmberWarning
                         else -> BlueMedical
                     }
                     Box(
@@ -449,6 +458,15 @@ fun SentMessagesScreen(
             },
             text = {
                 Column {
+                    if (alert.hasEnded()) {
+                        Text(
+                            "This alert has ended.",
+                            modifier = Modifier.padding(bottom = AgapSpacing.sm),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = subTextColor
+                        )
+                    }
                     Text(alert.body, style = MaterialTheme.typography.bodyLarge)
                     Spacer(Modifier.height(AgapSpacing.lg))
                     HorizontalDivider(color = borderCol.copy(alpha = 0.5f))
@@ -493,7 +511,9 @@ private fun MeshQueueCard(
     val decoded = remember(packet.payloadBytesHex) {
         BleMeshPacketCodec.decode(packet.payloadBytesHex.hexToBytesOrNull())
     }
-    val emergencyLabel = decoded?.emergencyType?.takeIf { it.isNotBlank() } ?: packet.packetType
+    // Replies and status updates have no emergency type.
+    val emergencyLabel = decoded?.emergencyType?.takeIf { it.isNotBlank() && it != "UNKNOWN" }
+        ?: packet.packetType.substringBefore(':')
     val created = remember(packet.createdAtMs) {
         SimpleDateFormat("HH:mm:ss - MMM dd, yyyy", Locale.getDefault()).format(Date(packet.createdAtMs))
     }
@@ -516,13 +536,13 @@ private fun MeshQueueCard(
             ) {
                 Text(
                     text = emergencyLabel.uppercase(),
-                    color = RedPrimary,
+                    color = AgapStatus.action,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = if (packet.isOriginLocal) "MY LOCAL SOS QUEUE" else "PEER MESH RELAY QUEUE",
-                    color = if (packet.isOriginLocal) RedPrimary else BlueMedical,
+                    color = if (packet.isOriginLocal) AgapStatus.action else AgapStatus.info,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -549,15 +569,16 @@ private fun MeshQueueCard(
             OutlinedButton(
                 onClick = onRelayNow,
                 shape = AgapShape.xs,
-                modifier = Modifier.height(30.dp)
+                modifier = Modifier.heightIn(min = 30.dp),
+                colors = AgapButtonColors.outlined
             ) {
                 Icon(
                     imageVector = Icons.Outlined.BluetoothSearching,
                     contentDescription = null,
-                    tint = RedPrimary,
+                    tint = AgapStatus.action,
                     modifier = Modifier.width(12.dp).padding(end = AgapSpacing.xs)
                 )
-                Text("RETRY GATT RELAY", style = MaterialTheme.typography.labelSmall, color = RedPrimary)
+                Text("RETRY GATT RELAY", style = MaterialTheme.typography.labelSmall, color = AgapStatus.action)
             }
         }
     }
@@ -592,12 +613,12 @@ private fun RelayedEventCard(
                     Icon(
                         imageVector = Icons.Outlined.CheckCircle,
                         contentDescription = "Success",
-                        tint = GreenOnline,
+                        tint = AgapStatus.success,
                         modifier = Modifier.size(16.dp).padding(end = AgapSpacing.xs)
                     )
                     Text(
                         text = "SUCCESSFUL RELAY",
-                        color = GreenOnline,
+                        color = AgapStatus.success,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -605,7 +626,7 @@ private fun RelayedEventCard(
 
                 Text(
                     text = event.packetType.uppercase(),
-                    color = BlueMedical,
+                    color = AgapStatus.info,
                     style = MaterialTheme.typography.labelSmall
                 )
             }
@@ -650,7 +671,6 @@ private fun PendingPacketCard(
     borderCol: Color,
     textColor: Color,
     subTextColor: Color,
-    deliveredToPeer: Boolean = false,
     onRelay: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -667,7 +687,7 @@ private fun PendingPacketCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val badgeColor = EmergencyType.fromCode(packet.emergencyType).color
+                val badgeColor = textColorForAccent(EmergencyType.fromCode(packet.emergencyType).color)
                 Text(
                     text = packet.emergencyType.uppercase(),
                     color = badgeColor,
@@ -676,12 +696,8 @@ private fun PendingPacketCard(
                 )
 
                 Text(
-                    text = when {
-                        deliveredToPeer -> "DELIVERED TO PEER"
-                        packet.hopCount > 0 -> "GATT RELAY (Hop ${packet.hopCount})"
-                        else -> "QUEUED FOR DELIVERY"
-                    },
-                    color = if (deliveredToPeer) GreenOnline else BlueMedical,
+                    text = if (packet.hopCount > 0) "GATT RELAY (Hop ${packet.hopCount})" else "QUEUED FOR DELIVERY",
+                    color = AgapStatus.info,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -715,42 +731,27 @@ private fun PendingPacketCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (!deliveredToPeer) {
-                    OutlinedButton(
-                        onClick = onRelay,
-                        shape = AgapShape.xs,
-                        modifier = Modifier.height(30.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.BluetoothSearching,
-                            contentDescription = null,
-                            tint = RedPrimary,
-                            modifier = Modifier.width(12.dp).padding(end = AgapSpacing.xs)
-                        )
-                        Text("RETRY GATT RELAY", style = MaterialTheme.typography.labelSmall, color = RedPrimary)
-                    }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Outlined.CheckCircle,
-                            contentDescription = null,
-                            tint = GreenOnline,
-                            modifier = Modifier.size(14.dp).padding(end = AgapSpacing.xs)
-                        )
-                        Text(
-                            text = "Peer ACK confirmed",
-                            color = GreenOnline,
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    }
+                OutlinedButton(
+                    onClick = onRelay,
+                    shape = AgapShape.xs,
+                    modifier = Modifier.weight(1f, fill = false).heightIn(min = 30.dp),
+                    colors = AgapButtonColors.outlined
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.BluetoothSearching,
+                        contentDescription = null,
+                        tint = AgapStatus.action,
+                        modifier = Modifier.width(12.dp).padding(end = AgapSpacing.xs)
+                    )
+                    Text("RETRY GATT RELAY", style = MaterialTheme.typography.labelSmall, color = AgapStatus.action)
                 }
 
-                IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
+                IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Outlined.Delete,
                         contentDescription = "Delete",
                         tint = subTextColor,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }

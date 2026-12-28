@@ -1,5 +1,6 @@
 package com.travelingsalesman.agap.data.remote.dto
 
+import java.util.Locale
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -24,9 +25,8 @@ data class NotificationDto(
         get() = apiTitle.cleanOrNull() ?: defaultTitle(type)
 
     val message: String
-        get() = apiMessage.cleanOrNull()
-            ?: payload.cleanOrNull()
-            ?: "Operational update"
+        get() = (apiMessage.cleanOrNull() ?: payload.cleanOrNull() ?: "Operational update")
+            .replace(STATUS_CODE) { it.value.replace('_', ' ').lowercase(Locale.ROOT) }
 
     /** The notification screen navigates by incident ID when one is available. */
     val referenceId: String?
@@ -41,9 +41,14 @@ data class NotificationDto(
         "UNIT_DISPATCHED" -> "Responder dispatched"
         "STATUS_CHANGE", "INCIDENT_STATUS_UPDATE", "INCIDENT_STATUS_UPDATED" -> "Incident status updated"
         "MESSAGE", "MESSAGE_RECEIVED" -> "New operational message"
+        "NEW_INCIDENT" -> "New incident"
+        "INCIDENT_TYPE_UPDATED" -> "Incident type updated"
         else -> "AGAP update"
     }
 }
+
+/** The code at the end of "Incident status changed to EN_ROUTE", which people read as "en route". */
+private val STATUS_CODE = Regex("(?<=changed to )[A-Z_]+$")
 
 private fun String?.cleanOrNull(): String? =
     this?.trim()?.takeIf { it.isNotEmpty() }

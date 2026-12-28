@@ -74,6 +74,18 @@ fun NotificationsScreen(
         }
     }
 
+    var question by remember { mutableStateOf<ConfirmationRequest?>(null) }
+    question?.let { asked ->
+        ConfirmationDialog(
+            request = asked,
+            onDismiss = { question = null },
+            onConfirm = {
+                question = null
+                asked.onConfirm()
+            }
+        )
+    }
+
     val bgColor = MaterialTheme.colorScheme.background
     val cardBg = MaterialTheme.colorScheme.surface
     val borderCol = MaterialTheme.colorScheme.surfaceVariant
@@ -89,8 +101,10 @@ fun NotificationsScreen(
                 notificationCount = uiState.notifications.count { !it.isRead },
                 pendingPacketCount = uiState.pendingPackets.size,
                 actions = {
-                    IconButton(onClick = viewModel::clearAll) {
-                        Icon(Icons.Outlined.DeleteSweep, contentDescription = "Clear all notifications")
+                    val hasUnread = uiState.notifications.any { !it.isRead } ||
+                        (!isCitizen && uiState.adminAlerts.any { !it.isRead && !it.hasEnded() })
+                    if (hasUnread) IconButton(onClick = viewModel::markAllAsRead) {
+                        Icon(Icons.Outlined.DoneAll, contentDescription = "Mark all as read")
                     }
                 }
             )
@@ -99,7 +113,7 @@ fun NotificationsScreen(
         containerColor = bgColor
     ) { innerPadding ->
         PullToRefreshBox(
-            isRefreshing = uiState.isLoading,
+            isRefreshing = uiState.isRefreshing,
             onRefresh = viewModel::refresh,
             modifier = Modifier
                 .fillMaxSize()
@@ -135,7 +149,7 @@ fun NotificationsScreen(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.Send,
                                     contentDescription = null,
-                                    tint = RedPrimary,
+                                    tint = AgapStatus.action,
                                     modifier = Modifier.padding(end = AgapSpacing.xs)
                                 )
                                 Text(
@@ -156,11 +170,11 @@ fun NotificationsScreen(
                             horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
                             if (!isCitizen) {
-                                MetricItem("Unread", "${uiState.notifications.count { !it.isRead }}", RedPrimary, subTextColor)
+                                MetricItem("Unread", "${uiState.notifications.count { !it.isRead }}", AgapStatus.action, subTextColor)
                             }
-                            MetricItem("Queued", "$totalQueued", AmberWarning, subTextColor)
-                            MetricItem("My SOS", "${uiState.mySosHistory.size}", RedPrimary, subTextColor)
-                            MetricItem("Relayed", "$totalRelayed", BlueMedical, subTextColor)
+                            MetricItem("Queued", "$totalQueued", AgapStatus.warning, subTextColor)
+                            MetricItem("My SOS", "${uiState.mySosHistory.size}", AgapStatus.action, subTextColor)
+                            MetricItem("Relayed", "$totalRelayed", AgapStatus.info, subTextColor)
                         }
                     }
                 }
@@ -171,21 +185,24 @@ fun NotificationsScreen(
                 PrimaryTabRow(
                     selectedTabIndex = tabs.indexOf(selectedTab),
                     containerColor = bgColor,
-                    contentColor = RedPrimary,
+                    contentColor = AgapStatus.action,
                     indicator = {
                         TabRowDefaults.PrimaryIndicator(
                             modifier = Modifier.tabIndicatorOffset(tabs.indexOf(selectedTab)),
-                            color = RedPrimary
+                            color = AgapStatus.action
                         )
                     },
                     divider = { HorizontalDivider(color = borderCol.copy(alpha = 0.5f)) }
                 ) {
                     tabs.forEach { tab ->
                         val isSelected = selectedTab == tab
+                        // The text slot has 16 dp of padding on both sides, so "RELAYED" broke in two.
                         Tab(
                             selected = isSelected,
                             onClick = { selectedTab = tab },
-                            text = {
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            LimitTextSize(1.3f) {
                                 Text(
                                     text = when (tab) {
                                         NotificationTab.NOTIFICATIONS -> "ALERTS"
@@ -194,10 +211,12 @@ fun NotificationsScreen(
                                         NotificationTab.RELAYED -> "RELAYED"
                                     },
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = if (isSelected) RedPrimary else subTextColor
+                                    color = if (isSelected) AgapStatus.action else subTextColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                        )
+                        }
                     }
                 }
 
@@ -228,9 +247,9 @@ fun NotificationsScreen(
                                 if (uiState.adminAlerts.isNotEmpty()) {
                                     item {
                                         Text(
-                                            text = "Official broadcasts",
+                                            text = "OFFICIAL BROADCASTS",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = RedPrimary,
+                                            color = AgapStatus.action,
                                             letterSpacing = 1.sp,
                                             modifier = Modifier.padding(top = AgapSpacing.md, bottom = AgapSpacing.xs)
                                         )
@@ -251,7 +270,7 @@ fun NotificationsScreen(
                                         Text(
                                             text = "NOTIFICATIONS & UPDATES",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = RedPrimary,
+                                            color = AgapStatus.action,
                                             letterSpacing = 1.sp,
                                             modifier = Modifier.padding(top = AgapSpacing.md, bottom = AgapSpacing.xs)
                                         )
@@ -307,15 +326,16 @@ fun NotificationsScreen(
                                         ) {
                                             Text(
                                                 "ACTIVE GATT MESH QUEUE",
+                                                modifier = Modifier.weight(1f),
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = AmberWarning
+                                                color = AgapStatus.warning
                                             )
-                                            Text(
-                                                "CLEAR QUEUE",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = RedPrimary,
-                                                modifier = Modifier.clickable { viewModel.clearMeshQueue() }
-                                            )
+                                            TextButton(
+                                                onClick = { question = deleteAllWaitingQuestion(viewModel::clearMeshQueue) },
+                                                colors = AgapButtonColors.text
+                                            ) {
+                                                Text("CLEAR QUEUE", style = MaterialTheme.typography.labelSmall)
+                                            }
                                         }
                                     }
 
@@ -327,7 +347,11 @@ fun NotificationsScreen(
                                             textColor = textColor,
                                             subTextColor = subTextColor,
                                             onRelayNow = { viewModel.retryMeshQueueNow(queued.queueId) },
-                                            onDelete = { viewModel.deleteMeshQueueItem(queued.queueId) }
+                                            onDelete = {
+                                                question = deleteQueuedAlertQuestion(queued.isOriginLocal) {
+                                                    viewModel.deleteMeshQueueItem(queued.queueId)
+                                                }
+                                            }
                                         )
                                     }
                                 }
@@ -337,7 +361,7 @@ fun NotificationsScreen(
                                         Text(
                                             "PENDING OUTBOUND PACKETS",
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = BlueMedical,
+                                            color = AgapStatus.info,
                                             modifier = Modifier.padding(
                                                 top = AgapSpacing.md,
                                                 bottom = AgapSpacing.xs
@@ -353,7 +377,9 @@ fun NotificationsScreen(
                                             textColor = textColor,
                                             subTextColor = subTextColor,
                                             onRelay = { viewModel.retryViaMesh(packet) },
-                                            onDelete = { viewModel.deletePendingPacket(packet.packetHash) }
+                                            onDelete = {
+                                                question = deleteWaitingSosQuestion { viewModel.deletePendingPacket(packet.packetHash) }
+                                            }
                                         )
                                     }
                                 }
@@ -361,7 +387,9 @@ fun NotificationsScreen(
                         }
                     }
                     NotificationTab.SENT -> {
-                        if (uiState.mySosHistory.isEmpty() && uiState.sentPackets.isEmpty()) {
+                        // The bell counts these, and a citizen has no other list of them.
+                        val newUpdates = if (isCitizen) uiState.notifications.filter { !it.isRead } else emptyList()
+                        if (uiState.mySosHistory.isEmpty() && newUpdates.isEmpty()) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -380,6 +408,26 @@ fun NotificationsScreen(
                                 contentPadding = PaddingValues(bottom = AgapSpacing.lg),
                                 verticalArrangement = Arrangement.spacedBy(AgapSpacing.md)
                             ) {
+                                if (newUpdates.isNotEmpty()) {
+                                    item {
+                                        Text(
+                                            text = "NEW UPDATES",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = AgapStatus.action,
+                                            letterSpacing = 1.sp,
+                                            modifier = Modifier.padding(top = AgapSpacing.xs)
+                                        )
+                                    }
+                                    items(newUpdates, key = { "update_${it.id}" }) { notification ->
+                                        NotificationCard(
+                                            notification = notification,
+                                            onClick = {
+                                                viewModel.markAsRead(notification.id)
+                                                notification.referenceId?.let(onNavigateToIncident)
+                                            }
+                                        )
+                                    }
+                                }
                                 items(uiState.mySosHistory, key = { "sos_${it.reportUuid}" }) { report ->
                                     LocalSosCard(
                                         report = report,
@@ -394,19 +442,6 @@ fun NotificationsScreen(
                                             { onNavigateToIncident(id.toString()) }
                                         }
                                     )
-                                }
-                                if (!isCitizen) {
-                                    items(uiState.sentPackets, key = { "sent_${it.packetHash}" }) { packet ->
-                                        PendingPacketCard(
-                                            packet = packet,
-                                            cardBg = cardBg,
-                                            borderCol = borderCol,
-                                            textColor = textColor,
-                                            subTextColor = subTextColor,
-                                            onRelay = { viewModel.retryViaMesh(packet) },
-                                            onDelete = { viewModel.deletePendingPacket(packet.packetHash) }
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -441,7 +476,9 @@ fun NotificationsScreen(
                                             subTextColor = subTextColor,
                                             deliveredToPeer = true,
                                             onRelay = {},
-                                            onDelete = { viewModel.deletePendingPacket(packet.packetHash) }
+                                            onDelete = {
+                                                question = deleteWaitingSosQuestion { viewModel.deletePendingPacket(packet.packetHash) }
+                                            }
                                         )
                                     }
                                 }
@@ -451,7 +488,7 @@ fun NotificationsScreen(
                                         Text(
                                             "RECENTLY RELAYED PACKET HASHES",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = GreenOnline,
+                                            color = AgapStatus.success,
                                             modifier = Modifier.padding(
                                                 top = AgapSpacing.md,
                                                 bottom = AgapSpacing.xs
@@ -487,7 +524,7 @@ private fun RelayedPacketItem(hash: String) {
             ),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Outlined.CheckCircle, null, tint = GreenOnline, modifier = Modifier.size(16.dp))
+            Icon(Icons.Outlined.CheckCircle, null, tint = AgapStatus.success, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(AgapSpacing.md))
             Text(
                 text = "Packet #$hash",
@@ -513,7 +550,9 @@ private fun MeshQueueCard(
     val decoded = remember(packet.payloadBytesHex) {
         BleMeshPacketCodec.decode(packet.payloadBytesHex.hexToBytesOrNull())
     }
-    val emergencyLabel = decoded?.emergencyType?.takeIf { it.isNotBlank() } ?: packet.packetType
+    // Replies and status updates have no emergency type.
+    val emergencyLabel = decoded?.emergencyType?.takeIf { it.isNotBlank() && it != "UNKNOWN" }
+        ?: packet.packetType.substringBefore(':')
     val created = remember(packet.createdAtMs) {
         SimpleDateFormat("HH:mm:ss - MMM dd, yyyy", Locale.getDefault()).format(Date(packet.createdAtMs))
     }
@@ -534,7 +573,7 @@ private fun MeshQueueCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val badgeColor = EmergencyType.fromCode(emergencyLabel).color
+                val badgeColor = textColorForAccent(EmergencyType.fromCode(emergencyLabel).color)
                 Text(
                     text = emergencyLabel.uppercase(),
                     color = badgeColor,
@@ -542,7 +581,7 @@ private fun MeshQueueCard(
                 )
                 Text(
                     text = if (packet.isOriginLocal) "LOCAL BLE QUEUE" else "MESH RELAY QUEUE",
-                    color = BlueMedical,
+                    color = AgapStatus.info,
                     style = MaterialTheme.typography.labelSmall
                 )
             }
@@ -573,23 +612,24 @@ private fun MeshQueueCard(
                 OutlinedButton(
                     onClick = onRelayNow,
                     shape = AgapShape.xs,
-                    modifier = Modifier.height(30.dp)
+                    modifier = Modifier.weight(1f, fill = false).heightIn(min = 30.dp),
+                    colors = AgapButtonColors.outlined
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.BluetoothSearching,
                         contentDescription = null,
-                        tint = RedPrimary,
+                        tint = AgapStatus.action,
                         modifier = Modifier.width(12.dp).padding(end = AgapSpacing.xs)
                     )
-                    Text("RETRY GATT RELAY", style = MaterialTheme.typography.labelSmall, color = RedPrimary)
+                    Text("RETRY GATT RELAY", style = MaterialTheme.typography.labelSmall, color = AgapStatus.action)
                 }
 
-                IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
+                IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Outlined.Delete,
                         contentDescription = "Delete queue item",
                         tint = subTextColor,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -628,7 +668,7 @@ private fun PendingPacketCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val badgeColor = EmergencyType.fromCode(packet.emergencyType).color
+                val badgeColor = textColorForAccent(EmergencyType.fromCode(packet.emergencyType).color)
                 Text(
                     text = packet.emergencyType.uppercase(),
                     color = badgeColor,
@@ -641,7 +681,7 @@ private fun PendingPacketCard(
                         packet.hopCount > 0 -> "GATT RELAY (Hop ${packet.hopCount})"
                         else -> "QUEUED FOR DELIVERY"
                     },
-                    color = if (deliveredToPeer) GreenOnline else BlueMedical,
+                    color = if (deliveredToPeer) AgapStatus.success else AgapStatus.info,
                     style = MaterialTheme.typography.labelSmall
                 )
             }
@@ -678,30 +718,31 @@ private fun PendingPacketCard(
                     OutlinedButton(
                         onClick = onRelay,
                         shape = AgapShape.xs,
-                        modifier = Modifier.height(30.dp)
+                        modifier = Modifier.weight(1f, fill = false).heightIn(min = 30.dp),
+                        colors = AgapButtonColors.outlined
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.BluetoothSearching,
                             contentDescription = null,
-                            tint = RedPrimary,
+                            tint = AgapStatus.action,
                             modifier = Modifier.width(12.dp).padding(end = AgapSpacing.xs)
                         )
-                        Text("RETRY GATT RELAY", style = MaterialTheme.typography.labelSmall, color = RedPrimary)
+                        Text("RETRY GATT RELAY", style = MaterialTheme.typography.labelSmall, color = AgapStatus.action)
                     }
                 } else {
                     Text(
                         text = "Peer ACK confirmed",
-                        color = GreenOnline,
+                        color = AgapStatus.success,
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
 
-                IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
+                IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Outlined.Delete,
                         contentDescription = "Delete",
                         tint = subTextColor,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -720,7 +761,7 @@ private fun NotificationCard(
         "ALERT" -> Icons.Outlined.Warning
         else -> Icons.Outlined.Notifications
     }
-    val color = if (notification.isRead) MaterialTheme.colorScheme.onSurfaceVariant else RedPrimary
+    val color = if (notification.isRead) MaterialTheme.colorScheme.onSurfaceVariant else AgapStatus.action
 
     Card(
         modifier = Modifier
@@ -767,7 +808,7 @@ private fun NotificationCard(
                 Text(
                     text = timeStr,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 

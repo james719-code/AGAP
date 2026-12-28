@@ -40,6 +40,15 @@ class NotificationDtoCompatibilityTest {
     }
 
     @Test
+    fun statusCodesInTheText_areReadable() {
+        fun text(payload: String) = NotificationDto(id = 1L, userId = 2L, payload = payload).message
+
+        assertEquals("Incident status changed to en route", text("Incident status changed to EN_ROUTE"))
+        assertEquals("Incident status changed to false alarm", text("Incident status changed to FALSE_ALARM"))
+        assertEquals("Unit R-12 goes to incident #72 (MEDICAL)", text("Unit R-12 goes to incident #72 (MEDICAL)"))
+    }
+
+    @Test
     fun markReadPayloadWithoutSuccessField_isStillDecodable() {
         val response = json.decodeFromString<MarkReadResponseDto>(
             """{"message":"marked as read"}"""

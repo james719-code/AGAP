@@ -1,5 +1,7 @@
 package com.travelingsalesman.agap.data.repository
 
+import com.travelingsalesman.agap.core.bluetooth.meshTokenOf
+import com.travelingsalesman.agap.core.bluetooth.toMeshHex
 import com.travelingsalesman.agap.core.notification.AdminAlertNotificationCoordinator
 import com.travelingsalesman.agap.data.local.dao.AdminAlertDao
 import com.travelingsalesman.agap.data.local.dao.NotificationDao
@@ -17,6 +19,9 @@ import java.util.Locale
 import java.util.TimeZone
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 import timber.log.Timber
 
@@ -33,64 +38,87 @@ class NotificationRepositoryImpl @Inject constructor(
     override fun getRecentNotifications(limit: Int): Flow<List<NotificationEntity>> =
         notificationDao.getRecentNotifications(limit)
 
-    override suspend fun refreshNotifications() {
-        try {
-            val response = apiService.listNotifications()
-            if (response.isSuccessful && response.body() != null) {
-                val entities = response.body()!!.map { dto ->
-                    dto.toNotificationEntity(::parseServerTime)
-                }
-                notificationDao.insertNotifications(entities)
-            }
+    override suspend fun refreshNotifications(): Boolean {
+        return try {
+            val listed = apiService.listNotifications().body() ?: return false
+            val entities = listed.map { it.toNotificationEntity(::parseServerTime) }
+            val readHere = notificationDao.getReadIds().toSet()
+            notificationDao.insertNotifications(entities.map { it.copy(isRead = it.isRead || it.id in readHere) })
+            // These were read while the server couldn't be told. Without this, they'd be unread again.
+            entities.filter { !it.isRead && it.id in readHere }.forEach { apiService.markAsRead(it.id) }
+            true
+        } catch (cancel: CancellationException) {
+            throw cancel
         } catch (_: Exception) {
-            // Network or other error
+            false
         }
     }
 
     override suspend fun markAsRead(id: Long) {
+        notificationDao.markAsRead(id)
         try {
             apiService.markAsRead(id)
-            notificationDao.markAsRead(id)
         } catch (_: Exception) {
-            // Still mark as read locally even if API fails
-            notificationDao.markAsRead(id)
+            // The next refresh tells the server.
         }
     }
 
-    override suspend fun clearAll() {
-        try {
-            notificationDao.clearAll()
-            adminAlertDao.clearAll()
-        } catch (_: Exception) {}
+    override suspend fun markAllAsRead() {
+        notificationDao.markAllAsRead()
+        refreshNotifications() // also tells the server
     }
 
     override fun getAdminAlerts(): Flow<List<AdminAlertEntity>> = adminAlertDao.getActiveAlerts()
 
     override fun getUnreadAlertCount(): Flow<Int> = adminAlertDao.getUnreadCount()
 
-    override suspend fun refreshAlerts() {
-        try {
+    /** An open page and the background sync can ask at the same moment. In turn, a new alert rings only once. */
+    private val alertsRefresh = Mutex()
+
+    override suspend fun refreshAlerts(): Boolean = alertsRefresh.withLock { fetchAlerts() }
+
+    private suspend fun fetchAlerts(): Boolean {
+        return try {
+            // Asked first, so that an alert created meanwhile doesn't count as ended.
+            val activeBefore = adminAlertDao.getActiveServerAlertIds()
             val response = apiService.listAlerts(activeOnly = true)
-            if (response.isSuccessful && response.body() != null) {
-                val alerts = response.body()!!.alerts
-                Timber.d("Refreshing alerts: found ${alerts.size} alerts")
-                val entities = alerts.map { it.toEntity(::parseServerTime) }
-                
-                // Find new alerts to notify
-                entities.forEach { entity ->
-                    if (adminAlertDao.getAlertById(entity.id) == null) {
-                        Timber.i("New alert detected: ${entity.title}")
-                        adminAlertNotifications.showAlert(entity)
-                    }
-                }
-                
-                adminAlertDao.insertAlerts(entities)
-            } else {
+            val listed = response.body()
+            if (listed == null) {
                 Timber.w("Failed to refresh alerts: ${response.code()}")
+                return false
             }
+            Timber.d("Refreshing alerts: found ${listed.alerts.size} alerts")
+            val entities = listed.alerts.map { dto ->
+                val entity = dto.toEntity(::parseServerTime)
+                val known = adminAlertDao.getAlertById(entity.id)
+                if (known == null) {
+                    Timber.i("New alert detected: ${entity.title}")
+                    adminAlertNotifications.showAlert(entity)
+                }
+                // The server doesn't store who read an alert, so the mark on this phone stays.
+                entity.copy(isRead = entity.isRead || known?.isRead == true)
+            }
+            entities.forEach { removePlaceholderOf(it) }
+            adminAlertDao.insertAlerts(entities)
+
+            // An active alert that the server no longer lists was stopped, or its time is over.
+            if (listed.total <= entities.size) {
+                markEnded(activeBefore - entities.map { it.id }.toSet())
+            }
+            true
+        } catch (cancel: CancellationException) {
+            throw cancel
         } catch (e: Exception) {
             Timber.e(e, "Error refreshing alerts")
+            false
         }
+    }
+
+    /** Bluetooth brings only a short notice of an alert. It goes away as soon as the alert itself is here. */
+    private suspend fun removePlaceholderOf(alert: AdminAlertEntity) {
+        val placeholder = adminAlertDao.getAlertByUuid(meshTokenOf(alert.uuid).toMeshHex()) ?: return
+        adminAlertDao.deleteById(placeholder.id)
+        adminAlertNotifications.hideAlert(placeholder.id)
     }
 
     override suspend fun createAlert(
@@ -139,6 +167,30 @@ class NotificationRepositoryImpl @Inject constructor(
             // For now we mark it locally.
             adminAlertDao.markAsRead(id)
         } catch (_: Exception) {}
+    }
+
+    override suspend fun markAllAlertsAsRead() = adminAlertDao.markAllAsRead()
+
+    override suspend fun stopAlert(alert: AdminAlertEntity): Boolean {
+        val stopped = if (alert.isPlaceholder) {
+            // Sent from this phone while offline, the server never got it. But one that came over Bluetooth
+            // has a token instead of its real ID, and may still be running on the server.
+            alert.uuid != meshTokenOf(alert.uuid).toMeshHex()
+        } else try {
+            val response = apiService.deleteAlert(alert.id)
+            response.isSuccessful || response.code() == 404 // someone else stopped it already
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            false
+        }
+        if (stopped) markEnded(listOf(alert.id))
+        return stopped
+    }
+
+    private suspend fun markEnded(ids: List<Long>) {
+        adminAlertDao.markEnded(ids)
+        ids.forEach(adminAlertNotifications::hideAlert)
     }
 
     private fun parseServerTime(time: String): Long {

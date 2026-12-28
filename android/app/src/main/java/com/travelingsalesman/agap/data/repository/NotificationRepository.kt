@@ -10,14 +10,18 @@ import kotlinx.coroutines.flow.Flow
 interface NotificationRepository {
     fun getUnreadCount(): Flow<Int>
     fun getRecentNotifications(limit: Int): Flow<List<NotificationEntity>>
-    suspend fun refreshNotifications()
+
+    /** False when the server couldn't be asked. */
+    suspend fun refreshNotifications(): Boolean
     suspend fun markAsRead(id: Long)
-    suspend fun clearAll()
+    suspend fun markAllAsRead()
 
     // Admin Alerts
     fun getAdminAlerts(): Flow<List<AdminAlertEntity>>
     fun getUnreadAlertCount(): Flow<Int>
-    suspend fun refreshAlerts()
+
+    /** False when the server couldn't be asked. */
+    suspend fun refreshAlerts(): Boolean
     suspend fun createAlert(
         title: String,
         body: String,
@@ -27,4 +31,8 @@ interface NotificationRepository {
         predefinedMessageId: Long? = null
     ): com.travelingsalesman.agap.core.util.Result<AdminAlertDto>
     suspend fun markAlertAsRead(id: Long)
+    suspend fun markAllAlertsAsRead()
+
+    /** Stops a broadcast on every phone that is online. False when the server couldn't be told. */
+    suspend fun stopAlert(alert: AdminAlertEntity): Boolean
 }

@@ -2,12 +2,12 @@ package com.travelingsalesman.agap.ui.screens.admin
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.automirrored.outlined.BluetoothSearching
 import androidx.compose.material.icons.Icons
@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -27,12 +28,15 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.travelingsalesman.agap.data.local.entity.AdminAlertEntity
+import com.travelingsalesman.agap.ui.components.ConfirmationDialog
+import com.travelingsalesman.agap.ui.components.ConfirmationRequest
 import com.travelingsalesman.agap.ui.screens.notifications.NotificationsViewModel
 import com.travelingsalesman.agap.ui.theme.*
 import com.travelingsalesman.agap.ui.theme.AgapStatus
 import java.text.SimpleDateFormat
 import java.util.*
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BroadcastAlertScreen(
     modifier: Modifier = Modifier,
@@ -61,6 +65,19 @@ fun BroadcastAlertScreen(
     val borderCol = MaterialTheme.colorScheme.surfaceVariant
     val textColor = MaterialTheme.colorScheme.onSurface
     val subTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+    // A broadcast reaches everyone at once and can't be taken back, so one wrong tap must not send it.
+    var question by remember { mutableStateOf<ConfirmationRequest?>(null) }
+    question?.let { asked ->
+        ConfirmationDialog(
+            request = asked,
+            onDismiss = { question = null },
+            onConfirm = {
+                question = null
+                asked.onConfirm()
+            }
+        )
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -99,13 +116,21 @@ fun BroadcastAlertScreen(
                         verticalArrangement = Arrangement.spacedBy(AgapSpacing.md),
                         contentPadding = PaddingValues(vertical = AgapSpacing.md)
                     ) {
-                        items(uiState.adminAlerts, key = { it.id }) { alert ->
-                        BroadcastBubble(
-                            alert = alert,
-                            subTextColor = subTextColor,
-                            onStopClick = { viewModel.stopBroadcast(alert) }
-                        )
-                    }
+                        // The newest one is at the bottom, as in a chat.
+                        items(uiState.adminAlerts.asReversed(), key = { it.id }) { alert ->
+                            BroadcastBubble(
+                                alert = alert,
+                                subTextColor = subTextColor,
+                                onStopClick = {
+                                    question = ConfirmationRequest(
+                                        title = "Stop this broadcast?",
+                                        message = "“${alert.body}”\n\nIt ends for everyone, and you can't start it again.",
+                                        confirmLabel = "Stop for everyone",
+                                        dismissLabel = "Keep it active"
+                                    ) { viewModel.stopBroadcast(alert) }
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -123,43 +148,44 @@ fun BroadcastAlertScreen(
                         .fillMaxWidth()
                         .padding(AgapSpacing.md)
                 ) {
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "PREDEFINED BROADCASTS",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isEmergencyMode) RedPrimary else textColor
-                            )
-                            if (isEmergencyMode) {
-                                Spacer(Modifier.width(8.dp))
-                                Surface(
-                                    color = RedPrimary,
-                                    shape = CircleShape
-                                ) {
-                                    Text(
-                                        "EMERGENCY",
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Black
-                                    )
-                                }
+                        Text(
+                            text = "PREDEFINED BROADCASTS",
+                            modifier = Modifier.weight(1f).align(Alignment.CenterVertically),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isEmergencyMode) AgapStatus.action else textColor
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .toggleable(isEmergencyMode, role = Role.Switch, onValueChange = { isEmergencyMode = it })
+                                .heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // The label turns into a filled badge, so the row never gets wider.
+                            Surface(
+                                color = if (isEmergencyMode) RedPrimary else Color.Transparent,
+                                contentColor = if (isEmergencyMode) Color.White else textColor,
+                                shape = CircleShape
+                            ) {
+                                Text(
+                                    "Emergency Mode",
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
                             }
-                        }
-                        
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Emergency Mode", style = MaterialTheme.typography.labelSmall)
                             Switch(
                                 checked = isEmergencyMode,
-                                onCheckedChange = { isEmergencyMode = it },
+                                onCheckedChange = null,
                                 modifier = Modifier.scale(0.7f),
-                                colors = SwitchDefaults.colors(checkedThumbColor = RedPrimary)
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = RedPrimary
+                                )
                             )
                         }
                     }
@@ -179,24 +205,33 @@ fun BroadcastAlertScreen(
                         ) {
                             items(uiState.broadcastChoices, key = { it.id }) { choice ->
                                 OutlinedButton(
-                                    onClick = { viewModel.broadcastPredefined(choice, isEmergencyMode) },
-                                    enabled = !uiState.isLoading,
+                                    onClick = {
+                                        val asEmergency = isEmergencyMode
+                                        question = ConfirmationRequest(
+                                            title = if (asEmergency) "Send this emergency alert?" else "Send this broadcast?",
+                                            message = "“${choice.messageText}”\n\nIt goes to everyone with the app, over the internet and Bluetooth.",
+                                            confirmLabel = "Send to everyone",
+                                            destructive = asEmergency,
+                                            dismissLabel = "Don't send"
+                                        ) { viewModel.broadcastPredefined(choice, asEmergency) }
+                                    },
+                                    enabled = !uiState.isSending,
                                     modifier = Modifier.widthIn(min = 120.dp, max = 200.dp),
                                     shape = AgapShape.md,
                                     border = if (isEmergencyMode) BorderStroke(1.dp, RedPrimary.copy(alpha = 0.5f)) else BorderStroke(1.dp, borderCol),
-                                    contentPadding = PaddingValues(horizontal = AgapSpacing.md, vertical = AgapSpacing.sm)
+                                    contentPadding = PaddingValues(horizontal = AgapSpacing.md, vertical = AgapSpacing.sm),
+                                    colors = AgapButtonColors.outlined
                                 ) {
                                     Column(horizontalAlignment = Alignment.Start) {
                                         Text(
-                                            text = choice.messageText,
-                                            maxLines = 2,
+                                            text = choice.messageText, // never cut: people must see what they send
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (isEmergencyMode) RedPrimary else textColor
+                                            color = if (isEmergencyMode) AgapStatus.action else textColor
                                         )
                                         Text(
                                             text = "Code ${choice.protocolCode}",
-                                            fontSize = 9.sp,
+                                            fontSize = 11.sp,
                                             color = subTextColor
                                         )
                                     }
@@ -215,55 +250,44 @@ fun BroadcastAlertScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BroadcastBubble(
     alert: AdminAlertEntity,
     subTextColor: Color,
     onStopClick: () -> Unit
 ) {
+    val hasEnded = alert.hasEnded()
     val isEmergency = alert.severity == "EMERGENCY" || alert.severity == "CRITICAL"
-    val bubbleColor = if (isEmergency) RedPrimary.copy(alpha = 0.1f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-    val borderColor = if (isEmergency) RedPrimary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+    val bubbleColor = when {
+        hasEnded -> MaterialTheme.colorScheme.surfaceVariant
+        isEmergency -> RedPrimary.copy(alpha = 0.1f)
+        else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+    }
+    val borderColor = when {
+        hasEnded -> MaterialTheme.colorScheme.outlineVariant
+        isEmergency -> RedPrimary.copy(alpha = 0.3f)
+        else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.End
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(bottom = AgapSpacing.xs)
+        // Beside a long name or with large text, the channels move to the next line.
+        FlowRow(
+            modifier = Modifier.padding(bottom = AgapSpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(AgapSpacing.xs, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(AgapSpacing.xs)
         ) {
-            if (alert.isActive) {
-                Text(
-                    text = "STOP BROADCAST",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = RedPrimary,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable(onClick = onStopClick)
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-            } else {
-                Text(
-                    text = "TERMINATED",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = subTextColor,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-            }
-
             Text(
                 text = "${alert.authorName ?: "Command"} • ${alert.severity}",
+                modifier = Modifier.align(Alignment.CenterVertically),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.width(6.dp))
-            
-            // Channel Indicators
-            Row(horizontalArrangement = Arrangement.spacedBy(AgapSpacing.xs)) {
-                ChannelBadge(label = "ONLINE", icon = Icons.Outlined.Cloud, color = GreenOnline)
-                ChannelBadge(label = "BLE MESH", icon = Icons.AutoMirrored.Outlined.BluetoothSearching, color = AgapStatus.info)
-            }
+            ChannelBadge(label = "ONLINE", icon = Icons.Outlined.Cloud, color = AgapStatus.success)
+            ChannelBadge(label = "BLE MESH", icon = Icons.AutoMirrored.Outlined.BluetoothSearching, color = AgapStatus.info)
         }
 
         Surface(
@@ -275,13 +299,13 @@ private fun BroadcastBubble(
             Column(modifier = Modifier.padding(AgapSpacing.md)) {
                 if (isEmergency) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Warning, null, tint = RedPrimary, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Outlined.Warning, null, tint = AgapStatus.action, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(
                             alert.title,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Black,
-                            color = RedPrimary
+                            color = AgapStatus.action
                         )
                     }
                     Spacer(Modifier.height(4.dp))
@@ -299,11 +323,25 @@ private fun BroadcastBubble(
                 Text(
                     text = timeStr,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.End
                 )
             }
+        }
+
+        if (!hasEnded) {
+            TextButton(onClick = onStopClick, colors = AgapButtonColors.text) {
+                Text("STOP BROADCAST", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            }
+        } else {
+            Text(
+                text = "ENDED",
+                modifier = Modifier.padding(top = AgapSpacing.xs),
+                style = MaterialTheme.typography.labelSmall,
+                color = subTextColor,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
@@ -319,9 +357,9 @@ private fun ChannelBadge(label: String, icon: androidx.compose.ui.graphics.vecto
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, null, tint = color, modifier = Modifier.size(10.dp))
+            Icon(icon, null, tint = color, modifier = Modifier.size(12.dp))
             Spacer(modifier = Modifier.width(3.dp))
-            Text(label, style = MaterialTheme.typography.labelSmall, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = color)
+            Text(label, style = MaterialTheme.typography.labelSmall, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = color, maxLines = 1, softWrap = false)
         }
     }
 }

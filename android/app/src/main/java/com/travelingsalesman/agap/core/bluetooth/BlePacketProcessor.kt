@@ -425,7 +425,8 @@ class BlePacketProcessor @Inject constructor(
             if (incidentStatus == "CANCELLED") {
                 val alert = adminAlertDao.getAlertByUuid(tokenHex)
                 if (alert != null) {
-                    adminAlertDao.insertAlerts(listOf(alert.copy(isActive = false)))
+                    adminAlertDao.markEnded(listOf(alert.id))
+                    adminAlertNotifications.hideAlert(alert.id)
                     BleMeshLog.i("ADMIN_ALERT_CANCELLED_VIA_MESH", "token" to BleMeshLog.token(tokenHex))
                 }
             }
@@ -517,8 +518,8 @@ class BlePacketProcessor @Inject constructor(
             "hop" to packet.hopCount
         )
 
-        // Store as a placeholder alert
-        if (adminAlertDao.getAlertByUuid(tokenHex) == null) {
+        // Store as a placeholder alert, unless this phone already has the alert itself.
+        if (adminAlertDao.getUuids().none { it == tokenHex || meshTokenOf(it).toMeshHex() == tokenHex }) {
             val alert = AdminAlertEntity(
                 id = tokenHex.hashCode().toLong(), // Placeholder ID
                 uuid = tokenHex,

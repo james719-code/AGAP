@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -44,9 +43,11 @@ fun AdminAlertCard(
     subTextColor: Color,
     onClick: () -> Unit
 ) {
-    val severityColor = when (alert.severity.uppercase()) {
-        "EMERGENCY", "CRITICAL" -> MaterialTheme.colorScheme.error
-        "WARNING" -> AgapStatus.warning
+    val ended = alert.hasEnded()
+    val severityColor = when {
+        ended -> MaterialTheme.colorScheme.onSurfaceVariant
+        alert.severity.uppercase() in setOf("EMERGENCY", "CRITICAL") -> MaterialTheme.colorScheme.error
+        alert.severity.equals("WARNING", ignoreCase = true) -> AgapStatus.warning
         else -> AgapStatus.info
     }
     
@@ -70,8 +71,12 @@ fun AdminAlertCard(
         title = alert.title,
         body = alert.body,
         footer = "By ${alert.authorName ?: "Emergency Command"}",
-        unread = !alert.isRead,
-        trailingBadge = if (alert.isPlaceholder) "OFFLINE" else null,
+        unread = !alert.isRead && !ended,
+        trailingBadge = when {
+            ended -> "ENDED"
+            alert.isPlaceholder -> "OFFLINE"
+            else -> null
+        },
         onClick = onClick
     )
 }
@@ -184,7 +189,7 @@ fun AnnouncementCard(
     }
 
     val dateStr = remember(announcement.createdAt) {
-        SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(announcement.createdAt))
+        SimpleDateFormat("HH:mm \u2022 MMM d", Locale.getDefault()).format(Date(announcement.createdAt))
     }
 
     BulletinCard(
@@ -194,6 +199,7 @@ fun AnnouncementCard(
         time = dateStr,
         title = announcement.title,
         body = announcement.message,
+        unread = !announcement.isRead,
         onClick = onClick
     )
 }
@@ -209,7 +215,7 @@ fun LatestAnnouncementsHeader(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text("Latest updates", color = textColor, style = MaterialTheme.typography.titleMedium)
-        Text("$count updates", color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Text(countOf(count, "update"), color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelMedium)
     }
 }
@@ -259,16 +265,11 @@ fun RadioTowerIllustration() {
             val centerX = size.width / 2
             val centerY = size.height / 2
             
-            // Draw Signal Waves with Gradient
+            // Draw signal waves, fainter the further out
             for (i in 1..3) {
                 val radius = 30f + (i * 30f)
                 drawCircle(
-                    brush = Brush.radialGradient(
-                        0.0f to primaryRed.copy(alpha = 0.6f / i),
-                        1.0f to Color.Transparent,
-                        center = Offset(centerX, centerY - 20f),
-                        radius = radius
-                    ),
+                    color = primaryRed.copy(alpha = 0.6f / i),
                     radius = radius,
                     center = Offset(centerX, centerY - 20f),
                     style = Stroke(width = 2.5.dp.toPx())
@@ -363,12 +364,12 @@ fun LocalSosCard(
     val isAnsweredOffline = relayedReply != null && syncState != "SYNCED"
     val isRefused = report.refusedAtMs != null && syncState != "SYNCED"
     val (syncLabel, syncColor) = when {
-        isAnsweredOffline -> Pair("REPLY RECEIVED", GreenOnline)
-        isRefused -> Pair("NOT ACCEPTED YET", AmberWarning)
-        syncState == "SYNCED" -> if (isCitizen) Pair("RECEIVED BY DISPATCH", GreenOnline) else Pair("DELIVERED TO COMMAND", GreenOnline)
-        syncState == "BLE_ONLY" -> if (isCitizen) Pair("SEARCHING NEARBY RELAYS", BlueMedical) else Pair("GATT MESH SEARCHING", BlueMedical)
-        syncState == "QUEUED_OFFLINE" -> if (isCitizen) Pair("SAVED (WAITING FOR CONNECTION)", AmberWarning) else Pair("QUEUED (OFFLINE)", AmberWarning)
-        else -> if (isCitizen) Pair("SENDING SOS...", BlueMedical) else Pair("PENDING UPLINK", BlueMedical)
+        isAnsweredOffline -> Pair("REPLY RECEIVED", AgapStatus.success)
+        isRefused -> Pair("NOT ACCEPTED YET", AgapStatus.warning)
+        syncState == "SYNCED" -> if (isCitizen) Pair("RECEIVED BY DISPATCH", AgapStatus.success) else Pair("DELIVERED TO COMMAND", AgapStatus.success)
+        syncState == "BLE_ONLY" -> if (isCitizen) Pair("SEARCHING NEARBY RELAYS", AgapStatus.info) else Pair("GATT MESH SEARCHING", AgapStatus.info)
+        syncState == "QUEUED_OFFLINE" -> if (isCitizen) Pair("SAVED (WAITING FOR CONNECTION)", AgapStatus.warning) else Pair("QUEUED (OFFLINE)", AgapStatus.warning)
+        else -> if (isCitizen) Pair("SENDING SOS...", AgapStatus.info) else Pair("PENDING UPLINK", AgapStatus.info)
     }
     val deliveryDetail = when {
         onOpenIncidentTimeline != null ->
@@ -402,7 +403,7 @@ fun LocalSosCard(
                 val type = emergencyTypes.forCode(report.emergencyType)
                 Text(
                     text = type.label.uppercase(),
-                    color = type.iconTintColor(),
+                    color = textColorForAccent(type.iconTintColor()),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -462,7 +463,7 @@ fun LocalSosCard(
             if (!isCitizen && report.serverIncidentId != null) {
                 Text(
                     text = "Server Incident ID: #${report.serverIncidentId}",
-                    color = GreenOnline,
+                    color = AgapStatus.success,
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -480,8 +481,9 @@ fun LocalSosCard(
                     onClick = openTimeline,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
-                    shape = AgapShape.sm
+                        .heightIn(min = 48.dp),
+                    shape = AgapShape.sm,
+                    colors = AgapButtonColors.outlined
                 ) {
                     Text(
                         text = "VIEW INCIDENT UPDATES",

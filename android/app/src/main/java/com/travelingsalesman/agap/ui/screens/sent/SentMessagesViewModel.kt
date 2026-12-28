@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.travelingsalesman.agap.core.bluetooth.BleMeshManager
 import com.travelingsalesman.agap.core.util.UserMessageResolver
 import com.travelingsalesman.agap.core.bluetooth.BleRelayScheduler
+import com.travelingsalesman.agap.core.util.Result
 import com.travelingsalesman.agap.data.local.entity.AdminAlertEntity
 import com.travelingsalesman.agap.data.local.entity.IncidentEntity
 import com.travelingsalesman.agap.data.local.entity.LocalIncidentReportEntity
@@ -38,15 +39,17 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 import com.travelingsalesman.agap.data.repository.AuthRepository
+import kotlinx.coroutines.CancellationException
 
 import kotlinx.coroutines.flow.onStart
 import timber.log.Timber
 
 data class SentMessagesUiState(
     val mySosHistory: List<LocalIncidentReportEntity> = emptyList(),
-    val sentPackets: List<PendingPacketEntity> = emptyList(),
     val relayedEvents: List<MeshDeliveryEventEntity> = emptyList(),
-    val relayedPackets: List<PendingPacketEntity> = emptyList(),
+
+    /** SOS of other people that this phone still has to upload. Its own are in [mySosHistory]. */
+    val waitingUploads: List<PendingPacketEntity> = emptyList(),
     val receivedIncidents: List<IncidentEntity> = emptyList(),
     val meshQueue: List<RelayQueueEntity> = emptyList(),
     val announcements: List<NotificationEntity> = emptyList(),
@@ -142,9 +145,8 @@ class SentMessagesViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         mySosHistory = snapshot.localReports,
-                        sentPackets = snapshot.pending.filter { packet -> packet.hopCount == 0 },
                         relayedEvents = snapshot.relayedEvents,
-                        relayedPackets = snapshot.pending.filter { packet -> packet.hopCount > 0 },
+                        waitingUploads = snapshot.pending,
                         receivedIncidents = snapshot.incidents,
                         meshQueue = snapshot.meshQueue,
                         announcements = snapshot.announcements,
@@ -155,7 +157,6 @@ class SentMessagesViewModel @Inject constructor(
                 }
             }
         }
-        refresh()
         startAutoSync()
     }
 
@@ -163,8 +164,8 @@ class SentMessagesViewModel @Inject constructor(
         if (autoSyncJob?.isActive == true) return
         autoSyncJob = viewModelScope.launch {
             while (isActive) {
+                sync()
                 kotlinx.coroutines.delay(30_000L)
-                refresh()
             }
         }
     }
@@ -174,61 +175,36 @@ class SentMessagesViewModel @Inject constructor(
         autoSyncJob = null
     }
 
+    /** Someone pulled the list down. Only then do they see that it refreshes, and how that went. */
     fun refresh() {
-        if (_uiState.value.isRefreshing) {
-            return
-        }
-
-        _uiState.update {
-            it.copy(
-                isRefreshing = true,
-                feedbackMessage = null
-            )
-        }
-
+        if (_uiState.value.isRefreshing) return
+        _uiState.update { it.copy(isRefreshing = true, feedbackMessage = null) }
         viewModelScope.launch {
-            notificationRepository.getUnreadCount().collect { count ->
-                _uiState.update { it.copy(unreadNotificationCount = count) }
-            }
+            val problem = sync()
+            _uiState.update { it.copy(isRefreshing = false, feedbackMessage = problem ?: "Up to date") }
         }
-        viewModelScope.launch {
-            try {
-                // 1. Flush local outbox via worker
-                UplinkFlushWorker.enqueue(
-                    context = appContext,
-                    reason = "manual_refresh_flush"
-                )
+    }
 
-                // 2. Fetch remote incidents to update the counter and feed
-                incidentRepository.fetchRemoteIncidents()
-
-                // 3. Sync notifications to get latest announcements
-                notificationRepository.refreshNotifications()
-                notificationRepository.refreshAlerts()
-
-                _uiState.update {
-                    it.copy(feedbackMessage = "Data refreshed successfully.")
-                }
-            } catch (e: Exception) {
-                _uiState.update {
-                        it.copy(feedbackMessage = UserMessageResolver.network("Refresh telemetry", e))
-                }
-            } finally {
-                _uiState.update {
-                    it.copy(isRefreshing = false)
-                }
-            }
+    /** Sends what waits and fetches what is new. Returns what went wrong, or null. */
+    private suspend fun sync(): String? = try {
+        UplinkFlushWorker.enqueue(context = appContext, reason = "manual_refresh_flush")
+        val incidents = incidentRepository.fetchRemoteIncidents()
+        val notifications = notificationRepository.refreshNotifications()
+        val alerts = notificationRepository.refreshAlerts()
+        when {
+            incidents is Result.Error -> incidents.message ?: UserMessageResolver.network("Refresh")
+            notifications && alerts -> null
+            else -> UserMessageResolver.network("Refresh")
         }
+    } catch (cancel: CancellationException) {
+        throw cancel
+    } catch (e: Exception) {
+        UserMessageResolver.network("Refresh", e)
     }
 
     fun deletePendingPacket(
         hash: String
     ) {
-        viewModelScope.launch {
-            notificationRepository.getUnreadCount().collect { count ->
-                _uiState.update { it.copy(unreadNotificationCount = count) }
-            }
-        }
         viewModelScope.launch {
             telemetryRepository
                 .deletePendingPacket(
@@ -255,11 +231,6 @@ class SentMessagesViewModel @Inject constructor(
     }
 
     fun retryMeshQueueNow(queueId: Long) {
-        viewModelScope.launch {
-            notificationRepository.getUnreadCount().collect { count ->
-                _uiState.update { it.copy(unreadNotificationCount = count) }
-            }
-        }
         viewModelScope.launch {
             relayScheduler.makeRelayEligibleNow(queueId)
             bleMeshManager.requestImmediateRelayPulse()
@@ -288,6 +259,10 @@ class SentMessagesViewModel @Inject constructor(
                 notificationRepository.markAlertAsRead(id)
             } catch (_: Exception) {}
         }
+    }
+
+    fun markAsRead(id: Long) {
+        viewModelScope.launch { notificationRepository.markAsRead(id) }
     }
 
     companion object {

@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.travelingsalesman.agap.core.bluetooth.BleMeshManager
 import com.travelingsalesman.agap.core.bluetooth.BleRelayScheduler
+import com.travelingsalesman.agap.core.bluetooth.meshTokenOf
 import com.travelingsalesman.agap.core.util.UserMessageResolver
 import com.travelingsalesman.agap.data.local.dao.AdminAlertDao
 import com.travelingsalesman.agap.data.local.dao.MeshDeliveryEventDao
@@ -45,6 +46,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 import timber.log.Timber
 
@@ -54,10 +57,8 @@ data class NotificationsUiState(
     val announcements: List<NotificationEntity> = emptyList(),
     val adminAlerts: List<AdminAlertEntity> = emptyList(),
     val broadcastChoices: List<PredefinedMessageEntity> = emptyList(),
-    val personalNotifications: List<NotificationEntity> = emptyList(),
     val notifications: List<NotificationEntity> = emptyList(),
     val pendingPackets: List<PendingPacketEntity> = emptyList(),
-    val sentPackets: List<PendingPacketEntity> = emptyList(),
     val relayedPackets: List<PendingPacketEntity> = emptyList(),
     val meshQueue: List<RelayQueueEntity> = emptyList(),
     val relayedPacketHashes: List<String> = emptyList(),
@@ -68,7 +69,8 @@ data class NotificationsUiState(
     val totalRelayCount: Int = 0,
     val pendingDeliveryCount: Int = 0,
     val relayedCount: Int = 0,
-    val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val isSending: Boolean = false,
     val feedbackMessage: String? = null
 )
 
@@ -122,12 +124,7 @@ class NotificationsViewModel @Inject constructor(
 
         viewModelScope.launch {
             notificationDao.getRecentNotifications(NOTIFICATION_WORKING_SET).collect { list ->
-                _uiState.update { 
-                    it.copy(
-                        notifications = list,
-                        personalNotifications = list
-                    ) 
-                }
+                _uiState.update { it.copy(notifications = list) }
             }
         }
 
@@ -175,8 +172,7 @@ class NotificationsViewModel @Inject constructor(
             ) { (pending, meshQueue, successfullyRelayed), undeliveredCount ->
                 _uiState.update { current ->
                     current.copy(
-                        sentPackets = pending.filter { it.hopCount == 0 },
-                        relayedPackets = pending.filter { it.hopCount > 0 && it.packetHash in successfullyRelayed },
+                        relayedPackets = pending.filter { it.packetHash in successfullyRelayed },
                         meshQueue = meshQueue,
                         pendingDeliveryCount = undeliveredCount,
                         relayedCount = bleMeshManager.meshState.value.relayedPacketCount
@@ -185,7 +181,6 @@ class NotificationsViewModel @Inject constructor(
             }.collect {}
         }
 
-        refresh()
         startAutoSync()
     }
 
@@ -193,8 +188,8 @@ class NotificationsViewModel @Inject constructor(
         if (autoSyncJob?.isActive == true) return
         autoSyncJob = viewModelScope.launch {
             while (isActive) {
+                sync()
                 kotlinx.coroutines.delay(NOTIFICATION_SYNC_INTERVAL_MS)
-                refresh()
             }
         }
     }
@@ -204,30 +199,28 @@ class NotificationsViewModel @Inject constructor(
         autoSyncJob = null
     }
 
+    /** Someone pulled the list down. Only then do they see that it refreshes, and how that went. */
     fun refresh() {
-        if (_uiState.value.isLoading) return
-        _uiState.update { it.copy(isLoading = true) }
-
+        if (_uiState.value.isRefreshing) return
+        _uiState.update { it.copy(isRefreshing = true) }
         viewModelScope.launch {
-            try {
-                UplinkFlushWorker.enqueue(
-                    context = appContext,
-                    reason = "notifications_manual_refresh"
+            val complete = sync()
+            _uiState.update {
+                it.copy(
+                    isRefreshing = false,
+                    feedbackMessage = if (complete) "Up to date" else UserMessageResolver.network("Refresh")
                 )
-
-                kotlinx.coroutines.coroutineScope {
-                    val nJob = launch { notificationRepository.refreshNotifications() }
-                    val aJob = launch { notificationRepository.refreshAlerts() }
-                    nJob.join()
-                    aJob.join()
-                }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(feedbackMessage = UserMessageResolver.network("Refresh notifications", e))
-                }
-            } finally {
-                _uiState.update { it.copy(isLoading = false) }
             }
+        }
+    }
+
+    /** Sends what waits and fetches what is new. False when the server couldn't be asked. */
+    private suspend fun sync(): Boolean {
+        UplinkFlushWorker.enqueue(context = appContext, reason = "notifications_manual_refresh")
+        return coroutineScope {
+            val notifications = async { notificationRepository.refreshNotifications() }
+            val alerts = async { notificationRepository.refreshAlerts() }
+            notifications.await() && alerts.await()
         }
     }
 
@@ -257,7 +250,7 @@ class NotificationsViewModel @Inject constructor(
     ) {
         Timber.d("Attempting to broadcast alert: $title, $severity")
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+            _uiState.update { it.copy(isSending = true) }
             val result = notificationRepository.createAlert(title, body, category, severity, isPinned, predefinedMessageId)
             
             if (result is Result.Success) {
@@ -285,7 +278,7 @@ class NotificationsViewModel @Inject constructor(
                 )
                 // Start BLE broadcast
                 bleMeshManager.startAdvertisingAdminAlert(entity)
-                _uiState.update { it.copy(isLoading = false, feedbackMessage = "Alert broadcasted via Cloud & Mesh") }
+                _uiState.update { it.copy(isSending = false, feedbackMessage = "Broadcast sent over the internet and Bluetooth") }
             } else {
                 // FALLBACK: Network failed or backend error occurred.
                 // Broadcast via BLE Mesh and save a local placeholder.
@@ -323,12 +316,11 @@ class NotificationsViewModel @Inject constructor(
                 // Broadcast via BLE
                 bleMeshManager.startAdvertisingAdminAlert(fallbackEntity)
                 
-                val errorMsg = (result as? Result.Error)?.message ?: "Network error"
-                _uiState.update { 
+                _uiState.update {
                     it.copy(
-                        isLoading = false, 
-                        feedbackMessage = "Cloud sync failed ($errorMsg). Alert sent via BLE Mesh Relay."
-                    ) 
+                        isSending = false,
+                        feedbackMessage = "The broadcast couldn't be sent over the internet. It only goes to phones nearby, over Bluetooth."
+                    )
                 }
             }
         }
@@ -347,51 +339,37 @@ class NotificationsViewModel @Inject constructor(
 
     fun stopBroadcast(alert: AdminAlertEntity) {
         viewModelScope.launch {
-            try {
-                // 1. Mark as inactive locally
-                adminAlertDao.insertAlerts(listOf(alert.copy(isActive = false)))
-                
-                // 2. Remove from local relay queue
-                relayScheduler.removeTokenFromQueue(alert.uuid)
-                
-                // 3. Send "CANCELLED" status via mesh to tell neighbors to stop relaying
-                val tokenBytes = tokenBytesFromIdentifier(alert.uuid)
-                bleMeshManager.startAdvertisingStatusByToken(tokenBytes, 7) // 7 = INCIDENT_CANCELLED
-                
-                _uiState.update { it.copy(feedbackMessage = "Broadcast termination signal sent to mesh.") }
-            } catch (e: Exception) {
-                _uiState.update { it.copy(feedbackMessage = "Failed to stop broadcast.") }
+            val stopped = notificationRepository.stopAlert(alert)
+            // Phones nearby stop showing it and passing it on, also without internet.
+            bleMeshManager.startAdvertisingStatusByToken(meshTokenOf(alert.uuid), 7) // 7 = INCIDENT_CANCELLED
+            _uiState.update {
+                it.copy(
+                    feedbackMessage = if (stopped) "Broadcast stopped"
+                    else "Only phones nearby were told to stop. Try again when you're online."
+                )
             }
         }
     }
 
-    private fun tokenBytesFromIdentifier(identifier: String): ByteArray {
-        val clean = identifier.trim().lowercase()
-        if (clean.matches(Regex("^[0-9a-f]{12}$"))) {
-            return clean.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
-        }
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
-        return digest.digest(identifier.toByteArray(Charsets.UTF_8)).copyOfRange(0, 6)
-    }
-
-    fun clearAll() {
+    /** Marks only what this page shows: citizens read the broadcasts on their Alerts page. */
+    fun markAllAsRead() {
         viewModelScope.launch {
-            notificationDao.clearAll()
+            if (!_uiState.value.userRole.equals("CITIZEN", ignoreCase = true)) notificationRepository.markAllAlertsAsRead()
+            notificationRepository.markAllAsRead()
         }
     }
 
     fun deletePendingPacket(hash: String) {
         viewModelScope.launch {
-            pendingPacketDao.deleteByHash(hash)
             telemetryRepository.deletePendingPacket(hash)
-            relayScheduler.removeQueueEntry(hash.toLongOrNull() ?: -1L)
+            _uiState.update { it.copy(feedbackMessage = "Waiting SOS deleted") }
         }
     }
 
     fun deleteMeshQueueItem(queueId: Long) {
         viewModelScope.launch {
             relayScheduler.removeQueueEntry(queueId)
-            _uiState.update { it.copy(feedbackMessage = "Removed queue item #$queueId") }
+            _uiState.update { it.copy(feedbackMessage = "Waiting alert deleted") }
         }
     }
 
@@ -399,7 +377,7 @@ class NotificationsViewModel @Inject constructor(
         viewModelScope.launch {
             pendingPacketDao.clearAll()
             relayScheduler.clearAll()
-            _uiState.update { it.copy(feedbackMessage = "Cleared all mesh queue packets.") }
+            _uiState.update { it.copy(feedbackMessage = "All waiting alerts deleted") }
         }
     }
 
