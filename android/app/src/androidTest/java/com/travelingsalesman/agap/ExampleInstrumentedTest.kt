@@ -19,6 +19,7 @@ class ExampleInstrumentedTest {
     fun useAppContext() {
         // Context of the app under test.
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("com.travelingsalesman.agap", appContext.packageName)
+        // The offline test build adds its own ending to the name.
+        assertTrue(appContext.packageName.startsWith("com.travelingsalesman.agap"))
     }
 }

@@ -39,16 +39,16 @@ class GuestWorkflowTest {
             }
         }
         compose.onNodeWithContentDescription("Alerts").performClick()
-        compose.onNodeWithText("Sign in to view your sent alerts and response updates.").assertIsDisplayed()
+        compose.onNodeWithText("Your alerts will appear here").assertIsDisplayed()
         compose.onNodeWithContentDescription("Profile").performClick()
-        compose.onNodeWithText("Browsing as a guest").assertIsDisplayed()
+        compose.onNodeWithText("Not signed in").assertIsDisplayed()
         compose.onNodeWithContentDescription("Dark theme").performClick()
         compose.runOnIdle { assertEquals(false, darkMode.value) }
         compose.onNodeWithText("Sign in or create an account").performClick()
         compose.runOnIdle { assertEquals(1, signIns) }
     }
 
-    @Test fun draggingGuestSosAsksForSignIn() {
+    @Test fun draggingGuestSosIsOnlyPractice() {
         var signIns = 0
         compose.setContent {
             AGAPTheme { GuestExperience({ signIns++ }, true, {}) }
@@ -56,14 +56,17 @@ class GuestWorkflowTest {
         compose.onNodeWithTag("sos-handle").performScrollTo().performTouchInput {
             swipe(center, center + Offset(0f, -220f), 600)
         }
-        assertSignInPrompt()
-        compose.onNodeWithText("Keep exploring").performClick()
+        assertShown("Nothing was sent", substring = true)
+        compose.onNodeWithText("Practice again").performClick()
+        compose.onNodeWithText("Practice again").assertDoesNotExist()
         compose.runOnIdle { assertEquals(0, signIns) }
     }
 
-    private fun assertSignInPrompt() {
+    private fun assertSignInPrompt() = assertShown("Sign in to continue")
+
+    private fun assertShown(text: String, substring: Boolean = false) {
         compose.waitUntil(timeoutMillis = 5_000) {
-            runCatching { compose.onNodeWithText("Sign in to continue").assertIsDisplayed() }.isSuccess
+            runCatching { compose.onNodeWithText(text, substring = substring).assertIsDisplayed() }.isSuccess
         }
     }
 }
