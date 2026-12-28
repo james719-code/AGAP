@@ -97,6 +97,4 @@ val GlassSurfaceDark = Color(0xF0141B21)
 val GlassSurfaceLight = Color(0xF0FFFFFF)
 
 // ── SOS cancel window (full-screen countdown) ────────────────────────────────
-val SosOverlayTop = Color(0xFFB3281A)
-val SosOverlayBottom = Color(0xFF7E1A10)
-val SosOverlayOnWhite = Color(0xFF9E2416)
+val SosOverlayRed = Color(0xFF9E2416)     // Background, and text on its white button (white text 7.7:1)

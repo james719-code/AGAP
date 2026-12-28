@@ -80,6 +80,7 @@ import com.travelingsalesman.agap.data.local.TransmissionMode
 import com.travelingsalesman.agap.ui.components.AgapBottomBar
 import com.travelingsalesman.agap.ui.components.AgapTopBar
 import com.travelingsalesman.agap.ui.components.EmergencySosJoystick
+import com.travelingsalesman.agap.ui.components.KeepUprightOnPhones
 import com.travelingsalesman.agap.ui.components.defaultEmergencyTypeOptions
 import com.travelingsalesman.agap.ui.map.OsmdroidMapView
 import com.travelingsalesman.agap.ui.navigation.AgapDestinations
@@ -196,6 +197,7 @@ private fun GuestHome(
     target: GuestHomeTarget?,
     onTargetReached: () -> Unit
 ) {
+    KeepUprightOnPhones()
     val scrollState = rememberScrollState()
     var dialTop by remember { mutableIntStateOf(0) }
     LaunchedEffect(target) {

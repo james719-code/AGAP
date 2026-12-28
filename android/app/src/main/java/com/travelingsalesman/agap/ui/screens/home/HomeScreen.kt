@@ -9,12 +9,12 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,15 +28,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.travelingsalesman.agap.MainActivity
 import com.travelingsalesman.agap.ui.components.AgapTopBar
 import com.travelingsalesman.agap.ui.components.EmergencySosJoystick
+import com.travelingsalesman.agap.ui.components.KeepUprightOnPhones
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -182,6 +183,8 @@ fun HomeScreen(
         )
     }
 
+    KeepUprightOnPhones()
+
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -204,68 +207,75 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.widthIn(max = 600.dp).fillMaxSize().align(Alignment.TopCenter),
-                contentPadding = PaddingValues(
-                    start = AgapSpacing.xl,
-                    end = AgapSpacing.xl,
-                    top = AgapSpacing.md,
-                    bottom = AgapSpacing.xxl + BottomBarRise
-                ),
-                verticalArrangement = Arrangement.spacedBy(AgapSpacing.lg)
-            ) {
-                item {
-                    HomeReadiness(
-                        isOnline = uiState.isOnline,
-                        hasLocationPermission = hasLocationPermission,
-                        gpsEnabled = gpsEnabled,
-                        hasLocationFix = uiState.userLocation != null,
-                        meshPeers = uiState.bleMeshState.nearbyDeviceCount
-                    )
-                }
-
-                if (!locationReady) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                // Down to the last type, the dial needs about 400 dp, and the words above it 110 dp at normal text
+                // size. On a lower screen both get smaller, so nobody has to scroll to find the right type.
+                val isLow = maxHeight < 400.dp + 110.dp * LocalDensity.current.fontScale
+                val side = maxOf(AgapSpacing.xl, (maxWidth - 560.dp) / 2)
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = side,
+                        end = side,
+                        top = if (isLow) AgapSpacing.sm else AgapSpacing.md,
+                        bottom = AgapSpacing.xxl + BottomBarRise
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(if (isLow) AgapSpacing.md else AgapSpacing.lg)
+                ) {
                     item {
-                        SosLocationGuardBanner(
+                        HomeReadiness(
+                            isOnline = uiState.isOnline,
                             hasLocationPermission = hasLocationPermission,
-                            onFixLocation = ::requestLocationReadiness
+                            gpsEnabled = gpsEnabled,
+                            hasLocationFix = uiState.userLocation != null,
+                            meshPeers = uiState.bleMeshState.nearbyDeviceCount
                         )
                     }
-                }
 
-                // The key keeps the type picked from the list when the banner above comes or goes.
-                item(key = "sos-dial") {
-                    // Works without a location: an SOS with no position is better than none.
-                    EmergencySosJoystick(
-                        emergencyTypes = uiState.emergencyTypes,
-                        selectedTypeCode = uiState.selectedEmergencyTypeCode,
-                        onTypeSelected = viewModel::selectEmergencyType,
-                        onEmergencyTriggered = viewModel::startSosCountdown,
-                        isLoading = uiState.isSendingSos || uiState.isSosPending,
-                        hapticsEnabled = uiState.vibrationAlertsEnabled
-                    )
-                }
+                    if (!locationReady) {
+                        item {
+                            SosLocationGuardBanner(
+                                hasLocationPermission = hasLocationPermission,
+                                onFixLocation = ::requestLocationReadiness
+                            )
+                        }
+                    }
 
-                item {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(AgapSpacing.md)
-                    ) {
-                        DetailedReportAction(
-                            onClick = onNavigateToReport,
-                            isOnline = uiState.isOnline,
-                            transmissionMode = uiState.transmissionMode,
-                            modifier = Modifier.fillMaxWidth()
+                    // The key keeps the type picked from the list when the banner above comes or goes.
+                    item(key = "sos-dial") {
+                        // Works without a location: an SOS with no position is better than none.
+                        EmergencySosJoystick(
+                            emergencyTypes = uiState.emergencyTypes,
+                            selectedTypeCode = uiState.selectedEmergencyTypeCode,
+                            onTypeSelected = viewModel::selectEmergencyType,
+                            onEmergencyTriggered = viewModel::startSosCountdown,
+                            isLoading = uiState.isSendingSos || uiState.isSosPending,
+                            hapticsEnabled = uiState.vibrationAlertsEnabled,
+                            compact = isLow
                         )
-                        CheckInAction(timer = checkInTimer, onClick = onNavigateToCheckIn)
-                        CommunicationsCard(
-                            uiState = uiState,
-                            expanded = showRelayDetails,
-                            onExpandedChange = { showRelayDetails = !showRelayDetails },
-                            onTransmissionModeSelected = viewModel::selectTransmissionMode,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                    }
+
+                    item {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(AgapSpacing.md)
+                        ) {
+                            DetailedReportAction(
+                                onClick = onNavigateToReport,
+                                isOnline = uiState.isOnline,
+                                transmissionMode = uiState.transmissionMode,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            CheckInAction(timer = checkInTimer, onClick = onNavigateToCheckIn)
+                            CommunicationsCard(
+                                uiState = uiState,
+                                expanded = showRelayDetails,
+                                onExpandedChange = { showRelayDetails = !showRelayDetails },
+                                onTransmissionModeSelected = viewModel::selectTransmissionMode,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
             }

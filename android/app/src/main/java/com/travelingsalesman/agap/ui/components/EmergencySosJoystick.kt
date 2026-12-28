@@ -79,6 +79,8 @@ internal fun rememberSosDial(
  * 5. Releasing while armed sends exactly that emergency code.
  * 6. Releasing early or cancelling sends nothing.
  * 7. More never sends. It opens the list of all types, and the type picked there takes its place.
+ *
+ * [compact] makes the words and the dial smaller for a screen that is too low for both.
  */
 @Composable
 fun EmergencySosJoystick(
@@ -89,7 +91,8 @@ fun EmergencySosJoystick(
     isLoading: Boolean,
     hapticsEnabled: Boolean = true,
     modifier: Modifier = Modifier,
-    isPreview: Boolean = false
+    isPreview: Boolean = false,
+    compact: Boolean = false
 ) {
     var isDragging by remember { mutableStateOf(false) }
     var pickedCode by rememberSaveable { mutableStateOf<String?>(null) }
@@ -131,19 +134,20 @@ fun EmergencySosJoystick(
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(vertical = AgapSpacing.sm)
+            modifier = if (compact) Modifier else Modifier.padding(vertical = AgapSpacing.sm)
         ) {
             JoystickHeader(
                 isLoading = isLoading,
-                isPreview = isPreview
+                isPreview = isPreview,
+                compact = compact
             )
 
-            Spacer(modifier = Modifier.height(AgapSpacing.sm))
+            if (!compact) Spacer(modifier = Modifier.height(AgapSpacing.sm))
 
             BoxWithConstraints(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
-                    .widthIn(max = 340.dp)
+                    .widthIn(max = if (compact) 300.dp else 340.dp)
                     .fillMaxWidth()
                     .aspectRatio(1f)
             ) {

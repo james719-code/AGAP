@@ -28,16 +28,19 @@ import androidx.compose.ui.unit.sp
 import com.travelingsalesman.agap.ui.theme.*
 
 @Composable
-internal fun JoystickHeader(isLoading: Boolean, isPreview: Boolean = false) {
-    val accent = if (isPreview) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
-            Box(Modifier.size(8.dp).background(accent, AgapShape.circle))
-            Text(
-                if (isPreview) "Practice mode" else "Emergency SOS",
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                color = accent
-            )
+internal fun JoystickHeader(isLoading: Boolean, isPreview: Boolean = false, compact: Boolean = false) {
+    val accent = if (isPreview) AgapStatus.info else AgapStatus.action
+    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)) {
+        // The big SOS button says the same, but nothing else says that this is only practice.
+        if (!compact || isPreview) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
+                Box(Modifier.size(8.dp).background(accent, AgapShape.circle))
+                Text(
+                    if (isPreview) "Practice mode" else "Emergency SOS",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = accent
+                )
+            }
         }
         Text(when {
             isLoading -> "Sending your alert…"
@@ -48,7 +51,8 @@ internal fun JoystickHeader(isLoading: Boolean, isPreview: Boolean = false) {
             modifier = Modifier.semantics { heading() })
         Text(if (isPreview) "Drag SOS toward a type to practice. No emergency alert will be sent."
             else "Drag the red button toward the help you need, then release.",
-            style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -110,10 +114,10 @@ private fun DialTarget(
 @Composable
 internal fun LargeTextSosLabels(
     options: List<EmergencyTypeOption>, selectedCode: String, enabled: Boolean,
-    onMore: (() -> Unit)? = null, onSelected: (String) -> Unit
+    modifier: Modifier = Modifier, onMore: (() -> Unit)? = null, onSelected: (String) -> Unit
 ) {
     FlowRow(
-        modifier = Modifier.fillMaxWidth().selectableGroup(),
+        modifier = modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm),
         verticalArrangement = Arrangement.spacedBy(AgapSpacing.sm)
     ) {
@@ -145,7 +149,7 @@ internal fun TypeLabel(icon: ImageVector, label: String, active: Boolean, iconTi
             // The weight keeps room for the check mark beside a long name.
             Text(label, style = MaterialTheme.typography.labelLarge, color = colors.onSurface,
                 modifier = Modifier.weight(1f, fill = false))
-            if (active) Icon(Icons.Outlined.CheckCircle, null, tint = colors.primary, modifier = Modifier.size(AgapSpacing.xl))
+            if (active) Icon(Icons.Outlined.CheckCircle, null, tint = colors.onPrimaryContainer, modifier = Modifier.size(AgapSpacing.xl))
         }
     }
 }
