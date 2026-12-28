@@ -28,6 +28,7 @@ import com.travelingsalesman.agap.data.repository.TelemetryRepository
 import com.travelingsalesman.agap.location.LocationRepository
 import com.travelingsalesman.agap.ui.components.EmergencyTypeOption
 import com.travelingsalesman.agap.ui.components.defaultEmergencyTypeOptions
+import com.travelingsalesman.agap.ui.components.offeredOrFirst
 import com.travelingsalesman.agap.ui.components.toEmergencyTypeOptions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -228,19 +229,10 @@ class HomeViewModel @Inject constructor(
             emergencyTypeRepository.getActiveEmergencyTypesFlow().collect { types ->
                 val options = types.toEmergencyTypeOptions()
 
-                val currentCode = _uiState.value.selectedEmergencyTypeCode
-                val selectedCode = if (
-                    options.any { it.code.equals(currentCode, ignoreCase = true) }
-                ) {
-                    currentCode
-                } else {
-                    options.first().code
-                }
-
                 _uiState.update {
                     it.copy(
                         emergencyTypes = options,
-                        selectedEmergencyTypeCode = selectedCode
+                        selectedEmergencyTypeCode = options.offeredOrFirst(it.selectedEmergencyTypeCode).code
                     )
                 }
             }
@@ -255,7 +247,7 @@ class HomeViewModel @Inject constructor(
         if (_uiState.value.isSendingSos || _uiState.value.isRefreshing) return
 
         _uiState.update {
-            it.copy(selectedEmergencyTypeCode = code)
+            it.copy(selectedEmergencyTypeCode = it.emergencyTypes.offeredOrFirst(code).code)
         }
     }
 
@@ -307,13 +299,12 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    /** Opens the cancel window for the exact type released on the joystick. */
+    /** Opens the cancel window for the type released on the joystick. */
     fun startSosCountdown(emergencyTypeCode: String) {
-        selectEmergencyType(emergencyTypeCode)
-        val label = _uiState.value.emergencyTypes.firstOrNull {
-            it.code.equals(emergencyTypeCode, ignoreCase = true)
-        }?.displayName ?: emergencyTypeCode.lowercase().replaceFirstChar { it.titlecase() }
-        sosCoordinator.startCountdown(emergencyTypeCode, label)
+        // The joystick keeps its types during a drag, so this one may just have been removed.
+        val type = _uiState.value.emergencyTypes.offeredOrFirst(emergencyTypeCode)
+        selectEmergencyType(type.code)
+        sosCoordinator.startCountdown(type.code, type.displayName)
     }
 
     /** Starts location sharing for an SOS that was sent before location was allowed. */

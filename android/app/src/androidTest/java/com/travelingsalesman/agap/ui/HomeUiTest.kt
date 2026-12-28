@@ -30,6 +30,8 @@ import java.io.File
 class HomeUiTest {
     @get:Rule val compose = createComposeRule()
 
+    private var types by mutableStateOf(defaultEmergencyTypeOptions())
+
     @Test fun lightHomeActionsNeverSendAnAlert() = checkHome(false, 1f, "home-light")
     @Test fun darkHomeActionsNeverSendAnAlert() = checkHome(true, 1f, "home-dark")
     @Test fun largeTextKeepsReportAndConnectionSettingsReachable() = checkHome(false, 1.5f, "home-large-text")
@@ -69,11 +71,42 @@ class HomeUiTest {
         compose.runOnIdle { assertEquals(listOf("FIRE"), sent) }
     }
 
+    @Test fun removingATypeDuringADragNeitherMovesTheDialNorDropsTheSos() {
+        val sent = mutableListOf<String>()
+        renderSos { sent += it }
+        compose.onNodeWithTag("sos-handle").performTouchInput {
+            down(center)
+            moveTo(center + Offset(105.dp.toPx(), -34.dp.toPx()), 600)
+        }
+        compose.runOnIdle { types = types.filter { it.code != "ACCIDENT" } }
+        compose.onNodeWithText("Accident").assertExists()
+
+        compose.onNodeWithTag("sos-handle").performTouchInput { up() }
+
+        compose.runOnIdle { assertEquals(listOf("FIRE"), sent) }
+        compose.onNodeWithText("Accident").assertDoesNotExist()
+    }
+
+    @Test fun theNextDragNeverSendsATypeThatWasReplaced() {
+        val sent = mutableListOf<String>()
+        renderSos { sent += it }
+        // The control must have been touched before, because it keeps its gesture code after that.
+        compose.onNodeWithTag("sos-handle").performTouchInput {
+            swipe(center, center + Offset(0f, -15.dp.toPx()), 300)
+        }
+        // As many types as before, but the one to the upper right is now Accident.
+        compose.runOnIdle { types = types.filter { it.code != "FIRE" } + EmergencyTypeOption("FLOOD", "Flood") }
+        compose.onNodeWithTag("sos-handle").performTouchInput {
+            swipe(center, center + Offset(105.dp.toPx(), -34.dp.toPx()), 600)
+        }
+        compose.runOnIdle { assertEquals(listOf("ACCIDENT"), sent) }
+    }
+
     private fun renderSos(onSend: (String) -> Unit) {
         compose.setContent {
             AGAPTheme(darkTheme = false) {
                 var selected by remember { mutableStateOf("MEDICAL") }
-                EmergencySosJoystick(defaultEmergencyTypeOptions(), selected, { selected = it }, onSend,
+                EmergencySosJoystick(types, selected, { selected = it }, onSend,
                     isLoading = false, hapticsEnabled = false)
             }
         }

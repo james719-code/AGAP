@@ -41,16 +41,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.travelingsalesman.agap.data.local.TransmissionMode
 import com.travelingsalesman.agap.domain.model.LocationSource
+import com.travelingsalesman.agap.ui.components.EmergencyTypeOption
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
 import com.travelingsalesman.agap.ui.theme.AgapStatus
-import com.travelingsalesman.agap.ui.theme.EmergencyType
 import com.travelingsalesman.agap.ui.theme.glassCard
 
-private val reportCategories = listOf(
-    EmergencyType.MEDICAL, EmergencyType.FIRE, EmergencyType.ACCIDENT,
-    EmergencyType.DISASTER, EmergencyType.CRIME
-)
 private val reportSubjects = listOf(
     "SELF" to "Me",
     "OTHER_PERSON" to "Someone else",
@@ -101,7 +97,7 @@ internal fun AdaptiveReportForm(
     }
 
     ReportSection("2", "Emergency type") {
-        EmergencyTypeChoices(uiState.selectedType, canEdit, onTypeSelected)
+        EmergencyTypeChoices(uiState.emergencyTypes, uiState.reportedType, canEdit, onTypeSelected)
     }
 
     ReportSection("3", "Who needs help?") {
@@ -240,15 +236,20 @@ private fun LocationStatus(uiState: ReportUiState) {
 }
 
 @Composable
-private fun EmergencyTypeChoices(selectedType: String, enabled: Boolean, onSelected: (String) -> Unit) {
+private fun EmergencyTypeChoices(
+    types: List<EmergencyTypeOption>,
+    selectedType: String,
+    enabled: Boolean,
+    onSelected: (String) -> Unit
+) {
     val colors = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
         val columns = if (maxWidth >= 300.dp && LocalDensity.current.fontScale <= 1.3f) 2 else 1
         Column(verticalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
-            reportCategories.chunked(columns).forEach { categories ->
+            types.chunked(columns).forEach { rowTypes ->
                 Row(horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
-                    categories.forEach { category ->
-                        val selected = category.name.equals(selectedType, ignoreCase = true)
+                    rowTypes.forEach { type ->
+                        val selected = type.code == selectedType
                         val background = if (selected) colors.primaryContainer else colors.surface
                         val foreground = if (selected) colors.onPrimaryContainer else colors.onSurface
                         Row(
@@ -261,7 +262,7 @@ private fun EmergencyTypeChoices(selectedType: String, enabled: Boolean, onSelec
                                     borderColor = if (selected) colors.primary else colors.outlineVariant
                                 )
                                 .selectable(selected, enabled = enabled, role = Role.RadioButton) {
-                                    onSelected(category.name)
+                                    onSelected(type.code)
                                 }
                                 .padding(horizontal = AgapSpacing.md, vertical = AgapSpacing.sm),
                             verticalAlignment = Alignment.CenterVertically,
@@ -271,9 +272,9 @@ private fun EmergencyTypeChoices(selectedType: String, enabled: Boolean, onSelec
                                 Modifier.size(36.dp).background(colors.surface, AgapShape.circle),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(category.icon, null, tint = foreground)
+                                Icon(type.icon, null, tint = foreground)
                             }
-                            Text(category.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = foreground)
+                            Text(type.displayName, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = foreground)
                             if (selected) {
                                 Icon(Icons.Outlined.CheckCircle, null, tint = foreground, modifier = Modifier.size(AgapSpacing.lg))
                             }

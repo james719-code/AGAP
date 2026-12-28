@@ -10,11 +10,17 @@ import com.travelingsalesman.agap.data.local.TransmissionMode
 import com.travelingsalesman.agap.data.local.dao.CatalogDao
 import com.travelingsalesman.agap.data.local.entity.CachedBarangayEntity
 import com.travelingsalesman.agap.domain.model.LocationSource
+import com.travelingsalesman.agap.data.repository.EmergencyTypeRepository
 import com.travelingsalesman.agap.data.repository.SubmitReportParams
 import com.travelingsalesman.agap.data.repository.SubmitReportResult
 import com.travelingsalesman.agap.domain.usecase.SubmitIncidentReportUseCase
 import com.travelingsalesman.agap.location.LocationRepository
 import com.travelingsalesman.agap.ui.components.DEFAULT_LEGAZPI_BARANGAYS
+import com.travelingsalesman.agap.ui.components.EmergencyTypeOption
+import com.travelingsalesman.agap.ui.components.defaultEmergencyTypeOptions
+import com.travelingsalesman.agap.ui.components.offeredOrFirst
+import com.travelingsalesman.agap.ui.components.orderEmergencyTypes
+import com.travelingsalesman.agap.ui.components.toEmergencyTypeOptions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +36,7 @@ enum class ReportPhase {
 
 data class ReportUiState(
     val phase: ReportPhase = ReportPhase.FORM,
+    val emergencyTypes: List<EmergencyTypeOption> = reportTypeOptions(defaultEmergencyTypeOptions()),
     val selectedType: String = "MEDICAL",
     val selectedSubtype: String = "GENERAL",
     val subjectRelation: String = "SELF",
@@ -57,6 +64,10 @@ data class ReportUiState(
     val transmissionMode: TransmissionMode = TransmissionMode.AUTO,
     val cachedBarangays: List<CachedBarangayEntity> = emptyList()
 ) {
+    /** The chosen type, or the first one offered if an administrator has removed it since. */
+    val reportedType: String
+        get() = emergencyTypes.offeredOrFirst(selectedType).code
+
     /** A dispatchable point must be a valid GPS fix or a confirmed manual map pin. */
     val hasConfirmedIncidentLocation: Boolean
         get() = locationSource.isActualIncidentLocationSource() &&
@@ -84,6 +95,15 @@ data class ReportUiState(
             )
 }
 
+/**
+ * The report form offers the standard types, without those an administrator has removed. Added
+ * types are offered only if no standard type is left.
+ */
+internal fun reportTypeOptions(offered: List<EmergencyTypeOption>): List<EmergencyTypeOption> =
+    orderEmergencyTypes(defaultEmergencyTypeOptions())
+        .filter { standard -> offered.any { it.code.equals(standard.code, ignoreCase = true) } }
+        .ifEmpty { offered }
+
 internal fun hasValidIncidentCoordinates(latitude: Double?, longitude: Double?): Boolean {
     return latitude != null &&
         longitude != null &&
@@ -107,6 +127,7 @@ class ReportViewModel @Inject constructor(
     private val locationRepository: LocationRepository,
     private val networkMonitor: NetworkMonitor,
     private val catalogDao: CatalogDao,
+    private val emergencyTypeRepository: EmergencyTypeRepository,
     private val serverConfigManager: ServerConfigManager,
     private val bleMeshManager: BleMeshManager
 ) : ViewModel() {
@@ -132,6 +153,11 @@ class ReportViewModel @Inject constructor(
                 DEFAULT_LEGAZPI_BARANGAYS
             }
             _uiState.update { it.copy(cachedBarangays = barangays) }
+        }
+        viewModelScope.launch {
+            emergencyTypeRepository.getActiveEmergencyTypesFlow().collect { types ->
+                _uiState.update { it.copy(emergencyTypes = reportTypeOptions(types.toEmergencyTypeOptions())) }
+            }
         }
         acquireGpsLocation()
     }
@@ -238,7 +264,7 @@ class ReportViewModel @Inject constructor(
             val state = _uiState.value
 
             val params = SubmitReportParams(
-                emergencyType = state.selectedType,
+                emergencyType = state.reportedType,
                 subtype = state.selectedSubtype,
                 subjectRelation = state.subjectRelation,
                 immediateDanger = state.immediateDanger,

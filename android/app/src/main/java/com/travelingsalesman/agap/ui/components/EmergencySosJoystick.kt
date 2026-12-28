@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +51,21 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
+ * The types on the SOS dial, at most six. They stay as they are during a drag, so that a sync
+ * cannot put another type under the finger or drop the SOS.
+ */
+@Composable
+internal fun rememberDialOptions(
+    emergencyTypes: List<EmergencyTypeOption>,
+    isDragging: Boolean
+): State<List<EmergencyTypeOption>> {
+    val offered = remember(emergencyTypes) {
+        orderEmergencyTypes(emergencyTypes.ifEmpty { defaultEmergencyTypeOptions() }).take(6)
+    }
+    return remember { mutableStateOf(offered) }.apply { if (!isDragging) value = offered }
+}
+
+/**
  * Premium radial SOS selector.
  *
  * Safety model:
@@ -71,13 +87,9 @@ fun EmergencySosJoystick(
     modifier: Modifier = Modifier,
     isPreview: Boolean = false
 ) {
-    val options = remember(emergencyTypes) {
-        orderEmergencyTypes(
-            emergencyTypes.ifEmpty {
-                defaultEmergencyTypeOptions()
-            }
-        ).take(6)
-    }
+    var isDragging by remember { mutableStateOf(false) }
+    val dialOptions = rememberDialOptions(emergencyTypes, isDragging)
+    val options = dialOptions.value
 
     val haptics = LocalHapticFeedback.current
     fun performAlertHaptic() {
@@ -89,7 +101,6 @@ fun EmergencySosJoystick(
     val largeText = density.fontScale > 1.3f
 
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
-    var isDragging by remember { mutableStateOf(false) }
     var candidateIndex by remember { mutableIntStateOf(-1) }
     var armedHapticPlayed by remember { mutableStateOf(false) }
 
@@ -336,8 +347,8 @@ fun EmergencySosJoystick(
                             )
                         }
                         .zIndex(8f)
-                        .pointerInput(isLoading, options.size, maxDragRadiusPx) {
-                            if (!isLoading && options.isNotEmpty()) {
+                        .pointerInput(isLoading, maxDragRadiusPx) {
+                            if (!isLoading) {
                                 detectDragGestures(
                                     onDragStart = {
                                         isDragging = true
@@ -352,7 +363,7 @@ fun EmergencySosJoystick(
                                         armedHapticPlayed = false
                                     },
                                     onDragEnd = {
-                                        val target = options.getOrNull(candidateIndex)
+                                        val target = dialOptions.value.getOrNull(candidateIndex)
                                         val shouldSend = target != null &&
                                             offsetMagnitude(dragOffset) >= dispatchThresholdPx
 
@@ -375,14 +386,14 @@ fun EmergencySosJoystick(
                                         dragOffset = next
 
                                         val nextCandidate = if (offsetMagnitude(next) >= selectionThresholdPx) {
-                                            nearestRadialIndex(next, options.size)
+                                            nearestRadialIndex(next, dialOptions.value.size)
                                         } else {
                                             -1
                                         }
 
                                         if (nextCandidate != candidateIndex) {
                                             candidateIndex = nextCandidate
-                                            options.getOrNull(nextCandidate)?.let { target ->
+                                            dialOptions.value.getOrNull(nextCandidate)?.let { target ->
                                                 onTypeSelected(target.code)
                                                 performAlertHaptic()
                                             }

@@ -57,6 +57,7 @@ import com.travelingsalesman.agap.core.checkin.CheckInStatus
 import com.travelingsalesman.agap.core.checkin.CheckInTimer
 import com.travelingsalesman.agap.ui.components.AgapTopBar
 import com.travelingsalesman.agap.ui.components.EmergencyTypeOption
+import com.travelingsalesman.agap.ui.components.offeredOrFirst
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
 import com.travelingsalesman.agap.ui.theme.AgapStatus
@@ -182,6 +183,7 @@ private fun CheckInSetup(
     var dueAtMs by rememberSaveable { mutableLongStateOf(0L) }
     var chosenMinutes by rememberSaveable { mutableStateOf<Int?>(null) }
     var typeCode by rememberSaveable { mutableStateOf("MEDICAL") }
+    val chosenType = emergencyTypes.offeredOrFirst(typeCode)
     var note by rememberSaveable { mutableStateOf("") }
 
     // The button stays on screen, so a small phone never hides it below the form.
@@ -227,7 +229,7 @@ private fun CheckInSetup(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
                 emergencyTypes.forEach { type ->
                     FilterChip(
-                        selected = type.code.equals(typeCode, ignoreCase = true),
+                        selected = type == chosenType,
                         onClick = { typeCode = type.code },
                         label = { Text(type.displayName) }
                     )
@@ -252,7 +254,7 @@ private fun CheckInSetup(
             onClick = {
                 // Counted from this tap, not from when the choice was made.
                 val due = chosenMinutes?.let { System.currentTimeMillis() + it * MINUTE_MS } ?: dueAtMs
-                onArm(due, typeCode, note)
+                onArm(due, chosenType.code, note)
             },
             enabled = dueAtMs > 0L && !isBusy,
             modifier = Modifier

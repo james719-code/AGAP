@@ -434,6 +434,21 @@ interface EmergencyTypeDao {
 
     @Query("DELETE FROM emergency_types")
     suspend fun deleteAll()
+
+    @Query("UPDATE emergency_types SET is_active = 0")
+    suspend fun deactivateAll()
+
+    /**
+     * Offers only these types. Rows that are not in the list stay, because older reports still
+     * refer to them.
+     */
+    @Transaction
+    suspend fun replaceActiveEmergencyTypes(emergencyTypes: List<EmergencyTypeEntity>) {
+        // An empty answer must not leave people without a type to choose.
+        if (emergencyTypes.isEmpty()) return
+        deactivateAll()
+        insertEmergencyTypes(emergencyTypes)
+    }
 }
 
 @Dao

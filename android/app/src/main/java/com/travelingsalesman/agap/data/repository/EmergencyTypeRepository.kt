@@ -42,9 +42,8 @@ class EmergencyTypeRepositoryImpl @Inject constructor(
     }
 
     override suspend fun syncEmergencyTypes(types: List<EmergencyTypeDto>) {
-        if (types.isNotEmpty()) {
-            emergencyTypeDao.insertEmergencyTypes(types.map { it.toEntity() })
-        }
+        // The server always sends all active types, so a missing one was deleted or switched off.
+        emergencyTypeDao.replaceActiveEmergencyTypes(types.map { it.toEntity() })
     }
 
     override suspend fun seedDefaultEmergencyTypes() {
@@ -54,7 +53,7 @@ class EmergencyTypeRepositoryImpl @Inject constructor(
     private suspend fun cachedFallback(errorMessage: String): Result<List<EmergencyTypeDto>> {
         val cached = emergencyTypeDao.getAllEmergencyTypes()
         if (cached.isNotEmpty()) {
-            return Result.Success(cached.map { it.toDto() })
+            return Result.Success(cached.filter { it.isActive }.map { it.toDto() })
         }
 
         seedDefaultEmergencyTypes()

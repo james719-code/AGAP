@@ -2,6 +2,9 @@ package com.travelingsalesman.agap.ui
 
 import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
@@ -27,6 +30,7 @@ class SosTypePickerUiTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private var types by mutableStateOf(defaultEmergencyTypeOptions())
     private val chosen = mutableListOf<String>()
     private var cancels = 0
 
@@ -45,6 +49,20 @@ class SosTypePickerUiTest {
         compose.runOnIdle {
             assertEquals(listOf("MEDICAL", "FIRE", "ACCIDENT", "DISASTER", "CRIME"), chosen)
         }
+    }
+
+    @Test
+    fun removingATypeDuringASwipeDoesNotDropTheChoice() {
+        show(fontScale = 1f)
+        compose.onNodeWithText("What is the emergency?").performTouchInput {
+            down(center)
+            moveBy(Offset(380f, -120f))
+        }
+        compose.runOnIdle { types = types.filter { it.code != "ACCIDENT" } }
+        compose.onNodeWithText("What is the emergency?").performTouchInput { up() }
+
+        compose.runOnIdle { assertEquals(listOf("FIRE"), chosen) }
+        compose.onNodeWithText("Accident").assertDoesNotExist()
     }
 
     @Test
@@ -73,7 +91,7 @@ class SosTypePickerUiTest {
         CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
             AGAPTheme(darkTheme = true) {
                 SosTypePicker(
-                    emergencyTypes = defaultEmergencyTypeOptions(),
+                    emergencyTypes = types,
                     secondsRemaining = 15,
                     onChosen = { chosen += it.code },
                     onCancel = { cancels++ }

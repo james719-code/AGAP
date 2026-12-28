@@ -52,7 +52,8 @@ import com.travelingsalesman.agap.ui.components.LargeTextSosLabels
 import com.travelingsalesman.agap.ui.components.PremiumEmergencyTarget
 import com.travelingsalesman.agap.ui.components.defaultEmergencyTypeOptions
 import com.travelingsalesman.agap.ui.components.nearestRadialIndex
-import com.travelingsalesman.agap.ui.components.orderEmergencyTypes
+import com.travelingsalesman.agap.ui.components.offeredOrFirst
+import com.travelingsalesman.agap.ui.components.rememberDialOptions
 import com.travelingsalesman.agap.ui.components.toEmergencyTypeOptions
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
@@ -103,7 +104,11 @@ fun SosAlertHost(modifier: Modifier = Modifier, viewModel: SosAlertViewModel = h
         SosTypePicker(
             emergencyTypes = types,
             secondsRemaining = seconds,
-            onChosen = { coordinator.startCountdown(it.code, it.displayName) },
+            onChosen = {
+                // The picker keeps its types during a swipe, so this one may just have been removed.
+                val type = types.offeredOrFirst(it.code)
+                coordinator.startCountdown(type.code, type.displayName)
+            },
             onCancel = coordinator::cancel
         )
     }
@@ -122,12 +127,13 @@ internal fun SosTypePicker(
     onChosen: (EmergencyTypeOption) -> Unit,
     onCancel: () -> Unit
 ) {
-    val options = remember(emergencyTypes) { orderEmergencyTypes(emergencyTypes).take(6) }
     val choose by rememberUpdatedState(onChosen)
     val density = LocalDensity.current
     val swipeThresholdPx = with(density) { SWIPE_THRESHOLD.toPx() }
     val largeText = density.fontScale > 1.3f
     var swipe by remember { mutableStateOf(Offset.Zero) }
+    val dialOptions = rememberDialOptions(emergencyTypes, isDragging = swipe != Offset.Zero)
+    val options = dialOptions.value
     val candidate = if (swipe.getDistance() >= swipeThresholdPx) nearestRadialIndex(swipe, options.size) else -1
 
     Dialog(
@@ -148,7 +154,7 @@ internal fun SosTypePicker(
                         if (largeText) {
                             Modifier.verticalScroll(rememberScrollState())
                         } else {
-                            Modifier.pointerInput(options) {
+                            Modifier.pointerInput(swipeThresholdPx) {
                                 detectDragGestures(
                                     onDragStart = { swipe = Offset.Zero },
                                     onDragCancel = { swipe = Offset.Zero },
@@ -156,7 +162,8 @@ internal fun SosTypePicker(
                                         val end = swipe
                                         swipe = Offset.Zero
                                         if (end.getDistance() >= swipeThresholdPx) {
-                                            options.getOrNull(nearestRadialIndex(end, options.size))?.let { choose(it) }
+                                            val shown = dialOptions.value
+                                            shown.getOrNull(nearestRadialIndex(end, shown.size))?.let { choose(it) }
                                         }
                                     },
                                     onDrag = { change, amount ->

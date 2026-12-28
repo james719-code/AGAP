@@ -77,6 +77,10 @@ fun List<EmergencyTypeEntity>.toEmergencyTypeOptions(): List<EmergencyTypeOption
         .map { EmergencyTypeOption(it.code, it.name, it.targetAgencyType) }
         .ifEmpty { defaultEmergencyTypeOptions() }
 
+/** The type with this code, or the first one on the SOS dial if an administrator has removed it. */
+internal fun List<EmergencyTypeOption>.offeredOrFirst(code: String): EmergencyTypeOption =
+    firstOrNull { it.code.equals(code, ignoreCase = true) } ?: orderEmergencyTypes(this).first()
+
 @Composable
 fun EmergencyTypePicker(
     selectedTypeCode: String,
