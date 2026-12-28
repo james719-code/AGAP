@@ -168,6 +168,7 @@
   --status-info: #176275;
   --status-info-bg: #e1eff2;
   --sev-critical: #c42b1c;
+  --sev-critical-ink: #ffffff;  /* text on --sev-critical, 5.7:1 */
   --sev-high: #d9480f;
   --sev-moderate: #d18b00;
   --sev-resolved: #2f7d4f;
@@ -225,6 +226,7 @@
   --status-info: #94d6df;
   --status-info-bg: #142e36;
   --sev-critical: #ff6b57;
+  --sev-critical-ink: #2a0d07;  /* 6.5:1; white would be 2.8:1 */
   --sev-high: #ff8a3d;
   --sev-moderate: #f2b544;
   --sev-resolved: #5fcf8e;
@@ -405,7 +407,7 @@
   }
 
   .workspace-brand {
-    background: linear-gradient(135deg, #18252b 0%, #11191d 100%);
+    background: #11191d;
     color: #f1f6f2;
     border: 1px solid var(--workspace-rail-rule);
   }
@@ -922,7 +924,7 @@
 .overview-metric[data-tone="resolved"] { --metric-accent: var(--sev-resolved); }
 .overview-metric[data-tone="moderate"] { --metric-accent: var(--sev-moderate); }
 .overview-metric[data-tone="critical"][data-active="true"] {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--sev-critical) 9%, var(--card)) 0%, var(--card) 70%);
+  background: color-mix(in srgb, var(--sev-critical) 9%, var(--card));
   border-color: color-mix(in srgb, var(--sev-critical) 40%, var(--border));
 }
 .overview-metric:hover { border-color: color-mix(in srgb, var(--metric-accent, var(--primary)) 60%, var(--border)); }
@@ -979,37 +981,22 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background:
-    radial-gradient(60rem 32rem at 85% -10%, #b9332338 0%, transparent 60%),
-    radial-gradient(40rem 26rem at -10% 110%, #176e7e33 0%, transparent 60%),
-    linear-gradient(180deg, #0b1114 0%, #0e171b 100%);
+  background: #0b1114;
   color: var(--hero-ink);
-}
-.hero-ops::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-image:
-    linear-gradient(#ffffff0a 1px, transparent 1px),
-    linear-gradient(90deg, #ffffff0a 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse at 60% 40%, #000 30%, transparent 75%);
 }
 .hero-ops h1 { color: var(--hero-ink); }
 /* ── Command Center v2 ─────────────────────────────────────────── */
 .situation-banner-alert {
   border-color: color-mix(in srgb, var(--sev-critical) 45%, var(--border));
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--sev-critical) 16%, var(--card)) 0%, var(--card) 75%);
+  background: color-mix(in srgb, var(--sev-critical) 12%, var(--card));
   color: var(--foreground);
 }
-.situation-banner-alert .situation-icon { background: var(--sev-critical); color: #fff; box-shadow: 0 10px 24px -10px var(--sev-critical); }
-.situation-banner-alert .situation-cta { background: var(--sev-critical); color: #fff; }
+.situation-banner-alert .situation-icon { background: var(--sev-critical); color: var(--sev-critical-ink); }
+.situation-banner-alert .situation-cta { background: var(--sev-critical); color: var(--sev-critical-ink); }
 .situation-banner-alert .situation-cta:hover { filter: brightness(1.08); }
 .situation-banner-clear {
   border-color: color-mix(in srgb, var(--sev-resolved) 35%, var(--border));
-  background: linear-gradient(90deg, color-mix(in srgb, var(--sev-resolved) 12%, var(--card)) 0%, var(--card) 75%);
+  background: color-mix(in srgb, var(--sev-resolved) 10%, var(--card));
 }
 .situation-banner-clear .situation-icon { background: color-mix(in srgb, var(--sev-resolved) 18%, transparent); color: var(--sev-resolved); }
 
@@ -1097,7 +1084,7 @@
 .rail-link:hover { color: #fff; }
 .rail-link:hover .rail-link-icon { background: #ffffff10; }
 .rail-link-active { color: #fff; }
-.rail-link-active .rail-link-icon { background: #c8321f; color: #fff; box-shadow: 0 6px 16px -6px #c8321f; }
+.rail-link-active .rail-link-icon { background: #c8321f; color: #fff; }
 .rail-link:focus-visible { outline: 2px solid #f2a540; outline-offset: -2px; }
 
 /* ── Header ─────────────────────────────────────────── */
@@ -1314,7 +1301,7 @@
     left: 2.25rem;
     right: .25rem;
     height: 2px;
-    background: linear-gradient(90deg, var(--sev-info), color-mix(in srgb, var(--sev-info) 25%, transparent));
+    background: color-mix(in srgb, var(--sev-info) 50%, var(--card));
   }
 }
 .response-node {

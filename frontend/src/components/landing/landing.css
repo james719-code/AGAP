@@ -162,12 +162,12 @@
 .lp-toggle button[aria-pressed='true'] { background: #fff; color: var(--ink); }
 .lp-toggle svg { width: 1.125rem; height: 1.125rem; }
 .lp-route-description { min-height: 9.5rem; margin-top: 1.25rem; font-size: 1.125rem; color: #e3f0f2; }
-.alert-route-map { position: absolute; top: 0; right: 0; width: 68%; height: 100%; font-family: inherit; }
-.alert-route-land { mask: url(#route-land-mask); }
+/* The map starts 1rem after the text column, so no text runs over the land. */
+.alert-route-map { position: absolute; top: 0; right: 0; width: calc(50% + 12.75rem); height: 100%; font-family: inherit; }
 .alert-route-land-neighbors { fill: var(--teal-land); fill-rule: evenodd; }
 .alert-route-land-camsur { fill: var(--paper); fill-rule: evenodd; }
 .alert-route-water-labels { fill: #b9dce3; font-size: 12px; }
-.alert-route-map-title { fill: #6a7f78; font-size: 15px; font-weight: 600; }
+.alert-route-map-title { fill: #5c706a; font-size: 15px; font-weight: 600; }
 .alert-route-alternate, .alert-route-underlay, .alert-route-active { fill: none; stroke-linecap: round; }
 .alert-route-alternate { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 2 6; opacity: .45; }
 .alert-route-underlay { stroke: #fff; stroke-width: 9; }
@@ -202,6 +202,13 @@
 .lp-footer-end { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 2rem; margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); font-size: .875rem; }
 .lp-footer-end a { text-decoration: underline; text-underline-offset: .15em; }
 
+@media (max-width: 79.99rem) {
+  .lp-route { min-height: 0; }
+  .lp-route-side { padding-block: 4rem 1rem; }
+  .lp-route-side > * { max-width: 34rem; }
+  .lp-route-description { min-height: 6.75rem; }
+  .alert-route-map { position: static; width: 100%; height: auto; max-height: 36rem; aspect-ratio: 560 / 318; }
+}
 @media (max-width: 71.99rem) {
   .lp-nav, .lp-signin { display: none; }
   .lp-menu-button, .lp-mobile-nav { display: grid; }
@@ -216,13 +223,7 @@
   .lp-steps li { padding: 0 0 2rem 2rem; border-top: 0; border-left: 3px solid var(--teal); }
   .lp-steps li::before { left: -.6875rem; top: .125rem; }
   .lp-steps li:last-child { padding-bottom: 0; }
-  .lp-route { min-height: 0; }
-  .lp-route-side { padding-block: 4rem 1rem; }
-  .lp-route-side > * { max-width: 34rem; }
-  .lp-route-description { min-height: 6.75rem; }
-  .alert-route-map { position: static; width: 100%; height: auto; aspect-ratio: 560 / 318; }
   .alert-route-water-labels { display: none; }
-  .alert-route-land { mask: none; }
 }
 @media (max-width: 40rem) {
   .lp-actions .lp-btn, .lp-copy .lp-btn, .lp-plan-end .lp-btn, .lp-contact .lp-btn { width: 100%; }

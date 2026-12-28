@@ -75,7 +75,7 @@ export const LoginPage: React.FC = () => {
 
           <div>
             <p className="max-w-xl text-4xl font-bold leading-[1.12] tracking-tight xl:text-5xl">
-              Every alert matters.<br /><span className="bg-gradient-to-r from-[#ff7a63] to-[#f2a540] bg-clip-text text-transparent">Coordinate the response.</span>
+              Every alert matters.<br /><span className="text-[#ff7a63]">Coordinate the response.</span>
             </p>
             <p className="mt-5 max-w-md text-base leading-relaxed text-[#a9b8bf]">
               Monitor incoming distress alerts, locate incidents, and coordinate responder assignments from one shared workspace.
