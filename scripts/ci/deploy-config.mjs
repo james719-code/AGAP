@@ -16,6 +16,18 @@ function httpsUrl(value, key) {
   return url;
 }
 
+/** The key file that lets the API ring phones through Firebase, or null when push is not set up. */
+function firebaseKey(env) {
+  if (!env.AGAP_FCM_SERVICE_ACCOUNT?.trim()) return null;
+  try {
+    const key = JSON.parse(env.AGAP_FCM_SERVICE_ACCOUNT);
+    if (key.project_id && key.client_email && key.private_key.includes('-----BEGIN PRIVATE KEY-----')) return key;
+  } catch {
+    // The message below must not show any of the key.
+  }
+  throw new Error('AGAP_FCM_SERVICE_ACCOUNT must be the whole private key file from Firebase');
+}
+
 export function productionConfig(env) {
   const api = httpsUrl(requireSetting(env, 'AGAP_API_URL'), 'AGAP_API_URL');
   if (api.pathname !== '/api/v1') throw new Error('AGAP_API_URL must end in /api/v1');
@@ -40,6 +52,7 @@ export function validate(env) {
       throw new Error('AGAP_POSTGRES_URL must use the dedicated agap_api transaction pooler login for this project');
     }
     if (!env.AGAP_POSTGRES_CA_PEM.includes('-----BEGIN CERTIFICATE-----')) throw new Error('Invalid AGAP_POSTGRES_CA_PEM');
+    firebaseKey(env);
   }
   if (env.DEPLOY_CLOUDFLARE === 'true' || env.DEPLOY_WEB === 'true') {
     for (const key of ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID']) requireSetting(env, key);
@@ -71,7 +84,10 @@ export function gatewayConfig(env) {
 
 export function supabaseSecrets(env) {
   const keys = ['AGAP_GATEWAY_SECRET', 'AGAP_POSTGRES_URL', 'AGAP_POSTGRES_CA_PEM'];
-  const data = keys.map(key => `${key}=${JSON.stringify(requireSetting(env, key))}`).join('\n') + '\n';
+  let data = keys.map(key => `${key}=${JSON.stringify(requireSetting(env, key))}`).join('\n') + '\n';
+  const push = firebaseKey(env);
+  // In base64, because the Supabase CLI would change the quotes and line breaks inside this JSON.
+  if (push) data += `AGAP_FCM_SERVICE_ACCOUNT=${Buffer.from(JSON.stringify(push)).toString('base64')}\n`;
   writeFileSync(join(requireSetting(env, 'RUNNER_TEMP'), 'agap-supabase.env'), data, { mode: 0o600 });
 }
 

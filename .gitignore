@@ -73,6 +73,7 @@ deploy/*.tmp
 *firebase-adminsdk-*.json
 service-account*.json
 serviceAccountKey.json
+google-services.json
 *.agap-snapshot.json
 *.agap-turso.sql
 
