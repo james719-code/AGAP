@@ -47,18 +47,28 @@ data class EmergencyTypeOption(
     val displayName: String,
     val targetAgencyType: String? = null
 ) {
-    private val canonicalType: EmergencyType
-        get() = EmergencyType.fromCode(code)
+    private val standardType: EmergencyType?
+        get() = EmergencyType.standard(code)
+
+    /** A type that an administrator added has no icon or color of its own, so it takes those of its agency. */
+    private val appearance: EmergencyType
+        get() = standardType ?: EmergencyType.forAgency(targetAgencyType)
+
+    /** Short for a standard type. An added type keeps its real name, so that nobody takes it for another one. */
+    val label: String
+        get() = standardType?.label ?: displayName
 
     val icon: ImageVector
-        get() = canonicalType.icon
+        get() = appearance.icon
 
-    @Composable
-    fun iconTintColor(): Color = canonicalType.color
+    fun iconTintColor(): Color = appearance.color
 
-    @Composable
-    fun iconBgColor(): Color = canonicalType.color.copy(alpha = 0.15f)
+    fun iconBgColor(): Color = appearance.color.copy(alpha = 0.15f)
 }
+
+/** The type with this code. One that is no longer offered keeps its code as its name. */
+fun List<EmergencyTypeOption>.forCode(code: String): EmergencyTypeOption =
+    firstOrNull { it.code.equals(code, ignoreCase = true) } ?: EmergencyTypeOption(code, code)
 
 fun defaultEmergencyTypeOptions(): List<EmergencyTypeOption> {
     val agencyByCode = mapOf(

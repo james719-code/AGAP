@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,10 +54,9 @@ internal fun JoystickHeader(isLoading: Boolean, isPreview: Boolean = false) {
 internal fun PremiumEmergencyTarget(
     option: EmergencyTypeOption, isCandidate: Boolean, isSelected: Boolean,
     enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
-    showLabel: Boolean = true
+    showLabel: Boolean = true, labelAlignment: Alignment = Alignment.TopCenter
 ) {
     val accent = option.iconTintColor()
-    val label = EmergencyType.fromCode(option.code).label
     val active = isSelected || isCandidate
     val foreground = MaterialTheme.colorScheme.onSurface
     Column(modifier.semantics { selected = active }
@@ -74,8 +74,10 @@ internal fun PremiumEmergencyTarget(
             }
         }
         if (showLabel) {
-            Text(label, color = foreground, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                textAlign = TextAlign.Center, maxLines = 2)
+            // An administrator can choose a long name. It may be larger than the tap area, which keeps its size.
+            Text(option.label, color = foreground, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.wrapContentSize(labelAlignment, unbounded = true).widthIn(max = 96.dp))
         }
     }
 }
@@ -103,7 +105,9 @@ internal fun LargeTextSosLabels(
                 Row(Modifier.padding(AgapSpacing.sm), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(AgapSpacing.sm)) {
                     Icon(option.icon, null, tint = colors.onSurface, modifier = Modifier.size(AgapSpacing.xxl))
-                    Text(EmergencyType.fromCode(option.code).label, style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
+                    // The weight keeps room for the check mark beside a long name.
+                    Text(option.label, style = MaterialTheme.typography.labelLarge, color = colors.onSurface,
+                        modifier = Modifier.weight(1f, fill = false))
                     if (active) Icon(Icons.Outlined.CheckCircle, null, tint = colors.primary, modifier = Modifier.size(AgapSpacing.xl))
                 }
             }

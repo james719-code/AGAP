@@ -18,7 +18,14 @@ class DomainColorsTest {
         assertEquals(EmergencyType.CRIME, EmergencyType.fromCode("POLICE"))
         assertEquals(EmergencyType.CRIME, EmergencyType.fromCode("security concern"))
         assertEquals(EmergencyType.DISASTER, EmergencyType.fromCode("Natural calamity"))
-        assertEquals(EmergencyType.MEDICAL, EmergencyType.fromCode(null))
+    }
+
+    @Test
+    fun unknownEmergencyTypeIsAnAccidentAsInTheHostedApi() {
+        // Bluetooth packets carry an added type as UNKNOWN.
+        listOf("UNKNOWN", "FLOOD", "", null).forEach { code ->
+            assertEquals("Code $code", EmergencyType.ACCIDENT, EmergencyType.fromCode(code))
+        }
     }
 
     @Test

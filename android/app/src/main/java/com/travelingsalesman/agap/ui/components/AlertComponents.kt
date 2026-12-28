@@ -345,6 +345,7 @@ fun RadioTowerIllustration() {
 @Composable
 fun LocalSosCard(
     report: LocalIncidentReportEntity,
+    emergencyTypes: List<EmergencyTypeOption>,
     isCitizen: Boolean = false,
     cardBg: Color,
     borderCol: Color,
@@ -388,15 +389,15 @@ fun LocalSosCard(
         colors = CardDefaults.cardColors(containerColor = cardBg)
     ) {
         Column(modifier = Modifier.padding(AgapSpacing.md)) {
-            Row(
+            // Beside a long name, the delivery status moves to the next line.
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                val badgeColor = EmergencyType.fromCode(report.emergencyType).color
+                val type = emergencyTypes.forCode(report.emergencyType)
                 Text(
-                    text = report.emergencyType.uppercase(),
-                    color = badgeColor,
+                    text = type.label.uppercase(),
+                    color = type.iconTintColor(),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold
                 )

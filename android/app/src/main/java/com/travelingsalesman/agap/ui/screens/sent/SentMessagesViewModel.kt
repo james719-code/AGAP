@@ -13,19 +13,26 @@ import com.travelingsalesman.agap.data.local.entity.MeshDeliveryEventEntity
 import com.travelingsalesman.agap.data.local.entity.NotificationEntity
 import com.travelingsalesman.agap.data.local.entity.PendingPacketEntity
 import com.travelingsalesman.agap.data.local.entity.RelayQueueEntity
+import com.travelingsalesman.agap.data.repository.EmergencyTypeRepository
 import com.travelingsalesman.agap.data.repository.IncidentReportRepository
 import com.travelingsalesman.agap.data.repository.IncidentRepository
 import com.travelingsalesman.agap.data.repository.NotificationRepository
 import com.travelingsalesman.agap.data.repository.TelemetryRepository
+import com.travelingsalesman.agap.ui.components.EmergencyTypeOption
+import com.travelingsalesman.agap.ui.components.defaultEmergencyTypeOptions
+import com.travelingsalesman.agap.ui.components.toEmergencyTypeOptions
 import com.travelingsalesman.agap.worker.UplinkFlushWorker
 import kotlinx.coroutines.isActive
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -74,6 +81,7 @@ class SentMessagesViewModel @Inject constructor(
     private val incidentReportRepository: IncidentReportRepository,
     private val notificationRepository: NotificationRepository,
     private val authRepository: AuthRepository,
+    emergencyTypeRepository: EmergencyTypeRepository,
     @ApplicationContext private val appContext: Context,
     private val bleMeshManager: BleMeshManager,
     private val relayScheduler: BleRelayScheduler
@@ -81,6 +89,11 @@ class SentMessagesViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(SentMessagesUiState())
     val uiState: StateFlow<SentMessagesUiState> = _uiState.asStateFlow()
+
+    val emergencyTypes: StateFlow<List<EmergencyTypeOption>> = emergencyTypeRepository.getActiveEmergencyTypesFlow()
+        .map { it.toEmergencyTypeOptions() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), defaultEmergencyTypeOptions())
+
     private var autoSyncJob: kotlinx.coroutines.Job? = null
 
     init {

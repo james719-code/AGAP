@@ -33,6 +33,13 @@ Incident type labels, colors, and icons must come from `ui.theme.EmergencyType`.
 Do not add per-screen `when` mappings or inline incident-type colors. Agency
 directory types are a separate taxonomy and may use their own mapping.
 
+An administrator can add types that are not in `EmergencyType`. Show the types
+that a person can choose, and the type of their own report, through
+`EmergencyTypeOption`. Its `label` is the short label of a standard type or the
+real name of an added one, so nobody takes one type for another. An added type
+gets its icon and color from its agency through `EmergencyType.forAgency`, which
+uses the same mapping as the hosted API.
+
 ## Layout and surfaces
 
 - Use `AgapSpacing` for layout gaps and padding.
@@ -82,8 +89,10 @@ exception before adding one.
   The local test variant identifies its delivery preview.
 - Incident reporting puts location first and keeps Send visible. Receipts show
   the difference between dispatch receipt, a relay queue, and a local save.
-- The SOS dial uses the short canonical `EmergencyType.label` for visible
-  targets and keeps the catalog name as its accessible icon description.
+- The SOS dial uses `EmergencyTypeOption.label` for visible targets and keeps
+  the catalog name as its accessible icon description. A long name gets two
+  lines and then an ellipsis; the drag instruction below the dial shows all of
+  it. A label that is wider than its tap area grows away from the SOS button.
   High-contrast category tiles and bearing marks make the emergency selector
   feel like a navigation instrument. The filled selection and drag feedback
   communicate state without relying on color alone. Above 130% text scaling,

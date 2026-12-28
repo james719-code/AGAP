@@ -47,6 +47,7 @@ fun NotificationsScreen(
     viewModel: NotificationsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val emergencyTypes by viewModel.emergencyTypes.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     
     val isCitizen = uiState.userRole.uppercase() == "CITIZEN"
@@ -382,6 +383,7 @@ fun NotificationsScreen(
                                 items(uiState.mySosHistory, key = { "sos_${it.reportUuid}" }) { report ->
                                     LocalSosCard(
                                         report = report,
+                                        emergencyTypes = emergencyTypes,
                                         relayedReply = uiState.relayedReplies[report.transportToken],
                                         isCitizen = isCitizen,
                                         cardBg = cardBg,

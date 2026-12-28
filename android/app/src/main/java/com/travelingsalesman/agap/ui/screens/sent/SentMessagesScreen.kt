@@ -58,6 +58,7 @@ fun SentMessagesScreen(
     viewModel: SentMessagesViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val emergencyTypes by viewModel.emergencyTypes.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var selectedTab by remember { mutableStateOf(SentTab.MY_SOS) }
     
@@ -289,6 +290,7 @@ fun SentMessagesScreen(
                                 items(uiState.mySosHistory, key = { "my_sos_${it.reportUuid}" }) { report ->
                                     LocalSosCard(
                                         report = report,
+                                        emergencyTypes = emergencyTypes,
                                         isCitizen = false,
                                         cardBg = cardBg,
                                         borderCol = borderCol,

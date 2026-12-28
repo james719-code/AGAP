@@ -15,7 +15,8 @@ import java.util.Locale
  *
  * Agency classifications deliberately do not belong here: an agency's type
  * (for example, DRRMO or RESCUE) is a separate taxonomy from an incident's
- * emergency type.
+ * emergency type. Only a type that an administrator added takes its icon and
+ * color from its agency, see [forAgency].
  */
 enum class EmergencyType(
     val label: String,
@@ -29,14 +30,30 @@ enum class EmergencyType(
     DISASTER("Disaster", PurpleDisaster, Icons.Outlined.Warning);
 
     companion object {
+        /** The standard type with this code, or null for a type that an administrator added. */
+        fun standard(code: String?): EmergencyType? {
+            val normalized = code?.trim()?.uppercase(Locale.ROOT)
+            return entries.firstOrNull { it.name == normalized }
+        }
+
+        /** The standard type that an added type looks like. The hosted API lists its SOS under the same one. */
+        fun forAgency(agencyType: String?): EmergencyType = when (agencyType) {
+            "POLICE" -> CRIME
+            "FIRE" -> FIRE
+            "MEDICAL" -> MEDICAL
+            "DRRMO" -> DISASTER
+            else -> ACCIDENT
+        }
+
         /**
          * Resolves both catalog codes and legacy/free-form incident labels to
-         * the canonical emergency type used for presentation.
+         * the canonical emergency type used for presentation. An unknown one is
+         * an accident, as in the hosted API.
          */
         fun fromCode(code: String?): EmergencyType {
             val normalized = code?.trim()?.uppercase(Locale.ROOT).orEmpty()
 
-            return entries.firstOrNull { it.name == normalized }
+            return standard(code)
                 ?: when {
                     normalized.contains("MEDICAL") -> MEDICAL
                     normalized.contains("FIRE") -> FIRE
@@ -49,7 +66,7 @@ enum class EmergencyType(
                     normalized.contains("DISASTER") ||
                         normalized.contains("NATURAL") ||
                         normalized.contains("CALAMITY") -> DISASTER
-                    else -> MEDICAL
+                    else -> ACCIDENT
                 }
         }
     }

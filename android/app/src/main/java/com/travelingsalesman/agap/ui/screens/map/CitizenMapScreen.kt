@@ -40,12 +40,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.travelingsalesman.agap.ui.components.coordinateText
 import com.travelingsalesman.agap.ui.components.AgapTopBar
 import com.travelingsalesman.agap.ui.components.StatusBadge
+import com.travelingsalesman.agap.ui.components.forCode
 import com.travelingsalesman.agap.ui.map.OsmdroidMapView
 import com.travelingsalesman.agap.ui.screens.home.HomeViewModel
 import com.travelingsalesman.agap.ui.theme.AgapShape
 import com.travelingsalesman.agap.ui.theme.AgapSpacing
 import com.travelingsalesman.agap.ui.theme.AgapStatus
-import com.travelingsalesman.agap.ui.theme.EmergencyType
 import com.travelingsalesman.agap.ui.theme.RedPrimary
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -149,7 +149,7 @@ fun CitizenMapScreen(
                         colors = CardDefaults.cardColors(containerColor = cardBg)
                     ) {
                         Column(modifier = Modifier.padding(AgapSpacing.lg)) {
-                            val type = EmergencyType.fromCode(incident.emergencyType)
+                            val type = uiState.emergencyTypes.forCode(incident.emergencyType)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(AgapSpacing.md),
