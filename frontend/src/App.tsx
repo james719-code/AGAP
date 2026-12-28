@@ -66,7 +66,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
           </div>
           <h1 className="text-2xl font-bold tracking-tight">Access denied — admin authorization required</h1>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            The Command Center is restricted to authorized administrators. Your account (<strong>@{user.username}</strong>) is assigned role <strong>{user.role}</strong>.
+            The Command Center is restricted to authorized administrators. Your account (<strong>@{user.username}</strong>) is assigned role <strong>{user.role.toLowerCase()}</strong>.
           </p>
           <p className="mt-3 text-sm text-muted-foreground">Citizen and responder accounts use the AGAP Android app.</p>
           <Button onClick={() => logout()} className="mt-6 h-control gap-2">

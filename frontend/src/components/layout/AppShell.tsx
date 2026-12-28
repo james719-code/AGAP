@@ -92,7 +92,7 @@ function WorkspaceNavigation({ onNavigate, variant = 'list' }: { onNavigate?: ()
     return (
       <nav aria-label="Command center" className="flex flex-col items-center">
         {navigationGroups.map(({ group, items }, groupIndex) => (
-          <div key={group} role="group" aria-label={group} className={cn('flex w-full flex-col items-center gap-1', groupIndex > 0 && 'mt-2 border-t border-[var(--workspace-rail-rule)] pt-2')}>
+          <div key={group} role="group" aria-label={group} className={cn('rail-group', groupIndex > 0 && 'border-t border-[var(--workspace-rail-rule)]')}>
             {items.map(({ to, label, icon: Icon, exact }) => (
               <NavLink
                 key={to}
@@ -264,6 +264,10 @@ export const AppShellContent: React.FC = () => {
     document.addEventListener('mousedown', handleClickOutside);
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        // The focused menu item is about to disappear: go back to the menu's button.
+        for (const menu of [notificationsRef.current, userMenuRef.current]) {
+          if (menu?.contains(document.activeElement)) menu.querySelector('button')?.focus();
+        }
         setNotificationsOpen(false);
         setUserMenuOpen(false);
       }
@@ -274,6 +278,12 @@ export const AppShellContent: React.FC = () => {
       document.removeEventListener('keydown', handleEscape);
     };
   }, []);
+
+  const closeUserMenu = () => {
+    // A window opened from the menu gives the focus back to this button.
+    userMenuRef.current?.querySelector('button')?.focus();
+    setUserMenuOpen(false);
+  };
 
   const toggleSound = async () => {
     const nextState = !soundEnabled;
@@ -357,9 +367,9 @@ export const AppShellContent: React.FC = () => {
         <div className="rail-scroll mt-4 w-full flex-1 overflow-y-auto px-2 pb-3">
           <WorkspaceNavigation variant="rail" />
         </div>
-        <div className="mb-3 flex flex-col items-center gap-1.5 px-2 text-center" role="status" title={feedLabel}>
+        <div className="my-2 flex flex-col items-center gap-1 px-2 text-center" role="status" title={feedLabel}>
           <span className={cn('live-dot', feedDegraded ? 'live-dot-warn' : 'live-dot-ok')} aria-hidden="true" />
-          <span className="text-[0.625rem] font-semibold leading-tight text-[var(--workspace-rail-muted)]">{feedDegraded ? 'Offline' : 'Live'}</span>
+          <span className="text-[0.6875rem] font-semibold leading-tight text-[var(--workspace-rail-muted)]">{feedDegraded ? 'Offline' : 'Live'}</span>
           <span className="sr-only">{feedLabel}</span>
         </div>
       </aside>
@@ -385,9 +395,9 @@ export const AppShellContent: React.FC = () => {
             <span className="font-bold tracking-tight text-foreground">AGAP <span className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-primary">Ops</span></span>
             {activePage && (
               <>
-                <ChevronRight className="size-3.5 opacity-60" aria-hidden="true" />
+                <ChevronRight className="size-3.5" aria-hidden="true" />
                 <span>{activeGroup?.group}</span>
-                <ChevronRight className="size-3.5 opacity-60" aria-hidden="true" />
+                <ChevronRight className="size-3.5" aria-hidden="true" />
                 <span className="truncate font-semibold text-foreground">{activePage.label}</span>
               </>
             )}
@@ -400,7 +410,7 @@ export const AppShellContent: React.FC = () => {
             {feedLabel}
           </span>
           <OpsClock />
-          <Button type="button" variant="ghost" size="icon" className="header-icon shrink-0" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'}>
+          <Button type="button" variant="ghost" size="icon" className="header-icon shrink-0 max-[350px]:hidden" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'}>
             {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
           </Button>
           {/* Sound toggle */}
@@ -428,7 +438,7 @@ export const AppShellContent: React.FC = () => {
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-md bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-md bg-primary text-primary-foreground text-[11px] font-bold flex items-center justify-center">
                   {unreadCount > 9 ? '9+' : unreadCount}
                 </span>
               )}
@@ -443,7 +453,7 @@ export const AppShellContent: React.FC = () => {
                   {unreadCount > 0 && (
                     <button
                       onClick={handleMarkAllRead}
-                      className="text-[11px] font-medium text-primary hover:underline flex items-center gap-1"
+                      className="flex min-h-6 items-center gap-1 text-[11px] font-medium text-primary hover:underline"
                     >
                       <CheckCheck className="h-3 w-3" />
                       Mark all read
@@ -453,7 +463,7 @@ export const AppShellContent: React.FC = () => {
 
                 <div className="overflow-y-auto flex-1">
                   {notificationsError && (
-                    <div className="border-b border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+                    <div role="alert" className="tone-danger px-3 py-2 text-xs">
                       {notificationsError}
                     </div>
                   )}
@@ -477,11 +487,11 @@ export const AppShellContent: React.FC = () => {
                               {notificationLabel(n)}
                             </div>
                             {n.incident_id && (
-                              <div className="text-[10px] text-muted-foreground mt-0.5">
+                              <div className="text-[11px] text-muted-foreground mt-0.5">
                                 Incident #{n.incident_id}
                               </div>
                             )}
-                            <div className="text-[10px] text-muted-foreground mt-0.5">
+                            <div className="text-[11px] text-muted-foreground mt-0.5">
                               {timeAgo(n.sent_at)}
                             </div>
                           </div>
@@ -509,22 +519,22 @@ export const AppShellContent: React.FC = () => {
                 <div className="truncate text-xs font-semibold text-foreground leading-tight">
                   {user?.name || 'AgapUser'}
                 </div>
-                <div className="text-[10px] text-muted-foreground leading-tight">Administrator</div>
+                <div className="text-[11px] text-muted-foreground leading-tight">Administrator</div>
               </div>
-              <ChevronDown className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${userMenuOpen ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`hidden h-3.5 w-3.5 text-muted-foreground transition-transform sm:block ${userMenuOpen ? 'rotate-180' : ''}`} />
             </button>
 
             {userMenuOpen && (
               <div className="absolute right-0 mt-2 w-48 rounded-md border border-border bg-card shadow-[0_1px_2px_rgba(10,10,10,0.04)] z-50 py-1">
                 <button
-                  onClick={() => { setUserMenuOpen(false); setIsSettingsOpen(true); }}
+                  onClick={() => { closeUserMenu(); setIsSettingsOpen(true); }}
                   className="w-full text-left px-3 py-2 text-xs text-foreground hover:bg-accent flex items-center gap-2"
                 >
                   <Settings className="h-3.5 w-3.5" />
                   Settings
                 </button>
                 <button
-                  onClick={() => { setUserMenuOpen(false); setSupportOpen(true); }}
+                  onClick={() => { closeUserMenu(); setSupportOpen(true); }}
                   className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-accent"
                 >
                   <HelpCircle className="h-3.5 w-3.5" />
@@ -532,8 +542,8 @@ export const AppShellContent: React.FC = () => {
                 </button>
                 <hr className="my-1 border-border" />
                 <button
-                  onClick={() => { setUserMenuOpen(false); handleSignOut(); }}
-                  className="w-full text-left px-3 py-2 text-xs text-red-600 dark:text-red-400 hover:bg-red-500/10 flex items-center gap-2"
+                  onClick={() => { closeUserMenu(); handleSignOut(); }}
+                  className="w-full text-left px-3 py-2 text-xs text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)] flex items-center gap-2"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   Sign Out

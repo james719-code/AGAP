@@ -522,7 +522,7 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
                         </td>
                         <td>
                           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                            {isMesh ? <Bluetooth className="size-3.5 text-[var(--color-brand-amber)]" aria-hidden="true" /> : <Wifi className="size-3.5 text-[var(--sev-info)]" aria-hidden="true" />}
+                            {isMesh ? <Bluetooth className="size-3.5 text-[var(--status-warning)]" aria-hidden="true" /> : <Wifi className="size-3.5 text-[var(--sev-info)]" aria-hidden="true" />}
                             <span className="font-medium">{isMesh ? 'Mesh' : 'Online'}</span>
                             <span className="font-mono text-[0.6875rem] text-muted-foreground">· {inc.hop_count} {inc.hop_count === 1 ? 'hop' : 'hops'}</span>
                           </span>
@@ -731,7 +731,7 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
                     </div>
                     <div className="flex justify-between border-b border-border pb-1.5">
                       <span className="text-muted-foreground">Target ID:</span>
-                      <span className="text-[#1F91A8] font-bold">
+                      <span className="text-[var(--status-info)] font-bold">
                         {typeof selectedIncident.target_id === 'string' ? selectedIncident.target_id : selectedIncident.target_id?.raw}
                       </span>
                     </div>
@@ -741,14 +741,14 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
                     </div>
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Mesh Hop Routing:</span>
-                      <span className="text-[#1F91A8] font-medium">{selectedIncident.delivery_path || `Direct (${selectedIncident.hop_count} hops)`}</span>
+                      <span className="text-[var(--status-info)] font-medium">{selectedIncident.delivery_path || `Direct (${selectedIncident.hop_count} hops)`}</span>
                     </div>
                   </div>
 
                   <div className="space-y-2">
                     <h3 className="text-sm font-semibold text-foreground">Update response status</h3>
                     {statusError && (
-                      <div className="rounded-md border border-red-300 bg-red-50 dark:bg-red-900/20 px-3 py-2 text-[11px] text-red-700 dark:text-red-300">
+                      <div role="alert" className="tone-danger rounded-md px-3 py-2 text-xs">
                         {statusError}
                       </div>
                     )}
@@ -772,7 +772,7 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-xs font-semibold text-foreground">Lifecycle Timeline:</label>
+                    <h3 className="text-xs font-semibold text-foreground">Lifecycle Timeline:</h3>
                     <div className="space-y-2">
                       {statusHistoryLoading ? (
                         <div className="p-3 rounded-md border border-border bg-muted text-muted-foreground">
@@ -806,7 +806,7 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
                         ))
                       )}
                       {statusHistoryError && statusHistory.length > 0 && (
-                        <div className="text-xs text-red-600 dark:text-red-400">{statusHistoryError}</div>
+                        <div role="alert" className="text-xs text-[var(--status-danger)]">{statusHistoryError}</div>
                       )}
                     </div>
                   </div>
@@ -815,9 +815,9 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
                 {/* Right column: dispatch form + dispatch timeline */}
                 <div className="min-w-0 space-y-4 px-4 py-4 text-xs text-foreground sm:px-6 lg:overflow-y-auto">
                   <div className="space-y-2">
-                    <label className="text-xs font-semibold text-foreground">Dispatch a Responder Unit:</label>
+                    <h3 className="text-xs font-semibold text-foreground">Dispatch a Responder Unit:</h3>
                     {!isIncidentDispatchable(selectedIncident) && (
-                      <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+                      <div className="tone-warning rounded-md px-3 py-2 text-xs">
                         Closed incidents cannot receive new dispatches.
                       </div>
                     )}
@@ -855,7 +855,7 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-xs font-semibold text-foreground">Dispatch Timeline:</label>
+                    <h3 className="text-xs font-semibold text-foreground">Dispatch Timeline:</h3>
                     <div className="space-y-2">
                       {dispatchesLoading ? (
                         <div className="p-3 rounded-md border border-border bg-muted text-muted-foreground">
@@ -886,9 +886,9 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
                                     ? 'destructive'
                                     : 'warning'
                                 }
-                                className="rounded-md text-[10px]"
+                                className="rounded-md text-[11px]"
                               >
-                                {dispatch.status}
+                                {incidentStatusLabel(dispatch.status)}
                               </Badge>
                             </div>
                             <div className="flex flex-wrap gap-2">
@@ -905,14 +905,14 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({ variant = 'all' })
                                 </Button>
                               ))}
                               {DISPATCH_TRANSITIONS[dispatch.status].length === 0 && (
-                                <span className="text-muted-foreground">Terminal dispatch state</span>
+                                <span className="text-muted-foreground">No further status changes</span>
                               )}
                             </div>
                           </div>
                         ))
                       )}
                       {dispatchError && dispatches.length > 0 && (
-                        <div className="text-xs text-red-600 dark:text-red-400">{dispatchError}</div>
+                        <div role="alert" className="text-xs text-[var(--status-danger)]">{dispatchError}</div>
                       )}
                     </div>
                   </div>

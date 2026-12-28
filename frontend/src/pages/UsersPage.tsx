@@ -221,16 +221,16 @@ export const UsersPage: React.FC = () => {
 
       {/* Pending Verification Notice Banner */}
       {pendingVerificationUsers.length > 0 && (
-        <div className="p-4 rounded-md bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="tone-warning flex flex-col justify-between gap-3 rounded-md p-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-md bg-amber-500/20 text-amber-600 dark:text-amber-400 shrink-0">
+            <div className="shrink-0 rounded-md bg-[var(--status-warning)]/15 p-2">
               <UserCheck className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-sm font-bold text-amber-700 dark:text-amber-300">
+              <div className="text-sm font-bold">
                 {pendingVerificationUsers.length} {pendingVerificationUsers.length === 1 ? 'account' : 'accounts'} awaiting verification
               </div>
-              <div className="text-xs text-amber-600/90 dark:text-amber-400/90">
+              <div className="text-xs">
                 Newly registered citizens and responders require administrative approval to access distress services.
               </div>
             </div>
@@ -348,15 +348,15 @@ export const UsersPage: React.FC = () => {
                       </td>
                       <td className="px-4 py-3">
                         {u.role === 'ADMIN' ? (
-                          <Badge className="rounded-md bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30 text-[10px] font-semibold">
+                          <Badge variant="purple" className="rounded-md text-[11px]">
                             ADMIN
                           </Badge>
                         ) : u.role === 'RESPONDER' ? (
-                          <Badge className="rounded-md bg-[#1F91A8]/10 text-[#1F91A8] dark:text-[#4FB4C9] border-[#1F91A8]/30 text-[10px] font-semibold">
+                          <Badge variant="info" className="rounded-md text-[11px]">
                             RESPONDER
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="rounded-md text-[10px] font-semibold text-slate-600 dark:text-slate-400">
+                          <Badge variant="outline" className="rounded-md text-[11px] text-muted-foreground">
                             CITIZEN
                           </Badge>
                         )}
@@ -364,26 +364,26 @@ export const UsersPage: React.FC = () => {
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1.5">
                           {u.account_status === 'APPROVED' ? (
-                          <Badge variant="success" className="rounded-md text-xs font-semibold">
+                          <Badge variant="success" className="rounded-md text-[11px]">
                               APPROVED
                             </Badge>
                           ) : u.account_status === 'PENDING' ? (
-                            <Badge className="rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] font-semibold">
+                            <Badge variant="warning" className="rounded-md text-[11px]">
                               PENDING
                             </Badge>
                           ) : u.account_status === 'SUSPENDED' ? (
-                            <Badge className="rounded-md bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/30 text-[10px] font-semibold">
+                            <Badge variant="destructive" className="rounded-md text-[11px]">
                               SUSPENDED
                             </Badge>
                           ) : (
-                            <Badge variant="destructive" className="rounded-md text-[10px] font-semibold">
+                            <Badge variant="destructive" className="rounded-md text-[11px]">
                               {u.account_status}
                             </Badge>
                           )}
                           {u.is_verified ? (
-                            <Badge variant="success" className="text-[10px]">VERIFIED</Badge>
+                            <Badge variant="success" className="text-[11px]">VERIFIED</Badge>
                           ) : (
-                            <Badge variant="warning" className="text-[10px]">UNVERIFIED</Badge>
+                            <Badge variant="warning" className="text-[11px]">UNVERIFIED</Badge>
                           )}
                         </div>
                       </td>
@@ -396,7 +396,7 @@ export const UsersPage: React.FC = () => {
                             <span className="text-muted-foreground">{u.email}</span>
                           )}
                           {u.national_id && (
-                            <span className="text-[10px] font-mono text-muted-foreground">
+                            <span className="text-[11px] font-mono text-muted-foreground">
                               Nat ID: {u.national_id}
                             </span>
                           )}
@@ -499,7 +499,7 @@ export const UsersPage: React.FC = () => {
         <Dialog open={!!statusModalUser} onOpenChange={() => setStatusModalUser(null)} contentClassName="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg font-bold text-foreground">
-              <ShieldAlert className="h-5 w-5 text-[#F2A540]" /> Update Account Status — @{statusModalUser.username}
+              <ShieldAlert className="h-5 w-5 text-[var(--status-warning)]" /> Update Account Status — @{statusModalUser.username}
             </DialogTitle>
             <DialogDescription className="text-sm text-muted-foreground">
               Approve, reject, or suspend access for user {statusModalUser.name || statusModalUser.username}.
@@ -507,7 +507,7 @@ export const UsersPage: React.FC = () => {
           </DialogHeader>
 
           <form onSubmit={handleStatusSubmit} className="space-y-4 py-3 text-sm">
-            {statusError && <div className="text-red-600 dark:text-red-400 text-xs font-semibold">{statusError}</div>}
+            {statusError && <div role="alert" className="text-[var(--status-danger)] text-xs font-semibold">{statusError}</div>}
 
             <div className="space-y-1.5">
               <label htmlFor="userspage-target-account-status" className="font-semibold text-foreground">Target Account Status</label>
@@ -547,7 +547,7 @@ export const UsersPage: React.FC = () => {
                 type="submit"
                 size="sm"
                 disabled={statusSaving}
-                className="rounded-md bg-[#1F91A8] hover:bg-[#187588] text-white"
+                className="rounded-md bg-[var(--color-brand-teal)] text-white hover:bg-[var(--color-brand-teal-hover)]"
               >
                 {statusSaving ? 'Updating...' : 'Save Status'}
               </Button>
@@ -561,7 +561,7 @@ export const UsersPage: React.FC = () => {
         <Dialog open={!!editModalUser} onOpenChange={() => setEditModalUser(null)} contentClassName="max-w-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg font-bold text-foreground">
-              <Edit className="h-5 w-5 text-[#1F91A8]" /> Edit User Profile — @{editModalUser.username}
+              <Edit className="h-5 w-5 text-[var(--status-info)]" /> Edit User Profile — @{editModalUser.username}
             </DialogTitle>
             <DialogDescription className="text-sm text-muted-foreground">
               Update identity, role level, and agency association.
@@ -569,7 +569,7 @@ export const UsersPage: React.FC = () => {
           </DialogHeader>
 
           <form onSubmit={handleEditSubmit} className="space-y-3 py-2 text-sm">
-            {editError && <div className="text-red-600 dark:text-red-400 text-xs font-semibold">{editError}</div>}
+            {editError && <div role="alert" className="text-[var(--status-danger)] text-xs font-semibold">{editError}</div>}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
@@ -657,7 +657,7 @@ export const UsersPage: React.FC = () => {
                 type="submit"
                 size="sm"
                 disabled={editSaving}
-                className="rounded-md bg-[#1F91A8] hover:bg-[#187588] text-white"
+                className="rounded-md bg-[var(--color-brand-teal)] text-white hover:bg-[var(--color-brand-teal-hover)]"
               >
                 {editSaving ? 'Saving...' : 'Save Changes'}
               </Button>
@@ -670,7 +670,7 @@ export const UsersPage: React.FC = () => {
       {deleteModalUser && (
         <Dialog open={!!deleteModalUser} onOpenChange={() => setDeleteModalUser(null)} role="alertdialog" contentClassName="max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-lg font-bold text-red-600 dark:text-red-400">
+            <DialogTitle className="flex items-center gap-2 text-lg font-bold text-[var(--status-danger)]">
               <Trash2 className="h-5 w-5" /> Confirm Account Deletion
             </DialogTitle>
             <DialogDescription className="text-sm text-muted-foreground">
@@ -678,7 +678,7 @@ export const UsersPage: React.FC = () => {
             </DialogDescription>
           </DialogHeader>
 
-          {deleteError && <div className="text-red-600 dark:text-red-400 text-xs font-semibold py-2">{deleteError}</div>}
+          {deleteError && <div role="alert" className="text-[var(--status-danger)] text-xs font-semibold py-2">{deleteError}</div>}
 
           <DialogFooter className="pt-3 border-t border-border flex justify-end gap-2">
             <Button

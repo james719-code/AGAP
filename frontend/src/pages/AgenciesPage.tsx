@@ -270,7 +270,7 @@ export const AgenciesPage: React.FC = () => {
       </div>
 
       {toggleError && (
-        <div className="rounded-md border border-red-300 bg-red-50 dark:bg-red-900/20 px-4 py-2 text-sm text-red-700 dark:text-red-300">
+        <div role="alert" className="tone-danger rounded-md px-4 py-2 text-sm">
           {toggleError}
         </div>
       )}
@@ -328,12 +328,12 @@ export const AgenciesPage: React.FC = () => {
                       {agency.name}
                     </td>
                     <td className="px-4 py-3">
-                      <Badge variant="secondary" className="rounded-md text-[10px] font-semibold">{agency.type}</Badge>
+                      <Badge variant="secondary" className="rounded-md text-[11px] font-semibold">{agency.type}</Badge>
                     </td>
                     <td className="px-4 py-3">
                       <Badge
                         variant={agency.is_active ? 'success' : 'outline'}
-                        className="rounded-md text-[10px] font-semibold"
+                        className="rounded-md text-[11px] font-semibold"
                       >
                         {agency.is_active ? 'ACTIVE' : 'INACTIVE'}
                       </Badge>
@@ -400,7 +400,7 @@ export const AgenciesPage: React.FC = () => {
         >
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg font-bold text-foreground">
-              <Building2 className="h-5 w-5 text-[#1F91A8]" />
+              <Building2 className="h-5 w-5 text-[var(--status-info)]" />
               {editingAgency ? 'Edit Emergency Agency' : 'Register New Emergency Agency'}
             </DialogTitle>
             <DialogDescription className="text-sm text-muted-foreground">
@@ -410,7 +410,7 @@ export const AgenciesPage: React.FC = () => {
 
           <form onSubmit={handleSubmit} className="space-y-4 py-2 text-sm">
             {formError && (
-              <div className="rounded-md border border-red-300 bg-red-50 dark:bg-red-900/20 px-3 py-2 text-xs text-red-700 dark:text-red-300">
+              <div role="alert" className="tone-danger rounded-md px-3 py-2 text-xs">
                 {formError}
               </div>
             )}

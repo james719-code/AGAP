@@ -306,9 +306,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, d
       {activeTab === 'protocol' && (
         <form onSubmit={handleSavePreferences} className="p-6 space-y-5 overflow-y-auto">
           <div className="space-y-3">
-            <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              {selectedTheme === 'dark' ? <Moon className="h-3.5 w-3.5 text-[#1F91A8]" /> : <Sun className="h-3.5 w-3.5 text-[#F2A540]" />} Appearance
-            </label>
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              {selectedTheme === 'dark' ? <Moon className="h-3.5 w-3.5 text-[var(--status-info)]" /> : <Sun className="h-3.5 w-3.5 text-[var(--status-warning)]" />} Appearance
+            </h3>
             <div className="grid grid-cols-2 gap-3">
               {(['dark', 'light'] as const).map((value) => (
                 <button key={value} type="button" aria-pressed={selectedTheme === value} onClick={() => setSelectedTheme(value)} className={`rounded-md border p-3 text-left text-xs transition-colors ${selectedTheme === value ? 'border-primary/40 bg-primary/10' : 'border-border bg-muted hover:bg-accent'}`}>
@@ -320,10 +320,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, d
           </div>
 
           <div className="space-y-3 pt-3 border-t border-border">
-            <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <BellRing className="h-3.5 w-3.5 text-[#F2A540]" /> Alerts
-            </label>
-            <div className="p-3 bg-muted rounded-md border border-border flex items-center justify-between text-xs">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <BellRing className="h-3.5 w-3.5 text-[var(--status-warning)]" /> Alerts
+            </h3>
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-border bg-muted p-3 text-xs">
               <div>
                 <div className="font-bold text-foreground">Emergency Siren</div>
                 <div className="text-[11px] text-muted-foreground">Play an audio alert on high priority SOS</div>
@@ -333,20 +333,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, d
                 type="checkbox"
                 checked={preferences.soundEnabled}
                 onChange={(e) => updatePreference('soundEnabled', e.target.checked)}
-                className="h-4 w-4 shrink-0 rounded border-border text-[#1F91A8] focus:ring-[#1F91A8] cursor-pointer"
+                className="size-5 shrink-0 cursor-pointer accent-[var(--primary)]"
               />
-            </div>
+            </label>
           </div>
 
           {saveError && (
-            <div className="text-xs text-red-500 font-semibold bg-red-500/10 p-2 rounded border border-red-500/20">
+            <div role="alert" className="tone-danger text-xs font-semibold p-2 rounded">
               {saveError}
             </div>
           )}
 
           <div className="pt-3 border-t border-border flex items-center justify-between">
             {savedSuccess ? (
-              <Badge className="bg-emerald-500 text-white border-0 text-xs px-3 py-1 flex items-center gap-1">
+              <Badge variant="success" className="gap-1 px-3 py-1">
                 <Check className="h-3.5 w-3.5" /> Saved
               </Badge>
             ) : (
@@ -367,37 +367,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, d
       {/* Tab 2: System & DB Info */}
       {activeTab === 'explorer' && (
         <div className="p-6 space-y-5 overflow-y-auto">
-          {/* Status row — one box, four aligned columns */}
-          <div className="grid grid-cols-2 rounded-md border border-[#E7E3DC] bg-[#F7F5F2] dark:border-[#26292C] dark:bg-[#181C1D] sm:grid-cols-4 sm:divide-x sm:divide-[#E7E3DC] sm:dark:divide-[#26292C]">
+          {/* Status box: two columns, because this panel is too narrow for four */}
+          <div className="grid grid-cols-2 rounded-md border border-[#E7E3DC] bg-[#F7F5F2] dark:border-[#26292C] dark:bg-[#181C1D]">
             <div className="p-3">
-              <div className="text-[10px] text-muted-foreground font-semibold uppercase flex items-center gap-1">
+              <div className="text-[11px] text-muted-foreground font-semibold uppercase flex items-center gap-1">
                 <Clock className="h-3 w-3" /> Time
               </div>
               <SystemClock />
             </div>
 
             <div className="p-3">
-              <div className="text-[10px] text-muted-foreground font-semibold uppercase flex items-center gap-1">
-                {apiOnline === true ? <Server className="h-3 w-3 text-emerald-500" /> : <ServerOff className="h-3 w-3 text-red-500" />} API
+              <div className="text-[11px] text-muted-foreground font-semibold uppercase flex items-center gap-1">
+                {apiOnline === true ? <Server className="h-3 w-3 text-[var(--status-success)]" /> : <ServerOff className="h-3 w-3 text-[var(--status-danger)]" />} API
               </div>
-              <div className={`font-bold text-sm mt-1 ${apiOnline === true ? 'text-emerald-600 dark:text-emerald-400' : apiOnline === false ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'}`}>
+              <div className={`font-bold text-sm mt-1 ${apiOnline === true ? 'text-[var(--status-success)]' : apiOnline === false ? 'text-[var(--status-danger)]' : 'text-muted-foreground'}`}>
                 {apiOnline === true ? 'Online' : apiOnline === false ? 'Offline' : 'Checking…'}
               </div>
             </div>
 
             <div className="p-3">
-              <div className="text-[10px] text-muted-foreground font-semibold uppercase flex items-center gap-1">
-                {isConnected || usesHostedApi ? <Wifi className="h-3 w-3 text-[#1F91A8]" /> : <WifiOff className="h-3 w-3 text-muted-foreground" />}
+              <div className="text-[11px] text-muted-foreground font-semibold uppercase flex items-center gap-1">
+                {isConnected || usesHostedApi ? <Wifi className="h-3 w-3 text-[var(--status-info)]" /> : <WifiOff className="h-3 w-3 text-muted-foreground" />}
                 {usesHostedApi ? 'Updates' : 'Socket'}
               </div>
-              <div className={`font-bold text-sm mt-1 ${isConnected ? 'text-[#1F91A8]' : 'text-muted-foreground'}`}>
+              <div className={`font-bold text-sm mt-1 ${isConnected ? 'text-[var(--status-info)]' : 'text-muted-foreground'}`}>
                 {usesHostedApi ? 'Auto-refresh' : isConnected ? 'Connected' : 'Disconnected'}
               </div>
             </div>
 
             <div className="p-3">
-              <div className="text-[10px] text-muted-foreground font-semibold uppercase">Engine</div>
-              <div className="font-bold text-sm mt-1 text-emerald-600 dark:text-emerald-400 capitalize">
+              <div className="text-[11px] text-muted-foreground font-semibold uppercase">Engine</div>
+              <div className="font-bold text-sm mt-1 text-[var(--status-success)] capitalize">
                 {sysInfo?.status || 'Loading…'}
               </div>
             </div>
@@ -405,7 +405,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, d
 
           <div className="flex items-center justify-between gap-2">
             <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5 min-w-0">
-              <Database className="h-4 w-4 text-[#1F91A8] shrink-0" /> Database Tables
+              <Database className="h-4 w-4 text-[var(--status-info)] shrink-0" /> Database Tables
             </div>
             <Button size="sm" variant="outline" onClick={() => void loadSystemExplorerData()} disabled={infoLoading} className="h-8 gap-1.5 text-xs rounded-md border-border shrink-0">
               <RefreshCw className={`h-3.5 w-3.5 ${infoLoading ? 'animate-spin' : ''}`} /> Refresh
@@ -413,7 +413,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, d
           </div>
 
           {infoError && (
-            <div className="text-xs text-red-500 font-semibold bg-red-500/10 p-2 rounded border border-red-500/20">
+            <div role="alert" className="tone-danger text-xs font-semibold p-2 rounded">
               {infoError}
             </div>
           )}
@@ -424,7 +424,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, d
             <div className="space-y-2">
               <div className="border border-border rounded-md overflow-hidden">
                 <table className="w-full text-xs text-left">
-                  <thead className="bg-muted text-[10px] uppercase font-bold text-muted-foreground border-b border-border">
+                  <thead className="bg-muted text-[11px] uppercase font-bold text-muted-foreground border-b border-border">
                     <tr>
                       <th className="p-2 pl-3">Table</th>
                       <th className="p-2 text-right pr-3">Rows</th>
@@ -465,11 +465,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, d
           {/* User Info Form */}
           <form onSubmit={handleUpdateProfile} className="space-y-3">
             <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <User className="h-4 w-4 text-[#1F91A8]" /> Profile
+              <User className="h-4 w-4 text-[var(--status-info)]" /> Profile
             </div>
 
             {profileSuccess && (
-              <div className="p-2.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
+              <div role="status" className="tone-success p-2.5 rounded text-xs font-semibold">
                 {profileSuccess}
               </div>
             )}
@@ -494,7 +494,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, d
             </div>
 
             <div className="flex justify-end pt-1">
-              <Button type="submit" size="sm" disabled={profileSaving} className="h-8 text-xs rounded-md bg-[#1F91A8] hover:bg-[#187588] text-white">
+              <Button type="submit" size="sm" disabled={profileSaving} className="h-8 text-xs rounded-md bg-[var(--color-brand-teal)] text-white hover:bg-[var(--color-brand-teal-hover)]">
                 {profileSaving ? 'Saving...' : 'Update Profile'}
               </Button>
             </div>
@@ -504,7 +504,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, d
           <div className="space-y-2 pt-3 border-t border-border">
             <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
               <span className="flex items-center gap-1.5">
-                <Smartphone className="h-4 w-4 text-[#F2A540]" /> Devices
+                <Smartphone className="h-4 w-4 text-[var(--status-warning)]" /> Devices
               </span>
               <span className="text-[11px] font-normal">{devices.length} linked</span>
             </div>
@@ -519,13 +519,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, d
                   <div key={d.id} className="p-2.5 rounded-md bg-muted border border-border flex items-center justify-between text-xs">
                     <div className="min-w-0">
                       <div className="font-bold text-foreground truncate">{d.device_name || 'Mobile Handset'}</div>
-                      <div className="text-[10px] text-muted-foreground font-mono truncate">{d.device_hardware_id}</div>
+                      <div className="text-[11px] text-muted-foreground font-mono truncate">{d.device_hardware_id}</div>
                     </div>
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-7 w-7 p-0 shrink-0 text-red-500 hover:bg-red-500/10 rounded-md"
+                      className="h-7 w-7 p-0 shrink-0 text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)] rounded-md"
                       onClick={() => handleUnlinkDevice(d.id)}
+                      aria-label={`Unlink ${d.device_name || 'Mobile Handset'}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -539,7 +540,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, d
           <div className="space-y-2 pt-3 border-t border-border">
             <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
               <span className="flex items-center gap-1.5">
-                <PhoneCall className="h-4 w-4 text-emerald-500" /> Emergency Contacts
+                <PhoneCall className="h-4 w-4 text-[var(--status-success)]" /> Emergency Contacts
               </span>
               <span className="text-[11px] font-normal">{contacts.length}</span>
             </div>
@@ -548,13 +549,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, d
               <div key={c.id} className="p-2.5 rounded-md bg-muted border border-border flex items-center justify-between text-xs">
                 <div className="min-w-0">
                   <div className="font-bold text-foreground flex items-center gap-2 truncate">
-                    {c.contact_name} {c.is_primary && <Badge className="bg-emerald-500 text-white text-[9px] px-1.5 py-0 rounded-md shrink-0">Primary</Badge>}
+                    {c.contact_name} {c.is_primary && <Badge variant="success" className="rounded-md px-1.5 py-0 text-[11px]">Primary</Badge>}
                   </div>
                   <div className="text-[11px] text-muted-foreground truncate">
                     {c.phone_number} {c.relationship && `• ${c.relationship}`}
                   </div>
                 </div>
-                <Button size="sm" variant="ghost" className="h-7 w-7 p-0 shrink-0 text-red-500 hover:bg-red-500/10 rounded-md" onClick={() => handleDeleteContact(c.id)} aria-label={`Remove contact ${c.contact_name}`}>
+                <Button size="sm" variant="ghost" className="h-7 w-7 p-0 shrink-0 text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)] rounded-md" onClick={() => handleDeleteContact(c.id)} aria-label={`Remove contact ${c.contact_name}`}>
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </div>
@@ -565,7 +566,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, d
               <Input type="text" aria-label="Contact phone" placeholder="Phone" value={newContactPhone} onChange={(e) => setNewContactPhone(e.target.value)} className="h-8 text-xs rounded-md border-border bg-card" />
               <div className="flex gap-1">
                 <Input type="text" aria-label="Contact relationship" placeholder="Relation" value={newContactRel} onChange={(e) => setNewContactRel(e.target.value)} className="h-8 text-xs rounded-md border-border bg-card flex-1 min-w-0" />
-                <Button type="submit" aria-label="Add emergency contact" size="sm" disabled={contactAdding} className="h-8 px-2.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white shrink-0">
+                <Button type="submit" aria-label="Add emergency contact" size="sm" disabled={contactAdding} className="h-8 px-2.5 rounded-md bg-[var(--color-brand-teal)] text-white hover:bg-[var(--color-brand-teal-hover)] shrink-0">
                   <Plus className="h-3.5 w-3.5" />
                 </Button>
               </div>

@@ -15,7 +15,7 @@ function SummaryCard({ title, badge, rows }: { title: string; badge: string; row
     <div className="rounded-md border border-border bg-card shadow-[0_1px_2px_rgba(10,10,10,0.04)] p-6">
       <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
         <h3 className="font-bold text-foreground">{title}</h3>
-        <Badge variant="outline" className="rounded-md text-[10px] font-semibold">{badge}</Badge>
+        <Badge variant="outline" className="rounded-md text-[11px] font-semibold">{badge}</Badge>
       </div>
       <div className="space-y-3">
         {rows.length === 0 ? (
@@ -70,7 +70,7 @@ export const ReportsPage: React.FC = () => {
       {/* Page Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">Reports</span>
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">Reports</span>
           <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-foreground">Operational Reports</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Backend-verified incident, response, and deployment records
@@ -112,7 +112,7 @@ export const ReportsPage: React.FC = () => {
 
       {/* Error Banner */}
       {(error || exportError) && (
-        <div className="rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
+        <div className="tone-danger rounded-md px-4 py-3 text-sm">
           {error || exportError}
         </div>
       )}
@@ -125,7 +125,7 @@ export const ReportsPage: React.FC = () => {
             className="rounded-md border border-border bg-card shadow-[0_1px_2px_rgba(10,10,10,0.04)] p-5 flex items-center justify-between transition-all hover:-translate-y-1 hover:shadow-lg"
           >
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
                 {label}
               </p>
               <p className="mt-1.5 text-3xl font-extrabold tracking-tight text-foreground tabular-nums">
@@ -147,7 +147,7 @@ export const ReportsPage: React.FC = () => {
             key={label}
             className="rounded-md border border-border bg-card shadow-[0_1px_2px_rgba(10,10,10,0.04)] p-5 transition-all hover:-translate-y-1 hover:shadow-lg"
           >
-            <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+            <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
               <span>{label}</span>
               <Clock className="h-4 w-4 text-primary" />
             </div>

@@ -19,8 +19,14 @@ export function Dialog({ open, onOpenChange, children, contentClassName, role }:
   React.useLayoutEffect(() => {
     const dialog = dialogRef.current
     if (!dialog || !open) return
+    const opener = document.activeElement as HTMLElement | null
     dialog.showModal()
-    return () => dialog.close()
+    return () => {
+      dialog.close()
+      // React can remove the dialog before it closes, and then the browser
+      // doesn't return the focus. Keyboard users would lose their place.
+      opener?.focus({ preventScroll: true })
+    }
   }, [open])
 
   if (!open) return null

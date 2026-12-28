@@ -15,6 +15,7 @@ import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } fr
 import { Crosshair, History, Pencil, Plus, Power, RefreshCw, Trash2, Users, UserPlus } from 'lucide-react';
 import { isResponderActive } from '@/lib/responderStatus';
 import { StatStrip } from '@/components/common/StatStrip';
+import { incidentStatusLabel } from '@/lib/incidentPresentation';
 
 // crypto.randomUUID() is available in all modern evergreen browsers this app targets.
 const newTargetId = (agencyId: number) =>
@@ -307,17 +308,17 @@ export const RespondersPage: React.FC = () => {
   const statusBadge = (unit: ResponderUnit) => {
     const status = unit.status;
     if (!isResponderActive(unit)) {
-      return <Badge variant="destructive" className="rounded-md text-[10px] font-semibold">STALE / OFFLINE</Badge>;
+      return <Badge variant="destructive" className="rounded-md text-[11px] font-semibold">STALE / OFFLINE</Badge>;
     }
     switch (status) {
       case 'DISPATCHED':
-        return <Badge variant="info" className="rounded-md text-[10px] font-semibold">DISPATCHED</Badge>;
+        return <Badge variant="info" className="rounded-md text-[11px] font-semibold">DISPATCHED</Badge>;
       case 'IDLE':
-        return <Badge variant="success" className="rounded-md text-[10px] font-semibold">IDLE</Badge>;
+        return <Badge variant="success" className="rounded-md text-[11px] font-semibold">IDLE</Badge>;
       case 'OFFLINE':
-        return <Badge variant="destructive" className="rounded-md text-[10px] font-semibold">OFFLINE</Badge>;
+        return <Badge variant="destructive" className="rounded-md text-[11px] font-semibold">OFFLINE</Badge>;
       default:
-        return <Badge variant="outline" className="rounded-md text-[10px] font-semibold">{status}</Badge>;
+        return <Badge variant="outline" className="rounded-md text-[11px] font-semibold">{status}</Badge>;
     }
   };
 
@@ -354,7 +355,7 @@ export const RespondersPage: React.FC = () => {
       </div>
 
       {toggleError && (
-        <div className="rounded-md border border-red-300 bg-red-50 dark:bg-red-900/20 px-4 py-2 text-sm text-red-700 dark:text-red-300">
+        <div role="alert" className="tone-danger rounded-md px-4 py-2 text-sm">
           {toggleError}
         </div>
       )}
@@ -481,6 +482,7 @@ export const RespondersPage: React.FC = () => {
                           <Button
                             size="sm"
                             variant="ghost"
+                            aria-label={`${unit.status === 'OFFLINE' ? 'Reactivate' : 'Deactivate'} ${unit.unit_callsign}`}
                             title={unit.status === 'OFFLINE' ? 'Reactivate unit' : 'Deactivate unit'}
                             disabled={togglingId === unit.id}
                             onClick={() => requestToggleUnitActive(unit)}
@@ -508,11 +510,11 @@ export const RespondersPage: React.FC = () => {
       {toggleTarget && (
         <Dialog open={!!toggleTarget} onOpenChange={() => setToggleTarget(null)} role="alertdialog" contentClassName="max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-lg font-bold text-red-600 dark:text-red-400">
+            <DialogTitle className="text-lg font-bold text-[var(--status-danger)]">
               Deactivate a unit that's currently dispatched?
             </DialogTitle>
             <DialogDescription className="text-sm text-muted-foreground mt-2">
-              {toggleTarget.unit.unit_callsign} is currently {toggleTarget.dispatch.status} on incident #{toggleTarget.dispatch.incident_id}.
+              {toggleTarget.unit.unit_callsign} is currently {incidentStatusLabel(toggleTarget.dispatch.status).toLowerCase()} on incident #{toggleTarget.dispatch.incident_id}.
               Taking it offline now won't cancel that dispatch — it will just mark the unit unavailable.
             </DialogDescription>
           </DialogHeader>
@@ -549,7 +551,7 @@ export const RespondersPage: React.FC = () => {
         >
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg font-bold text-foreground">
-              {editingUnit ? <Pencil className="h-5 w-5 text-primary" /> : <Crosshair className="h-5 w-5 text-[#1F91A8]" />}
+              {editingUnit ? <Pencil className="h-5 w-5 text-primary" /> : <Crosshair className="h-5 w-5 text-[var(--status-info)]" />}
               {editingUnit ? 'Edit Responder Unit' : 'Register New Responder Unit'}
             </DialogTitle>
             <DialogDescription className="text-sm text-muted-foreground">
@@ -559,7 +561,7 @@ export const RespondersPage: React.FC = () => {
 
           <form onSubmit={handleCreateSubmit} className="space-y-4 py-2 text-sm">
             {formError && (
-              <div className="rounded-md border border-red-300 bg-red-50 dark:bg-red-900/20 px-3 py-2 text-xs text-red-700 dark:text-red-300">
+              <div role="alert" className="tone-danger rounded-md px-3 py-2 text-xs">
                 {formError}
               </div>
             )}
@@ -683,7 +685,7 @@ export const RespondersPage: React.FC = () => {
         <Dialog open={!!selectedLocUnit} onOpenChange={() => setSelectedLocUnit(null)} contentClassName="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg font-bold text-foreground">
-              <Crosshair className="h-5 w-5 text-[#1F91A8]" />
+              <Crosshair className="h-5 w-5 text-[var(--status-info)]" />
               Update Unit GPS Location & Status
             </DialogTitle>
             <DialogDescription className="text-sm text-muted-foreground">
@@ -693,7 +695,7 @@ export const RespondersPage: React.FC = () => {
 
           <form onSubmit={handleLocationSubmit} className="space-y-4 py-2 text-sm">
             {locError && (
-              <div className="rounded-md border border-red-300 bg-red-50 dark:bg-red-900/20 px-3 py-2 text-xs text-red-700 dark:text-red-300">
+              <div role="alert" className="tone-danger rounded-md px-3 py-2 text-xs">
                 {locError}
               </div>
             )}
@@ -750,7 +752,7 @@ export const RespondersPage: React.FC = () => {
               <Button
                 type="submit"
                 disabled={saving}
-                className="rounded-md bg-[#1F91A8] hover:bg-[#17809A] text-white"
+                className="rounded-md bg-[var(--color-brand-teal)] text-white hover:bg-[var(--color-brand-teal-hover)]"
               >
                 {saving ? 'Updating...' : 'Update Location'}
               </Button>
@@ -763,7 +765,7 @@ export const RespondersPage: React.FC = () => {
         <Dialog open={!!selectedHistoryUnit} onOpenChange={() => setSelectedHistoryUnit(null)} contentClassName="max-w-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg font-bold text-foreground">
-              <History className="h-5 w-5 text-violet-600" />
+              <History className="h-5 w-5 text-[var(--status-info)]" />
               Deployment History
             </DialogTitle>
             <DialogDescription className="text-sm text-muted-foreground">
@@ -773,13 +775,13 @@ export const RespondersPage: React.FC = () => {
 
           <div className="space-y-4 text-sm">
             {historyError && (
-              <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+              <div role="alert" className="tone-danger rounded-md px-3 py-2 text-xs">
                 {historyError}
               </div>
             )}
 
             <div className="rounded-md border border-border bg-muted p-3">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 Current Deployment
               </div>
               {historyLoading ? (
@@ -792,7 +794,7 @@ export const RespondersPage: React.FC = () => {
                       Dispatched {formatTimestamp(currentDispatch.dispatched_at)}
                     </div>
                   </div>
-                  <Badge variant="info" className="rounded-md text-[10px] font-semibold">{currentDispatch.status}</Badge>
+                  <Badge variant="info" className="rounded-md text-[11px] font-semibold">{currentDispatch.status}</Badge>
                 </div>
               ) : (
                 <div className="mt-2 text-muted-foreground">No active deployment.</div>
@@ -823,9 +825,9 @@ export const RespondersPage: React.FC = () => {
                               ? 'destructive'
                               : 'info'
                           }
-                          className="rounded-md text-[10px] font-semibold"
+                          className="rounded-md text-[11px] font-semibold"
                         >
-                          {dispatch.status}
+                          {incidentStatusLabel(dispatch.status)}
                         </Badge>
                       </div>
                       <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
@@ -859,7 +861,7 @@ export const RespondersPage: React.FC = () => {
         <Dialog open={!!selectedMemberUnit} onOpenChange={() => setSelectedMemberUnit(null)} contentClassName="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg font-bold text-foreground">
-              <Users className="h-5 w-5 text-[#2F6F4E]" />
+              <Users className="h-5 w-5 text-[var(--status-success)]" />
               Rescue Unit Members
             </DialogTitle>
             <DialogDescription className="text-sm text-muted-foreground">
@@ -869,7 +871,7 @@ export const RespondersPage: React.FC = () => {
 
           <div className="space-y-4 text-sm">
             {memberError && (
-              <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+              <div role="alert" className="tone-danger rounded-md px-3 py-2 text-xs">
                 {memberError}
               </div>
             )}
@@ -897,7 +899,7 @@ export const RespondersPage: React.FC = () => {
                           title="Remove member"
                           disabled={saving}
                           onClick={() => handleRemoveMember(member)}
-                          className="h-8 w-8 p-0 rounded-md text-red-500 hover:bg-red-500/10"
+                          className="h-8 w-8 p-0 rounded-md text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)]"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -910,7 +912,7 @@ export const RespondersPage: React.FC = () => {
 
             {isAdmin && (
               <form onSubmit={handleAddMember} className="space-y-3 rounded-md border border-border bg-[#F7F5F2]/40 dark:bg-[#181C1D]/40 p-3">
-                <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                   <UserPlus className="h-4 w-4" />
                   Add Responder
                 </div>
@@ -930,12 +932,12 @@ export const RespondersPage: React.FC = () => {
                       </option>
                     ))}
                 </Select>
-                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <label className="flex min-h-6 items-center gap-2 text-xs text-muted-foreground">
                   <input
                     type="checkbox"
                     checked={newMemberIsLeader}
                     onChange={(e) => setNewMemberIsLeader(e.target.checked)}
-                    className="h-4 w-4 rounded-md border-border text-[#1F91A8] focus:ring-1 focus:ring-[#1F91A8]"
+                    className="size-4 shrink-0 cursor-pointer accent-[var(--primary)]"
                   />
                   Assign as unit leader
                 </label>

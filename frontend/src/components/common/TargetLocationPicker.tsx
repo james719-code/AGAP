@@ -142,14 +142,15 @@ export const TargetLocationPicker: React.FC<TargetLocationPickerProps> = ({
   return (
     <div className="space-y-3">
       <div>
-        <label className="text-xs font-semibold text-foreground mb-1 flex items-center justify-between">
+        <div className="text-xs font-semibold text-foreground mb-1 flex items-center justify-between">
           <span className="flex items-center gap-1.5">
-            <MapPin className="h-3.5 w-3.5 text-[#1F91A8]" />
+            <MapPin className="h-3.5 w-3.5 text-[var(--status-info)]" />
             Target Location <span aria-hidden="true">*</span>
           </span>
-          <span className="text-[10px] text-muted-foreground">PSGC encoded</span>
-        </label>
+          <span className="text-[11px] text-muted-foreground">PSGC encoded</span>
+        </div>
         <Select
+          aria-label="Target location"
           value={selectedPreset}
           onChange={(e) => handlePresetSelect(e.target.value)}
           className="h-9 rounded-md border-border bg-muted text-xs focus-visible:ring-1 focus-visible:ring-[#D15033]"
@@ -166,8 +167,9 @@ export const TargetLocationPicker: React.FC<TargetLocationPickerProps> = ({
       {selectedPreset === 'custom' && (
         <div className="grid grid-cols-1 gap-2 border-t border-[#E7E3DC] pt-3 dark:border-[#26292C] sm:grid-cols-3">
           <div>
-            <label className="text-[10px] text-muted-foreground mb-1 block">City / Municipality</label>
+            <span className="text-[11px] text-muted-foreground mb-1 block">City / Municipality</span>
             <Select
+              aria-label="City or municipality"
               value={muniId}
               onChange={(e) => setMuniId(e.target.value)}
               className="h-9 rounded-md border-border bg-muted text-xs focus-visible:ring-1 focus-visible:ring-[#D15033]"
@@ -182,8 +184,9 @@ export const TargetLocationPicker: React.FC<TargetLocationPickerProps> = ({
           </div>
 
           <div>
-            <label className="text-[10px] text-muted-foreground mb-1 block">Barangay</label>
+            <span className="text-[11px] text-muted-foreground mb-1 block">Barangay</span>
             <Select
+              aria-label="Barangay"
               value={brgyId}
               onChange={(e) => setBrgyId(e.target.value)}
               className="h-9 rounded-md border-border bg-muted text-xs focus-visible:ring-1 focus-visible:ring-[#D15033]"
@@ -198,8 +201,9 @@ export const TargetLocationPicker: React.FC<TargetLocationPickerProps> = ({
           </div>
 
           <div>
-            <label className="text-[10px] text-muted-foreground mb-1 block">Station Callsign</label>
+            <span className="text-[11px] text-muted-foreground mb-1 block">Station Callsign</span>
             <Input
+              aria-label="Station callsign"
               value={stationName}
               placeholder="e.g. PORT-HQ"
               onChange={(e) => setStationName(e.target.value)}
@@ -212,12 +216,12 @@ export const TargetLocationPicker: React.FC<TargetLocationPickerProps> = ({
       <div className="space-y-1 border-t border-[#E7E3DC] pt-3 text-xs dark:border-[#26292C]">
         <div className="flex items-center justify-between text-[11px]">
           <span className="text-muted-foreground font-semibold">Resolved location</span>
-          <span className="text-[#1F91A8] font-bold flex items-center gap-1">
+          <span className="text-[var(--status-info)] font-bold flex items-center gap-1">
             <Sparkles className="h-3 w-3" /> Generated
           </span>
         </div>
         <div className="font-bold text-foreground">{formatted.readable}</div>
-        <div className="text-[10px] text-muted-foreground font-mono truncate">{formatted.subText}</div>
+        <div className="text-[11px] text-muted-foreground font-mono truncate">{formatted.subText}</div>
       </div>
     </div>
   );

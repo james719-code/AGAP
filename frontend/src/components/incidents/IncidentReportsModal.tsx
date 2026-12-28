@@ -82,11 +82,11 @@ export const IncidentReportsModal: React.FC<IncidentReportsModalProps> = ({
       {/* Content */}
       {isLoading ? (
         <div className="py-12 text-center text-sm text-muted-foreground flex flex-col items-center justify-center gap-2">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#1F91A8] border-t-transparent" />
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--status-info)] border-t-transparent" />
           Loading reports...
         </div>
       ) : error ? (
-        <div className="p-4 rounded-md border border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-400 text-xs flex items-center gap-2">
+        <div role="alert" className="tone-danger p-4 rounded-md text-xs flex items-center gap-2">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -103,10 +103,10 @@ export const IncidentReportsModal: React.FC<IncidentReportsModalProps> = ({
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Badge variant={report.detail_state === 'FULL' ? 'success' : 'outline'} className="rounded-md text-[10px] font-semibold">
+                  <Badge variant={report.detail_state === 'FULL' ? 'success' : 'outline'} className="rounded-md text-[11px] font-semibold">
                     {report.detail_state} REPORT
                   </Badge>
-                  <Badge variant="secondary" className="rounded-md text-[10px] font-semibold font-mono">
+                  <Badge variant="secondary" className="rounded-md text-[11px] font-semibold font-mono">
                     TOKEN: {report.transport_token || report.report_uuid.substring(0, 8)}
                   </Badge>
                 </div>
@@ -133,19 +133,19 @@ export const IncidentReportsModal: React.FC<IncidentReportsModalProps> = ({
                 <div>
                   <span className="text-muted-foreground">Danger: </span>
                   {report.immediate_danger ? (
-                    <span className="font-bold text-red-600 dark:text-red-400 flex items-center gap-1 inline-flex">
+                    <span className="font-bold text-[var(--status-danger)] flex items-center gap-1 inline-flex">
                       <ShieldAlert className="h-3 w-3" /> IMMEDIATE DANGER
                     </span>
                   ) : (
                     <span className="text-muted-foreground flex items-center gap-1 inline-flex">
-                      <CheckCircle className="h-3 w-3 text-[#1F91A8]" /> Normal
+                      <CheckCircle className="h-3 w-3 text-[var(--status-info)]" /> Normal
                     </span>
                   )}
                 </div>
               </div>
 
               <div className="flex items-center gap-1.5 text-xs text-foreground">
-                <MapPin className="h-3.5 w-3.5 text-[#D15033] shrink-0" />
+                <MapPin className="h-3.5 w-3.5 text-[var(--status-danger)] shrink-0" />
                 <span>
                   {formatCoordinates(report.latitude, report.longitude)}
                   {report.gps_accuracy_meters ? ` (±${Math.round(report.gps_accuracy_meters)}m)` : ''}
@@ -156,7 +156,7 @@ export const IncidentReportsModal: React.FC<IncidentReportsModalProps> = ({
               </div>
 
               {report.description && (
-                <div className="border-l-2 border-[#1F91A8]/40 pl-3 text-xs text-foreground">
+                <div className="border-l-2 border-[var(--status-info)]/40 pl-3 text-xs text-foreground">
                   "{report.description}"
                 </div>
               )}

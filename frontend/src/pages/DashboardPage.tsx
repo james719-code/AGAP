@@ -232,7 +232,7 @@ export const DashboardPage: React.FC = () => {
                 {error ? 'Data unavailable' : usesHostedApi ? 'Auto-refresh' : isConnected ? 'Live' : 'Disconnected'}
               </span>
             </div>
-            <Link to="/dashboard/map" className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+            <Link to="/dashboard/map" className="inline-flex min-h-6 shrink-0 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
               Full map <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </div>
@@ -311,7 +311,7 @@ export const DashboardPage: React.FC = () => {
           </div>
           <div className="mt-5 flex h-3 overflow-hidden rounded-full bg-muted" aria-hidden="true">
             <span className="h-full bg-[var(--sev-info)]" style={{ width: `${openIncidents.length ? 100 - meshShare : 0}%` }} />
-            <span className="h-full bg-[var(--color-brand-amber)]" style={{ width: `${meshShare}%` }} />
+            <span className="h-full bg-[var(--status-warning)]" style={{ width: `${meshShare}%` }} />
           </div>
           <dl className="mt-5 grid grid-cols-2 gap-4">
             <div className="rounded-xl bg-muted/60 p-4">
@@ -319,7 +319,7 @@ export const DashboardPage: React.FC = () => {
               <dd className="metric-figure mt-2 text-3xl">{onlineCount}</dd>
             </div>
             <div className="rounded-xl bg-muted/60 p-4">
-              <dt className="flex items-center gap-2 text-sm text-muted-foreground"><Bluetooth className="size-4 text-[var(--color-brand-amber)]" aria-hidden="true" /> Offline mesh relay</dt>
+              <dt className="flex items-center gap-2 text-sm text-muted-foreground"><Bluetooth className="size-4 text-[var(--status-warning)]" aria-hidden="true" /> Offline mesh relay</dt>
               <dd className="metric-figure mt-2 text-3xl">{meshCount}</dd>
             </div>
           </dl>

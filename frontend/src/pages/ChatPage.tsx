@@ -232,7 +232,7 @@ export const ChatPage: React.FC = () => {
                 aria-pressed={selectedType === type}
                 className={`status-chip ${selectedType === type ? 'status-chip-active' : ''}`}
               >
-                {type === 'ALL' ? 'All' : incidentStatusLabel(type)} <span className="font-mono opacity-70">{count}</span>
+                {type === 'ALL' ? 'All' : incidentStatusLabel(type)} <span className="font-mono">{count}</span>
               </button>
             );
           })}
@@ -304,7 +304,7 @@ export const ChatPage: React.FC = () => {
 
         <ScrollArea ref={messageViewportRef} className="chat-messages min-h-0 flex-1 px-4 py-5" aria-label="Incident conversation">
           {messageError && (
-            <div className="mb-3 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-500">
+            <div role="alert" className="tone-danger mb-3 rounded-md px-3 py-2 text-xs">
               {messageError}
             </div>
           )}
@@ -394,7 +394,7 @@ export const ChatPage: React.FC = () => {
         {selectedIncident ? (
           <>
             <div className="py-2 space-y-2">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 LOCATION
               </div>
               <div className="text-xs font-semibold text-foreground">
@@ -405,13 +405,13 @@ export const ChatPage: React.FC = () => {
                   {selectedIncident.latitude.toFixed(5)}, {selectedIncident.longitude.toFixed(5)}
                 </p>
               )}
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground">
                 {formatTargetLocation(selectedIncident.target_id, selectedIncident.latitude, selectedIncident.longitude).subText}
               </p>
             </div>
 
             <div className="border-t border-border py-3 space-y-2">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 DELIVERY
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -468,9 +468,9 @@ export const ChatPage: React.FC = () => {
                   <div className="mb-1 flex items-center justify-between gap-2">
                     <span className="truncate font-mono text-xs font-semibold text-[var(--status-info)]">{catalog.code}</span>
                     {catalogSendingId === catalog.id ? (
-                      <Loader2 className="h-3 w-3 animate-spin text-[#1F91A8]" />
+                      <Loader2 className="h-3 w-3 animate-spin text-[var(--status-info)]" />
                     ) : (
-                      <Badge variant="outline" className="text-[9px]">{catalog.message_type}</Badge>
+                      <Badge variant="outline" className="text-[11px]">{catalog.message_type}</Badge>
                     )}
                   </div>
                   <div className="text-[11px] leading-relaxed text-foreground">{catalog.message_en}</div>

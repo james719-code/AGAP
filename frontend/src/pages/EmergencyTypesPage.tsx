@@ -116,9 +116,9 @@ export const EmergencyTypesPage: React.FC = () => {
   };
 
   const priorityBadge = (priority: number) => {
-    if (priority <= 1) return <Badge variant="destructive" className="rounded-md text-[10px] font-semibold">P{priority}</Badge>;
-    if (priority === 2) return <Badge variant="warning" className="rounded-md text-[10px] font-semibold">P{priority}</Badge>;
-    return <Badge variant="outline" className="rounded-md text-[10px] font-semibold">P{priority}</Badge>;
+    if (priority <= 1) return <Badge variant="destructive" className="rounded-md text-[11px] font-semibold">P{priority}</Badge>;
+    if (priority === 2) return <Badge variant="warning" className="rounded-md text-[11px] font-semibold">P{priority}</Badge>;
+    return <Badge variant="outline" className="rounded-md text-[11px] font-semibold">P{priority}</Badge>;
   };
 
   return (
@@ -172,13 +172,13 @@ export const EmergencyTypesPage: React.FC = () => {
             onChange={setSearch}
           />
           {isAdmin && (
-            <label htmlFor="show-inactive-emergency-types" className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
+            <label htmlFor="show-inactive-emergency-types" className="flex min-h-6 items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
               <input
                 id="show-inactive-emergency-types"
                 type="checkbox"
                 checked={showInactive}
                 onChange={(event) => setShowInactive(event.target.checked)}
-                className="h-4 w-4 rounded-md border-border text-[#1F91A8] focus:ring-1 focus:ring-[#1F91A8]"
+                className="size-4 shrink-0 cursor-pointer accent-[var(--primary)]"
               />
               Show inactive emergency types
             </label>
@@ -231,7 +231,7 @@ export const EmergencyTypesPage: React.FC = () => {
                     <td className="px-4 py-3">
                       <Badge
                         variant={emergencyType.is_active ? 'success' : 'outline'}
-                        className="rounded-md text-[10px] font-semibold"
+                        className="rounded-md text-[11px] font-semibold"
                       >
                         {emergencyType.is_active ? 'ACTIVE' : 'INACTIVE'}
                       </Badge>
@@ -277,7 +277,7 @@ export const EmergencyTypesPage: React.FC = () => {
         <Dialog open={isDialogOpen} onOpenChange={(open) => !open && closeDialog()} contentClassName="max-w-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg font-bold text-foreground">
-              <AlertTriangle className="h-5 w-5 text-[#1F91A8]" />
+              <AlertTriangle className="h-5 w-5 text-[var(--status-info)]" />
               {editingType ? 'Edit Emergency Type' : 'Add Emergency Type'}
             </DialogTitle>
             <DialogDescription className="text-sm text-muted-foreground">
@@ -287,7 +287,7 @@ export const EmergencyTypesPage: React.FC = () => {
 
           <form onSubmit={handleSubmit} className="space-y-4 py-2 text-sm">
             {saveError && (
-              <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-300">
+              <div role="alert" className="tone-danger rounded-md px-3 py-2 text-xs">
                 {saveError}
               </div>
             )}
@@ -365,7 +365,7 @@ export const EmergencyTypesPage: React.FC = () => {
                   type="checkbox"
                   checked={formData.is_active}
                   onChange={(event) => setFormData({ ...formData, is_active: event.target.checked })}
-                  className="h-4 w-4 rounded-md border-border text-[#1F91A8] focus:ring-1 focus:ring-[#1F91A8]"
+                  className="size-4 shrink-0 cursor-pointer accent-[var(--primary)]"
                 />
                 <span className="text-muted-foreground">Active</span>
               </label>

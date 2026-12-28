@@ -92,7 +92,7 @@ export function LiveFeed({ incidents, loading, error, selectedIncidentId, onSele
       )}
       {incidents.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2.5">
-          <Link to="/dashboard/incidents" className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+          <Link to="/dashboard/incidents" className="inline-flex min-h-6 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
             All incidents <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
           {pageCount > 1 && (

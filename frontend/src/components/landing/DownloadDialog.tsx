@@ -72,7 +72,7 @@ export function DownloadDialog({ open, onOpenChange }: DownloadDialogProps) {
             href={RELEASES_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-2 inline-flex items-center gap-1 font-semibold text-secondary hover:underline"
+            className="mt-1 inline-flex min-h-6 items-center gap-1 font-semibold text-secondary hover:underline"
           >
             <span>View release notes on GitHub</span>
             <ArrowUpRight className="size-3.5" aria-hidden="true" />
