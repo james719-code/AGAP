@@ -278,6 +278,41 @@ async function scenario(backend) {
   await call('/api/v1/incident-reports', { method: 'POST', token: ana.token, body: phoneReport(offline, { description: missedText }), expected: 201 });
   assert.deepEqual((await incidents(offline)).map((row) => row.description), [missedText]);
 
+  // A type that an administrator added. The timer keeps its real code, and dispatchers see its name.
+  const addType = (code, name, target_agency_type) => call('/api/v1/emergency-types', { method: 'POST', token: admin, expected: 201,
+    body: { code, name, target_agency_type } });
+  const listed = async (timer) => {
+    const [{ id, incident_type }] = await incidents(timer);
+    const history = await call(`/api/v1/incidents/${id}/status-history`, { token: admin });
+    return [incident_type, ...history.map((row) => row.notes)];
+  };
+  await addType('Flood', 'Flood rescue', 'DRRMO');
+  const flooded = (await arm(ana, { emergency_type: 'FLOOD' })).timer;
+  assert.equal(flooded.emergency_type, 'Flood');
+  await expire(flooded);
+  await backend.run();
+  assert.deepEqual(await listed(flooded), ['DISASTER', 'Reported type: Flood rescue (listed under Disaster).']);
+  assert.equal((await reports(flooded))[0].emergency_type, 'Flood');
+
+  // The phone's own SOS came first, through a relay that cannot name the type. The timer does.
+  const floodedMesh = (await arm(ana, { emergency_type: 'Flood' })).timer;
+  await call('/api/v1/telemetry/uplink', { method: 'POST', token: admin, body: { ...relayed(floodedMesh), incident_type: 'UNKNOWN' } });
+  await expire(floodedMesh);
+  await backend.run();
+  const [type, unnamed, ...names] = await listed(floodedMesh);
+  assert.deepEqual([type, names], ['DISASTER', ['Reported type: Flood rescue (listed under Disaster).']]);
+  assert.match(unnamed, /type of emergency is not known/);
+
+  // The type is deleted while the timer runs: the SOS is still sent, under its code.
+  const { id: goneId } = await addType('LANDSLIDE', 'Landslide', 'DRRMO');
+  const gone = (await arm(ana, { emergency_type: 'LANDSLIDE' })).timer;
+  await call(`/api/v1/emergency-types/${goneId}`, { method: 'DELETE', token: admin, expected: 204 });
+  await expire(gone);
+  await backend.run();
+  assert.deepEqual(await listed(gone), ['ACCIDENT', 'Reported type: LANDSLIDE (listed under Accident).']);
+  assert.equal((await latest(ana)).status, 'RAISED');
+  await arm(ana, { emergency_type: 'LANDSLIDE' }, 400);
+
   // No position: 0,0 is stored as none, and the report says so.
   const nowhere = (await arm(ana, { latitude: 0, longitude: 0 })).timer;
   assert.equal(nowhere.latitude, null);

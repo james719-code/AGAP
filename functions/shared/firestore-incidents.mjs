@@ -57,12 +57,15 @@ export async function firestoreDispatches(db, where, order = newest('dispatched_
   }));
 }
 
+export async function notifyAdmins(tx, incidentId, type, payload) {
+  const admins = await tx.list('users', { where: [eq('role', 'ADMIN'), eq('account_status', 'APPROVED')], limit: 100 });
+  for (const admin of admins) await tx.insert('notifications', { user_id: admin.id, incident_id: incidentId, type, payload });
+}
+
 export async function createFirestoreIncident(tx, values, actor = null, note = null) {
   const row = await tx.insert('incidents', { ...values, visible_to: values.citizen_id ? [values.citizen_id] : [] });
   await tx.insert('incident_status_history', { incident_id: row.id, status: 'RECEIVED', changed_by: actor, notes: note });
-  const admins = await tx.list('users', { where: [eq('role', 'ADMIN'), eq('account_status', 'APPROVED')], limit: 100 });
-  for (const admin of admins) await tx.insert('notifications', { user_id: admin.id, incident_id: row.id,
-    type: 'NEW_INCIDENT', payload: newIncidentText(row.incident_type, note) });
+  await notifyAdmins(tx, row.id, 'NEW_INCIDENT', newIncidentText(row.incident_type, note));
   return row;
 }
 

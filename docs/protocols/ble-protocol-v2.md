@@ -56,7 +56,7 @@ Bits 3..1 : Emergency Classification Type
 Bit 0     : Immediate Danger Flag (1 = Immediate Life-Threatening Danger, 0 = Standard)
 ```
 
-An SOS with type `UNKNOWN` is a real SOS, and receivers treat it like any other. Phones send it for every type without a code of its own, such as one an administrator added. The hosted API lists it as an accident and tells dispatchers that the type is not known.
+An SOS with type `UNKNOWN` is a real SOS, and receivers treat it like any other. Phones send it for every type without a code of its own, such as one an administrator added. The hosted API lists it as an accident and tells dispatchers that the type is not known, until the sender's own report [names the type](data-sync.md#3-full-detail-enrichment-sync).
 
 ### 3.2 Byte 1 (Metadata)
 ```text

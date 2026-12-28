@@ -14,6 +14,7 @@ export const reportKey = (value, field) => {
   return key;
 };
 const incidentByKey = 'SELECT id FROM incidents WHERE packet_hash = ? OR incident_uuid = ? ORDER BY id LIMIT 1';
+export const unknownTypeNote = 'The type of emergency is not known, so it is listed as an accident. Check what help is needed.';
 
 function incidentWrites(packet, report = false) {
   const { uuid, key, target, type, channel, delivery, latitude, longitude, altitude, accuracy,
@@ -74,7 +75,7 @@ export async function uplinkInput(body, user) {
   return {
     uuid, key, target, packetId, channel, owner, device,
     type: unknownType ? 'ACCIDENT' : oneOf(body.incident_type, types, 'incident_type'),
-    note: unknownType ? 'The type of emergency is not known, so it is listed as an accident. Check what help is needed.' : null,
+    note: unknownType ? unknownTypeNote : null,
     delivery: relay ? 'BLE_CLOUD_SHORTCUT' : 'DIRECT_UPLINK',
     latitude: located ? number(body.latitude, 'latitude', -90, 90) : 0,
     longitude: located ? number(body.longitude, 'longitude', -180, 180) : 0,
@@ -123,7 +124,27 @@ async function uplink(db, body, user) {
   };
 }
 
-export function reportInput(body, user) {
+/** Includes the types that are switched off, because phones keep them. */
+export const emergencyTypes = (db) => () => rows(db, 'SELECT code, name, target_agency_type FROM emergency_types ORDER BY id');
+const typeByAgency = { POLICE: 'CRIME', FIRE: 'FIRE', MEDICAL: 'MEDICAL', DRRMO: 'DISASTER' };
+
+/**
+ * An incident has one of the standard types. A type that an administrator added is listed under the
+ * standard type of its agency, and the note tells dispatchers the real one. Letter case is ignored,
+ * because the SOS button sends every code in capitals.
+ */
+export async function reportedType(value, listTypes) {
+  const given = string(value, 'emergency_type');
+  const code = given.toUpperCase();
+  if (types.includes(code)) return { code, type: code, note: null };
+  const all = await listTypes();
+  const added = all.find((row) => row.code === given) ?? all.find((row) => row.code.toUpperCase() === code);
+  if (!added) throw new HttpError(400, 'Invalid emergency_type');
+  const type = typeByAgency[added.target_agency_type] ?? 'ACCIDENT';
+  return { code: added.code, type, note: `Reported type: ${added.name} (listed under ${type[0]}${type.slice(1).toLowerCase()}).` };
+}
+
+export async function reportInput(body, user, listTypes) {
   const uuid = reportKey(body.report_uuid || body.transport_token, 'report_uuid');
   const key = reportKey(body.transport_token || uuid, 'transport_token');
   const owner = isCitizen(user) ? user.id : null;
@@ -133,7 +154,7 @@ export function reportInput(body, user) {
   const lon = body.longitude == null ? null : number(body.longitude, 'longitude', -180, 180);
   if ((lat == null) !== (lon == null)) throw new HttpError(400, 'Latitude and longitude are both required when supplying coordinates');
   const accuracy = body.gps_accuracy_meters == null ? null : number(body.gps_accuracy_meters, 'gps_accuracy_meters', 0, 100000);
-  const type = oneOf(body.emergency_type, types, 'emergency_type');
+  const { code, type, note } = await reportedType(body.emergency_type, listTypes);
   const description = body.description == null ? '' : string(body.description, 'description', 4000, true);
   const observed = now();
   const optional = (field, fallback) => body[field] == null ? fallback : string(body[field], field, 128, true);
@@ -141,18 +162,35 @@ export function reportInput(body, user) {
     report_uuid: uuid, transport_token: key, reporter_user_id: owner,
     reporter_device_id: owner ? device : null, gateway_device_id: owner ? null : device,
     submission_type: optional('submission_type', 'CITIZEN_REPORT'), subject_relation: optional('subject_relation', 'SELF'),
-    emergency_type: type, subtype: optional('subtype', 'GENERAL'), description,
+    emergency_type: code, subtype: optional('subtype', 'GENERAL'), description,
     people_affected: number(body.people_affected ?? 1, 'people_affected', 0, 100000, true),
     immediate_danger: boolean(body.immediate_danger ?? false, 'immediate_danger'),
     location_source: optional('location_source', 'GPS'), selected_barangay_code: optional('selected_barangay_code', null),
     latitude: lat, longitude: lon, gps_accuracy_meters: accuracy, observed_at: observed,
     origin_channel: origin, detail_state: owner || description ? 'FULL' : 'MINIMAL',
   };
-  const packet = { uuid, key, owner, device, type, description, observed, packetId: key,
+  const packet = { uuid, key, owner, device, type, note, description, observed, packetId: key,
     channel: origin === 'BLE_MESH' ? 'BLE_MESH' : 'ONLINE', delivery: 'DIRECT_UPLINK', target: 'BLE_P2P',
     latitude: lat ?? 0, longitude: lon ?? 0, altitude: 0, accuracy: accuracy ?? 0, hops: 0, ttl: 10 };
   return { report, packet };
 }
+
+/**
+ * A relayed SOS cannot name an added type, so the sender's own report does. These must follow the
+ * statement that gives the incident its owner, which changes a row only once. The earlier note stays,
+ * so the history shows what dispatchers knew at each point.
+ */
+const nameRelayedType = ({ type, note, key }) => [
+  { sql: `INSERT INTO incident_status_history (incident_id, status, notes)
+    SELECT i.id, i.status, ? FROM incidents i WHERE changes() = 1
+    AND i.id = (SELECT incident_id FROM incident_reports WHERE transport_token = ?)
+    AND EXISTS (SELECT 1 FROM incident_status_history h WHERE h.incident_id = i.id AND h.notes = ?)`, args: [note, key, unknownTypeNote] },
+  { sql: `UPDATE incidents SET incident_type = ?, updated_at = ${sqliteNow} WHERE changes() = 1
+    AND id = (SELECT incident_id FROM incident_reports WHERE transport_token = ?)`, args: [type, key] },
+  { sql: `INSERT INTO notifications (user_id, incident_id, type, payload)
+    SELECT u.id, r.incident_id, 'INCIDENT_TYPE_UPDATED', ? FROM users u JOIN incident_reports r ON r.transport_token = ?
+    WHERE changes() = 1 AND u.role = 'ADMIN' AND u.account_status = 'APPROVED'`, args: [note, key] },
+];
 
 /** Stores a report and its incident, once per report_uuid and transport_token. Returns the report row. */
 export async function acceptReport(db, { report, packet }) {
@@ -180,6 +218,7 @@ export async function acceptReport(db, { report, packet }) {
           report.immediate_danger, key, uuid, owner, device, owner] },
       { sql: `UPDATE incidents SET citizen_id = ?, updated_at = ${sqliteNow} WHERE citizen_id IS NULL AND id = (
         SELECT incident_id FROM incident_reports WHERE transport_token = ? AND reporter_user_id = ?)`, args: [owner, key, owner] },
+      ...(packet.note ? nameRelayedType(packet) : []),
       // A relayed SOS cannot carry the person's own words, so their report adds them.
       ...(report.description ? [{ sql: `UPDATE incidents SET description = ?, updated_at = ${sqliteNow}
         WHERE COALESCE(description, '') = '' AND citizen_id = ? AND id = (
@@ -194,7 +233,7 @@ export async function acceptReport(db, { report, packet }) {
 }
 
 async function submitReport(db, body, user) {
-  const row = await acceptReport(db, reportInput(body, user));
+  const row = await acceptReport(db, await reportInput(body, user, emergencyTypes(db)));
   return json({
     success: true,
     report: isAdmin(user) || isCitizen(user) ? reportRow(row)

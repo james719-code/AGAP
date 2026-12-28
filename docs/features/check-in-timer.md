@@ -1,6 +1,6 @@
 # Check-in timer: server side
 
-A citizen arms a timer. If they have not checked in 5 minutes after the due time, the server raises one SOS for them, even if the phone is off or destroyed. The hosted API and the Go backend behave the same.
+A citizen arms a timer. If they have not checked in 5 minutes after the due time, the server raises one SOS for them, even if the phone is off or destroyed. The hosted API and the Go backend behave the same, except that the Go backend refuses types that an administrator added.
 
 **Do not promise server protection unless `server_timer.running` is `true`.** Every timer reply includes it. It is `true` only if a worker finished a run in the last 5 minutes, so it reflects what is really happening, not a setting. When it is `false`, the timer is still stored, but the phone must rely on its own timer and say so.
 
@@ -81,7 +81,8 @@ Others: `400` for a bad value, `403` if a non-citizen arms a timer, `404` for a 
 - One active timer per citizen.
 - `due_at` must be in the future and within 24 hours. An extension must also be within 24 hours of now, and not earlier than the current due time.
 - Times must include `Z` or an offset.
-- `note`: 500 characters. `emergency_type`: `CRIME`, `MEDICAL`, `ACCIDENT`, `DISASTER` or `FIRE`.
+- `note`: 500 characters.
+- `emergency_type`: `CRIME`, `MEDICAL`, `ACCIDENT`, `DISASTER`, `FIRE`, or the code of a type that an administrator added. The SOS of an added type is listed [under the type of its agency](../protocols/data-sync.md#3-full-detail-enrichment-sync). If the type is deleted while the timer runs, the SOS is still sent, as an accident with a note that gives the code.
 - IDs: up to 128 lower-case letters, digits, `_` and `-`. Create them when the timer is armed.
 - Leave out the position if there is none. `0,0` counts as none when arming and is refused as a refresh.
 

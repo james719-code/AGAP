@@ -138,6 +138,31 @@ async function scenario(call, database) {
   assert.match((await api(`/incidents/${rescued.id}/status-history`, 'GET', undefined, admin.token))[0].notes, /type of emergency is not known/);
   assert.match((await api('/notifications', 'GET', undefined, admin.token)).find((item) => item.incident_id === rescued.id).payload,
     /^New incident received\. The type of emergency is not known/);
+  // The sender's own report names a type that an administrator added. Phones may send its code in capitals.
+  const flood = await api('/emergency-types', 'POST', { code: 'Flood', name: 'Flood rescue', target_agency_type: 'DRRMO' }, admin.token, 201);
+  const named = 'Reported type: Flood rescue (listed under Disaster).';
+  const dispatcherView = async (incidentId) => ({
+    type: (await api(`/incidents/${incidentId}`, 'GET', undefined, admin.token)).incident_type,
+    notes: (await api(`/incidents/${incidentId}/status-history`, 'GET', undefined, admin.token)).map((row) => row.notes),
+    told: (await api('/notifications', 'GET', undefined, admin.token)).filter((item) => item.incident_id === incidentId).map((item) => item.type).sort(),
+  });
+  const { notes: [unnamed] } = await dispatcherView(rescued.id);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { report: own } = await api('/incident-reports', 'POST', { report_uuid: 'damaged-report', transport_token: 'damaged',
+      emergency_type: 'FLOOD', description: 'On the roof' }, citizen.token, 201);
+    assert.deepEqual([own.incident_id, own.emergency_type], [rescued.id, 'Flood']);
+    assert.deepEqual(await dispatcherView(rescued.id),
+      { type: 'DISASTER', notes: [unnamed, named], told: ['INCIDENT_TYPE_UPDATED', 'NEW_INCIDENT'] });
+  }
+  assert.equal((await api(`/incidents/${rescued.id}`, 'GET', undefined, citizen.token)).description, 'On the roof');
+  // Online it is listed there at once, also when the type was switched off, but not once it is deleted.
+  await api(`/emergency-types/${flood.id}`, 'PUT', { is_active: false }, admin.token);
+  const added = { report_uuid: 'added-type', transport_token: 'addedtype', emergency_type: 'FLOOD' };
+  const { report: online } = await api('/incident-reports', 'POST', added, citizen.token, 201);
+  assert.equal(online.emergency_type, 'Flood');
+  assert.deepEqual(await dispatcherView(online.incident_id), { type: 'DISASTER', notes: [named], told: ['NEW_INCIDENT'] });
+  await api(`/emergency-types/${flood.id}`, 'DELETE', undefined, admin.token, 204);
+  await api('/incident-reports', 'POST', { ...added, report_uuid: 'deleted-type', transport_token: 'deletedtype' }, citizen.token, 400);
   const agency = await api('/agencies', 'POST', { code: 'T-MED', name: 'Testing', type: 'MEDICAL', region_code: '05',
     province_code: '05', muni_code: '12', barangay_code: '01' }, admin.token, 201);
   const unit = await api('/rescue-units', 'POST', { agency_id: agency.id, target_id: 'test-unit', unit_callsign: 'T-01' }, admin.token, 201);
@@ -265,7 +290,7 @@ test('Firestore migration resumes, switches the gateway and supports the hosted 
   await live('/api/v1/users/me', 'GET', undefined, admin.token, 401);
   const { incidentId } = await scenario(live, 'firestore');
   const recovery = await exportFirestore(db);
-  assert.equal(recovery.tables.incidents.length, 3);
+  assert.equal(recovery.tables.incidents.length, 4);
   await importPostgres(pg, recovery, { replace: true });
   assert.equal((await exportPostgres(pg)).digest, recovery.digest);
   const relogin = await primary('/api/v1/auth/login', 'POST', { username: 'admin', password: 'test-password' });

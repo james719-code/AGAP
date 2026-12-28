@@ -56,6 +56,19 @@ Updated Dashboard (Shows Citizen Name, Phone, Address, Full Notes)
 2. **In-Place Upgrade**: The backend matches the existing `MINIMAL` record by `transport_token`, updates its fields to `data_level = FULL`, and broadcasts an `INCIDENT_UPDATED` WebSocket event.
 3. **No Duplication**: Strict database uniqueness on `transport_token` prevents duplicate incident creation.
 4. **Refused Reports**: When the server refuses a phone's own SOS or report (HTTP 400), the app says so instead of only looking for a nearby device. It keeps the report, but uploads all others first. It then tries the report again, at most every 15 minutes. After any other failure, the phone stops and retries the same report later.
+5. **Added Types**: An incident has one of the five standard types, but an administrator can add emergency types. The hosted API lists an added type under the standard type of its agency:
+
+   | Agency of the added type | Listed as |
+   | --- | --- |
+   | `POLICE` | `CRIME` |
+   | `FIRE` | `FIRE` |
+   | `MEDICAL` | `MEDICAL` |
+   | `DRRMO` | `DISASTER` |
+   | `RESCUE`, `VOLUNTEER` or none | `ACCIDENT` |
+
+   - The report keeps the real code. A note with the type's name goes into the incident's status history and the administrators' notification.
+   - Letter case does not matter, because the SOS button sends codes in capitals. A type that was switched off still counts, because phones keep it. A code that is not in `emergency_types` is refused (HTTP 400).
+   - A relayed SOS cannot name an added type, so it is first listed as an accident of unknown type. When the sender's own report arrives, the server corrects the listed type, adds the note to the history, and sends administrators an `INCIDENT_TYPE_UPDATED` notification.
 
 ---
 

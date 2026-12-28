@@ -1,12 +1,17 @@
 import { deny, isAdmin, isCitizen } from './access.mjs';
 import { eq } from './firestore-auth.mjs';
-import { createFirestoreIncident, firestoreDispatches, incidentView, openStatuses, ownFirestoreUnit, scope } from './firestore-incidents.mjs';
+import {
+  createFirestoreIncident, firestoreDispatches, incidentView, notifyAdmins, openStatuses, ownFirestoreUnit, scope,
+} from './firestore-incidents.mjs';
 import { date } from './incidents.mjs';
-import { carriesRelayedPosition, recordableMeshEvents, reportInput, reportKey, reportRow, uplinkInput } from './mobile.mjs';
+import {
+  carriesRelayedPosition, recordableMeshEvents, reportInput, reportKey, reportRow, unknownTypeNote, uplinkInput,
+} from './mobile.mjs';
 import { HttpError, boolean, id, json, noContent, now, oneOf, pageNumber, readBody, string, withBooleans } from './http.mjs';
 
 const byId = [['id', 'asc']];
 const newest = (field) => [[field, 'desc'], ['id', 'desc']];
+export const emergencyTypes = (db) => () => db.list('emergency_types', { order: byId });
 
 async function acceptPacket(tx, packet, create = true) {
   const { uuid, key, target, type, channel, delivery, latitude, longitude, altitude, accuracy,
@@ -50,6 +55,14 @@ async function uplink(db, body, user) {
     ...(isAdmin(user) || current.citizen_id === user.id ? { incident: incidentView({ ...current, packet_uuid: packet.packetId }) } : {}) };
 }
 
+/** Same as in mobile.mjs, which explains it. */
+async function nameRelayedType(tx, row, { type, note }) {
+  if (!await tx.find('incident_status_history', [eq('incident_id', row.id), eq('notes', unknownTypeNote)])) return row;
+  await tx.insert('incident_status_history', { incident_id: row.id, status: row.status, notes: note });
+  await notifyAdmins(tx, row.id, 'INCIDENT_TYPE_UPDATED', note);
+  return tx.update('incidents', row, { incident_type: type, updated_at: now() });
+}
+
 /** Stores a report and its incident, once per report_uuid and transport_token. Returns the report row. */
 export async function acceptReport(db, { report, packet }) {
   const { uuid, key, owner, device } = packet;
@@ -77,6 +90,7 @@ export async function acceptReport(db, { report, packet }) {
     if (owner && linked && !linked.visible_to?.includes(owner)) {
       linked = await tx.update('incidents', linked, { citizen_id: linked.citizen_id ?? owner,
         visible_to: [...(linked.visible_to || []), owner], updated_at: now() });
+      if (packet.note) linked = await nameRelayedType(tx, linked, packet);
     }
     // A relayed SOS cannot carry the person's own words, so their report adds them.
     if (owner && linked?.citizen_id === owner && !linked.description && report.description) {
@@ -87,7 +101,7 @@ export async function acceptReport(db, { report, packet }) {
 }
 
 async function submitReport(db, body, user) {
-  const row = await acceptReport(db, reportInput(body, user));
+  const row = await acceptReport(db, await reportInput(body, user, emergencyTypes(db)));
   return json({ success: true, report: isAdmin(user) || isCitizen(user) ? reportRow(row)
     : { report_uuid: row.report_uuid, transport_token: row.transport_token, incident_id: row.incident_id } }, 201);
 }

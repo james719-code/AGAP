@@ -34,7 +34,7 @@ const messageSelect = `SELECT m.*, p.code AS predefined_code, p.message_en, s.us
   FROM incident_messages m LEFT JOIN predefined_messages p ON m.predefined_message_id = p.id
   LEFT JOIN users s ON m.sender_user_id = s.id LEFT JOIN users r ON m.receiver_user_id = r.id`;
 
-/** The notification for a new incident. A note replaces the type when the type is not known. */
+/** The notification for a new incident. A note replaces the type when the listed type is not the real one. */
 export const newIncidentText = (type, note) =>
   note ? `New incident received. ${note}` : `New ${type.toLowerCase()} incident received`;
 
