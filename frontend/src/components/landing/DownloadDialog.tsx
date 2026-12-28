@@ -1,4 +1,4 @@
-import { ArrowUpRight, Cpu, Download, Radio, ShieldCheck, Smartphone } from 'lucide-react';
+import { ArrowUpRight, Download, MapPin, Radio, Smartphone } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -13,10 +13,9 @@ interface DownloadDialogProps {
 }
 
 const REQUIREMENTS = [
-  { label: 'Target operating system', value: 'Android 9.0+ (API 28)', icon: Smartphone },
-  { label: 'Radio hardware', value: 'Bluetooth 5.0 (Extended Advertising)', icon: Radio },
-  { label: 'Offline distribution', value: 'Wi-Fi Direct and BLE app sharing', icon: Cpu },
-  { label: 'Security & validation', value: 'Encrypted & verified', icon: ShieldCheck },
+  { label: 'Android version', value: 'Android 7.0 or later', icon: Smartphone },
+  { label: 'For the offline relay', value: 'Bluetooth Low Energy', icon: Radio },
+  { label: 'For your position', value: 'Location turned on', icon: MapPin },
 ];
 
 export function DownloadDialog({ open, onOpenChange }: DownloadDialogProps) {
@@ -34,7 +33,7 @@ export function DownloadDialog({ open, onOpenChange }: DownloadDialogProps) {
           <div className="min-w-0 pr-6">
             <div className="flex flex-wrap items-center gap-2">
               <DialogTitle className="text-lg font-bold text-foreground">
-                AGAP Citizen Shield
+                AGAP for Android
               </DialogTitle>
               <span
                 role="status"
@@ -44,7 +43,7 @@ export function DownloadDialog({ open, onOpenChange }: DownloadDialogProps) {
               </span>
             </div>
             <DialogDescription className="mt-1 text-xs text-muted-foreground leading-relaxed">
-              Standalone Android app with zero-load offline distress alerts and background emergency relaying.
+              Sends an SOS with or without signal, and relays alerts for people nearby.
             </DialogDescription>
           </div>
         </div>
