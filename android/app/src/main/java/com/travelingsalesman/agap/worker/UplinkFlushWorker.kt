@@ -18,12 +18,14 @@ import com.travelingsalesman.agap.data.local.ServerConfigManager
 import com.travelingsalesman.agap.data.local.TransmissionMode
 import com.travelingsalesman.agap.data.local.dao.RelayDao
 import com.travelingsalesman.agap.data.local.dao.ReportDao
+import com.travelingsalesman.agap.data.local.entity.LocalIncidentReportEntity
 import com.travelingsalesman.agap.data.remote.IncidentReportApiService
 import com.travelingsalesman.agap.data.remote.dto.CreateReportRequestDto
 import com.travelingsalesman.agap.domain.usecase.FlushPendingPacketsUseCase
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.firstOrNull
+import java.net.HttpURLConnection.HTTP_BAD_REQUEST
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
@@ -95,6 +97,8 @@ class UplinkFlushWorker @AssistedInject constructor(
                     }
 
                     val currentReport = report ?: break
+                    // Refused reports come last, so there is nothing behind this one.
+                    if (currentReport.wasRefusedRecently()) break
                     val dto = CreateReportRequestDto(
                         reportUuid = currentReport.reportUuid,
                         transportToken = currentReport.transportToken,
@@ -131,6 +135,17 @@ class UplinkFlushWorker @AssistedInject constructor(
                         label = "report"
                     ) {
                         reportApiService.createReport(dto)
+                    }
+                    if (response.code() == HTTP_BAD_REQUEST) {
+                        // Kept, but behind all others. Any other failure would hit the next report too.
+                        BleMeshLog.w(
+                            "QUEUED_REPORT_REFUSED",
+                            "token" to BleMeshLog.token(currentReport.transportToken)
+                        )
+                        reportDao.markRefused(currentReport.reportUuid, System.currentTimeMillis())
+                        uploadedThisRun++
+                        report = reportDao.getNextPendingReport()
+                        continue
                     }
                     if (!response.isSuccessful || response.body()?.success != true) {
                         BleMeshLog.w(
@@ -201,6 +216,12 @@ class UplinkFlushWorker @AssistedInject constructor(
             BleMeshLog.e("UPLINK_WORKER_FAILED", error = e)
             Result.retry()
         }
+    }
+
+    private fun LocalIncidentReportEntity.wasRefusedRecently(): Boolean {
+        val refusedAt = refusedAtMs ?: return false
+        // A refusal in the future means that the clock was set back since.
+        return System.currentTimeMillis() - refusedAt in 0 until ThrottleConfig.REFUSED_RETRY_INTERVAL.inWholeMilliseconds
     }
 
     companion object {

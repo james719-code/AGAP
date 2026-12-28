@@ -36,14 +36,20 @@ interface ReportDao {
     @Query("SELECT * FROM local_incident_reports WHERE syncState IN ('PENDING', 'PENDING_INTERNET', 'QUEUED_OFFLINE', 'BLE_ONLY') ORDER BY observedTimestampMs ASC")
     suspend fun getPendingReports(): List<LocalIncidentReportEntity>
 
-    @Query("SELECT * FROM local_incident_reports WHERE syncState IN ('PENDING', 'PENDING_INTERNET', 'QUEUED_OFFLINE', 'BLE_ONLY') ORDER BY observedTimestampMs ASC LIMIT 1")
+    /** Refused reports come last, because SQLite sorts NULL first. Among them, the one refused longest ago leads. */
+    @Query("SELECT * FROM local_incident_reports WHERE syncState IN ('PENDING', 'PENDING_INTERNET', 'QUEUED_OFFLINE', 'BLE_ONLY') ORDER BY refusedAtMs ASC, observedTimestampMs ASC LIMIT 1")
     suspend fun getNextPendingReport(): LocalIncidentReportEntity?
 
-    @Query("SELECT EXISTS(SELECT 1 FROM local_incident_reports WHERE syncState IN ('PENDING', 'PENDING_INTERNET', 'QUEUED_OFFLINE', 'BLE_ONLY') LIMIT 1)")
+    /** Leaves out refused reports, which can wait. */
+    @Query("SELECT EXISTS(SELECT 1 FROM local_incident_reports WHERE syncState IN ('PENDING', 'PENDING_INTERNET', 'QUEUED_OFFLINE', 'BLE_ONLY') AND refusedAtMs IS NULL LIMIT 1)")
     suspend fun hasPendingReports(): Boolean
 
-    @Query("SELECT COUNT(*) FROM local_incident_reports WHERE syncState IN ('PENDING', 'PENDING_INTERNET', 'QUEUED_OFFLINE', 'BLE_ONLY')")
+    /** Leaves out refused reports, so that a new one still starts an upload. */
+    @Query("SELECT COUNT(*) FROM local_incident_reports WHERE syncState IN ('PENDING', 'PENDING_INTERNET', 'QUEUED_OFFLINE', 'BLE_ONLY') AND refusedAtMs IS NULL")
     fun observePendingReportCount(): Flow<Int>
+
+    @Query("UPDATE local_incident_reports SET refusedAtMs = :atMs WHERE reportUuid = :uuid")
+    suspend fun markRefused(uuid: String, atMs: Long)
 
     @Query("SELECT * FROM local_incident_reports ORDER BY observedTimestampMs DESC LIMIT :limit")
     fun getRecentLocalSosHistoryFlow(limit: Int = 200): Flow<List<LocalIncidentReportEntity>>

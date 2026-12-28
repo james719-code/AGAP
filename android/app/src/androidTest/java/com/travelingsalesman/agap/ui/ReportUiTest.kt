@@ -106,6 +106,9 @@ class ReportUiTest {
         compose.runOnIdle { receipt.value = ReportDelivery.RECEIVED_BY_DISPATCH }
         compose.onNodeWithText("Dispatch received your report").assertIsDisplayed()
         compose.onNodeWithText("Received").assertIsDisplayed()
+        compose.runOnIdle { receipt.value = ReportDelivery.REFUSED_BY_SERVER }
+        compose.onNodeWithText("Dispatch has not received your report").assertIsDisplayed()
+        compose.onNodeWithText("Not yet confirmed").assertIsDisplayed()
         compose.runOnIdle { receipt.value = ReportDelivery.LOCAL_TEST }
         compose.onNodeWithText("Test report saved on this phone").assertIsDisplayed()
         compose.onNodeWithText("Not sent · test mode").assertIsDisplayed()

@@ -31,8 +31,8 @@ object ThrottleConfig {
     const val MAX_RETRY_ATTEMPTS = 3
 
     /**
-     * How long packets the server refused wait after its latest refusal. It takes an
-     * update of the server for one of them to be accepted, so there is no hurry.
+     * How long packets and reports the server refused wait after its latest refusal. It takes
+     * a change on the server for one of them to be accepted, so there is no hurry.
      */
     val REFUSED_RETRY_INTERVAL = 15.minutes
 

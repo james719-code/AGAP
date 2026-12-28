@@ -32,5 +32,7 @@ data class LocalIncidentReportEntity(
     val observedTimestampMs: Long = System.currentTimeMillis(),
     val syncState: String = "PENDING",
     val serverIncidentId: Long? = null,
-    val logicalId: String = transportToken
+    val logicalId: String = transportToken,
+    /** When the server last refused this report (HTTP 400). It is still kept and sent again. */
+    val refusedAtMs: Long? = null
 )
