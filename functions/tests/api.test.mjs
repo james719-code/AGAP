@@ -100,6 +100,7 @@ test('web console registries, incident intake, dispatch and chat share durable r
   const { call, sqlite } = fixture(t);
   const { token } = await expectJson(await call(`${endpoint}/auth/login`, { method: 'POST', body: credentials }), 200);
   const api = (path, method = 'GET', body) => call(`${endpoint}${path}`, { token, method, body });
+  assert.deepEqual(sqlite.prepare('SELECT DISTINCT status FROM rescue_units').all().map((row) => row.status), ['IDLE'], 'a new database starts with units that can be sent');
   const agency = await expectJson(await api('/agencies', 'POST', {
     code: 'QA-EMS', name: 'Test EMS', type: 'MEDICAL', region_code: '05', province_code: '05',
     muni_code: '12', barangay_code: '01', is_active: true,
